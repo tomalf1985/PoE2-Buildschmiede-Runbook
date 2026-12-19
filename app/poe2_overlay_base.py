@@ -58,8 +58,9 @@ BUILD_CLASS_ATTRIBUTES = {
     "Druid": ("str", "int"),
     "Monk": ("dex", "int"), "Shadow": ("dex", "int"),
 }
+# The first tab shows what matters in the current area: a campaign area or an endgame map (Fabi, 18.12.2026).
 HUD_TABS = {
-    "quest": ("Kampagne", "Campaign", None),
+    "quest": ("Gebiet", "Area", None),
     "build": ("Build-Guide", "Build guide", "campaign_tools"),
     "lookup": ("Nachschlagen", "Lookup", None),
     "endgame": ("Endgame", "Endgame", "atlas"),
@@ -70,6 +71,7 @@ SETTINGS_TABS = {
     "hud": ("Spielansicht", "In-game view"),
     "design": ("Design", "Appearance"),
     "campaign": ("Spiel", "Gameplay"),
+    "price": ("Preis-Check", "Price check"),
     "website": ("Website & Clips", "Website & Clips"),
     "hotkeys": ("Tastenkürzel", "Shortcuts"),
 }
@@ -123,6 +125,39 @@ class Theme(NamedTuple):
     menu: str = ""
     red_green_aid: bool = False
     desktop_panel: str = ""
+    primary: str = ""
+    button: str = ""
+
+    @property
+    def primary_color(self):
+        """The fill of the one main button of a view; the accent where a theme names none."""
+        return self.primary or self.accent
+
+    @property
+    def button_color(self):
+        """The fill of a secondary button (Fabi's button design 1, 18.12.2026); the active colour where a theme
+        names none."""
+        return self.button or self.active
+
+    @property
+    def active_hover(self):
+        """What is chosen under the pointer, a little lighter."""
+        return mix_color(self.active, self.text, .06)
+
+    @property
+    def button_hover(self):
+        return mix_color(self.button_color, self.text, .06)
+
+    @property
+    def signal_color(self):
+        """A clearly visible blue for switches that are on, sliders and the open page of the options (Fabi,
+        18.12.2026: "Deutlich erkennbar von der Farbe"): the theme's selection colour towards a clear blue."""
+        return mix_color(self.selection_color, "#4f8fdc", .45)
+
+    @property
+    def signal_hover(self):
+        """The blue a control takes under the pointer in the options and the planner."""
+        return mix_color(self.active, self.signal_color, .35)
 
     @property
     def field_color(self):
@@ -157,6 +192,9 @@ MENU_BACKGROUNDS = {
 }
 MENU_TRANSLUCENT_OPACITY = 0.46
 CARD_TRANSLUCENT_OPACITY = 0.43
+# Design C: the smallest corner radius of a card, a tile or a button (at 100 % scale). Pills go up to half their
+# height; cards with content keep this radius.
+from poe2_round_art import CARD_RADIUS, PILL_RADIUS  # noqa: E402,F401  (Design C radii, shared by the HUD)
 
 CARD_ACCENTS = {
     "headings": ("Nur Reiter", "Headings only"),
@@ -171,11 +209,11 @@ COLOR_INTENSITY = {
 SECTION_PALETTES = {
     "soft": {
         INFO: "#90b1d8", GUIDE_BLUE: "#a6bbda", SUCCESS: "#a0c9a7", QUEST: "#d4bf94",
-        GOLD: "#d4bc94", OPTIONAL: "#b5a5c8", BOSS_MARKER: "#dc9891", DANGER: "#dda9a1",
+        GOLD: "#bcae95", OPTIONAL: "#b5a5c8", BOSS_MARKER: "#dc9891", DANGER: "#dda9a1",
     },
     "strong": {
         INFO: "#6da9ff", GUIDE_BLUE: "#a0c3ff", SUCCESS: "#56dc88", QUEST: "#f2cd69",
-        GOLD: "#edc36b", OPTIONAL: "#c4a9f5", BOSS_MARKER: "#ff6e69", DANGER: "#ff907f",
+        GOLD: "#c9b48f", OPTIONAL: "#c4a9f5", BOSS_MARKER: "#ff6e69", DANGER: "#ff907f",
     },
 }
 SECTION_PALETTES["soft"] = {
@@ -258,9 +296,14 @@ ATLAS_SLOT_ART = {
     "gloves": "gloves", "boots": "boots", "jewellery": "amulet",
 }
 THEMES = {
-    # Matched to buildschmiede.de: card #1a1d22, text #f0ede7, accent #dab568, border = 14 % white on the card.
-    DEFAULT_THEME: Theme("#111214", "#3a3d41", "#f0ede7", "#dab568", "#1a1d22", "#3a2f1f",
-                         "#25282d", "#fff3b7", "#231c11", menu="#111214"),
+    # Colour direction B (Fabi, 18.12.2026), after buildschmiede.de: grey card #1a1d22 and menu bar, the website's
+    # dark blue #213245 only for what is chosen (and #354a60 for selected text). Icons and accent ink are a light
+    # grey instead of the old gold #dab568 ("nicht dieses dünne Sandfarben ... einfach weiß"); the website's muted
+    # sand #b9a482 is left for the main button. Border = 14 % white on the card.
+    # Button design 1 "Volles Blau" (Fabi, 18.12.2026, after design 3 looked too strong in the game): what is chosen
+    # and the secondary buttons are the website's #213245, solid also in the see-through HUD.
+    DEFAULT_THEME: Theme("#111214", "#3a3d41", "#f0ede7", "#d9dce0", "#1a1d22", "#213245",
+                         "#25282d", "#354a60", "#f0ede7", menu="#111214", primary="#b9a482", button="#213245"),
     "PoE2": Theme("#151515", PANEL_EDGE, TEXT, GOLD, BUTTON_BG, ACTIVE_BG),
     "Minimal": Theme(
         "#1a1c1a", "#555a54", "#f1f1eb", "#d5decf", "#222522", "#373c36", "#292d29", "#d5decf", "#202520",
@@ -515,6 +558,10 @@ VERTICAL_ICON_ROW = 21
 VERTICAL_NAV_COLUMNS = 2
 VERTICAL_NAV_TILE = 32
 VERTICAL_NAV_ROW = 24
+NAV_GAP = 3  # between two main tabs, and from the outer tabs to the edge
+# Below the search bar to the first content of every menu: the gap between the Now card and the tiles under it
+# (Fabi, 18.12.2026). The bar keeps it; a menu's first block brings no top margin of its own.
+SEARCH_GAP = 6
 VERTICAL_SHELL_PADDING = 3
 OBJECTIVE_INSET = 8
 HUD_LAYOUTS = {

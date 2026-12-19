@@ -228,7 +228,8 @@ class PlanLooks:
         self.heading_family, self.native = family, None
         self.style = ttk.Style(root)
         self.images, self.names = {}, {}
-        self.radius = max(4, round(6 * scale))
+        # Design C: buttons, fields and selects are round pills.
+        self.radius = max(4, round(11 * scale))
 
     def px(self, value):
         return max(1, round(value * self.scale))
@@ -488,11 +489,12 @@ class Pill(tk.Frame):
         if self.caret:
             text = text[:-1].rstrip()
             image = looks.glyph("caret", self.tones[tone][2])
+        self.padding = (looks.px(padx + 2), looks.px(pady + 1))
         self.button = ttk.Button(self, text=text, command=self.drop if menu is not None else command,
                                  image=image or "", compound="right" if self.caret else "left", cursor="hand2",
-                                 takefocus=False, style=self.style_for(tone),
-                                 padding=(looks.px(padx + 2), looks.px(pady + 1)))
+                                 takefocus=False, style=self.style_for(tone), padding=self.padding)
         self.button.pack(fill="both", expand=True)
+        self.count, self.chip, self.hovered = 0, None, False
 
     def style_for(self, tone):
         return self.looks.button(tone, self.ground, size=self.size, bold=self.bold, segment=self.segment)
@@ -503,6 +505,55 @@ class Pill(tk.Frame):
             self.button.configure(style=self.style_for(tone))
             if self.caret:
                 self.button.configure(image=self.looks.glyph("caret", self.tones[tone][2]))
+            self.paint_count()
+
+    def set_count(self, count):
+        """Design C: how much a page holds as a small round chip at the end of its pill, not as loose digits."""
+        count = int(count or 0)
+        if count == self.count:
+            return
+        self.count = count
+        if not count:
+            if self.chip is not None:
+                self.chip.place_forget()
+            self.button.configure(padding=self.padding)
+            return
+        if self.chip is None:
+            from poe2_round_art import pill_image  # The round art module loads Tk pictures; late like the views.
+
+            self.pill_image = pill_image
+            from tkinter import font as tkfont
+
+            self.chip_font = tkfont.Font(root=self, family=self.looks.family, size=max(7, self.size - 2),
+                                         weight="bold")
+            self.chip = tk.Label(self, bd=0, padx=0, pady=0, compound="center", cursor="hand2", font=self.chip_font)
+            self.chip.bind("<ButtonRelease-1>", lambda _event: self.button.invoke(), add="+")
+            for widget in (self.button, self.chip):
+                widget.bind("<Enter>", lambda _event: self.hover(True), add="+")
+                widget.bind("<Leave>", lambda _event: self.hover(False), add="+")
+        self.paint_count()
+        px = self.looks.px
+        self.chip.place(relx=1, rely=.5, x=-px(9), anchor="e")
+        left, vertical = self.padding
+        self.button.configure(padding=(left, vertical, left + self.chip.winfo_reqwidth() + px(5), vertical))
+
+    def hover(self, inside):
+        if inside != self.hovered:
+            self.hovered = inside
+            self.paint_count()
+
+    def paint_count(self):
+        if not self.count or self.chip is None:
+            return
+        fill, _edge, ink, lit = self.tones[self.tone]
+        ground = lit if self.hovered else fill
+        font = self.chip_font
+        text = str(self.count)
+        px = self.looks.px
+        width = max(font.measure(text) + 2 * px(6), font.metrics("linespace") + px(2))
+        image = self.pill_image(self, width, font.metrics("linespace") + px(2), mix_color(ground, ink, .18))
+        self.chip.configure(text=text, image=image, bg=ground, fg=ink, activebackground=ground)
+        self.chip.image = image
 
     def drop(self):
         self.menu.tk_popup(self.winfo_rootx(), self.winfo_rooty() + self.winfo_height() + self.looks.px(4))
@@ -515,7 +566,7 @@ class RoundCard(tk.Canvas):
         ground = ground or ground_of(parent)
         super().__init__(parent, bg=fill, bd=0, highlightthickness=0, width=1, height=1, takefocus=False)
         self.looks, self.fill = looks, fill
-        radius = radius or looks.px(9)
+        radius = radius or looks.px(14)  # Design C: cards round off at 14
         edge = edge or looks.edge_soft(fill)
         size = 2 * (radius + 1) + 1
         grid = surface_grid(size, size, radius, fill, edge, ground)
@@ -774,6 +825,7 @@ class PlanMenu:
         x = max(left, min(x, right - width - 4))
         y = y if y + height <= bottom - 4 else max(upper, y - height - looks.px(36))
         popup.geometry(f"{width}x{height}+{x}+{y}")
+        self.follow(top, x - top.winfo_rootx(), y - top.winfo_rooty())
         popup.deiconify()
         popup.lift()
         popup.attributes("-topmost", True)
@@ -796,6 +848,29 @@ class PlanMenu:
         except tk.TclError:
             pass
         popup.focus_force()
+
+    def follow(self, top, dx, dy):
+        """The open menu keeps its place on its window when the window is moved (Fabi, 17.12.2026: the menu of the
+        Options stayed on the screen while the window went on). Moving a window by its title bar passes the menu's
+        grab by, so the window's own Configure moves the menu along; one binding per window serves all its menus."""
+        self.anchor = (dx, dy)
+        top.plan_menu_open = self
+        if getattr(top, "plan_menu_follows", False):
+            return
+        top.plan_menu_follows = True
+
+        def moved(event):
+            menu = getattr(top, "plan_menu_open", None)
+            if event.widget is not top or menu is None:
+                return
+            popup = menu.popup
+            if popup is None or not popup.winfo_exists():
+                top.plan_menu_open = None
+                return
+            x, y = top.winfo_rootx() + menu.anchor[0], top.winfo_rooty() + menu.anchor[1]
+            if (popup.winfo_rootx(), popup.winfo_rooty()) != (x, y):
+                popup.geometry(f"+{x}+{y}")
+        top.bind("<Configure>", moved, add="+")
 
     def paint(self):
         colors = self.looks.palette
@@ -855,6 +930,9 @@ class PlanMenu:
 
     def unpost(self):
         popup, self.popup = self.popup, None
+        top = self.owner.winfo_toplevel() if self.owner.winfo_exists() else None
+        if top is not None and getattr(top, "plan_menu_open", None) is self:
+            top.plan_menu_open = None
         if popup is not None and popup.winfo_exists():
             try:
                 popup.grab_release()

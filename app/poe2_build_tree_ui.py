@@ -1,16 +1,19 @@
 """Read-only rendering of the planner's published passive tree geometry."""
 
 from collections import defaultdict
+from dataclasses import dataclass
 from functools import lru_cache
 import math
 import tkinter as tk
 
 from poe2_build_art import backdrop_icon, build_icon, disc_icon
 from poe2_build_tree_routes import node_effective_record
+from poe2_item_frame import CARD, ItemHeader, fontin_installed, game_family, separator
 from poe2_language import display_label
 from poe2_lexicon import NODE_KINDS, display_stats
-from poe2_overlay_controls import FlowRow
+from poe2_overlay_controls import FlowRow, RoundedSurface
 from poe2_overlay_theme_art import mix_color
+from poe2_round_art import CARD_RADIUS, RoundPill, arrow_disc, as_font, fit_pill, pill_image
 from poe2_tree_versions import planner_tree, tree_catalogue
 
 
@@ -21,8 +24,10 @@ PATH_LABELS = {
     "ascendancy": ("Aszendenz", "Ascendancy", "Ascendancy"),
 }
 TREE_SURFACE = "#15191b"
-COMPACT_TREE_HEIGHT = 280
-DESKTOP_TREE_MAX_HEIGHT = 520
+# The view of the tree, 10 % more above and below than before (Fabi, 18.12.2026: the icons readable at a
+# comfortable zoom without zooming in further).
+COMPACT_TREE_HEIGHT = 336
+DESKTOP_TREE_MAX_HEIGHT = 624
 # One wheel notch (120) zooms by this factor around the pointer; the buttons take 1.5.
 WHEEL_ZOOM = 1.25
 MIN_ZOOM, MAX_ZOOM = .5, 32
@@ -68,6 +73,11 @@ ARC_STEP = 5
 BACKDROP_COVER = 1.06
 ASCENDANCY_MARGIN = 220
 ASCENDANCY_POINTS = ("Aszendenzpunkte", "Ascendancy-Punkte", "Ascendancy points")
+# Passive cards as the game's tooltips (Fabi, 18.12.2026): the client's header per node type, the values in the blue
+# the game gives passive stats ("magic" in its UI palette), the guide's note in a warm tone, the place in the route.
+PASSIVE_FRAMES = {"notable": "passive-notable", "keystone": "passive-keystone", "jewel": "passive-jewel"}
+PASSIVE_COLORS = {"stat": "#8888ff", "note": "#c9b98f", "status": CARD["label"]}
+PASSIVE_TIP_WIDTH = 330
 
 
 def ascendancy_points(idents, nodes):
@@ -219,21 +229,105 @@ def render_passive_tree(window, parent, paths, setup=None, *, blueprint=None):
     return _PassiveTree(window, parent, nodes, edges, available, setup or {}, blueprint)
 
 
-def _node_detail(ident, asset, language, setup):
+def _node_parts(ident, asset, language, setup):
+    """A node's name, values, the guide's note on it and its icon."""
     record = node_effective_record(ident, setup, tree_catalogue())
     if not record.get("name") and asset:
         record = asset.record or {}
     name = ((record.get("de") if language == "de" else None) or record.get("name")
             or (asset.name if asset else ident))
-    stats = display_stats(record.get("stats", ()), language,
-                          german=record.get("statsDe", ()), hybrid=record.get("statsHybrid", ()))
-    lines = [*stats]
-    if asset and asset.note:
-        lines.append(asset.note)
-    if not lines:
-        lines.append("No stat values recorded." if language == "en" else "Keine Werte hinterlegt.")
+    stats = tuple(display_stats(record.get("stats", ()), language,
+                                german=record.get("statsDe", ()), hybrid=record.get("statsHybrid", ())))
     icon = record.get("atlasIcon", -1)
-    return name, "\n".join(lines), None, f"tree/{icon}" if icon >= 0 else ""
+    return name, stats, (asset.note if asset and asset.note else ""), f"tree/{icon}" if icon >= 0 else ""
+
+
+def _empty_text(language):
+    return "No stat values recorded." if language == "en" else "Keine Werte hinterlegt."
+
+
+def _node_detail(ident, asset, language, setup):
+    name, stats, note, icon = _node_parts(ident, asset, language, setup)
+    lines = [*stats, *([note] if note else [])] or [_empty_text(language)]
+    return name, "\n".join(lines), None, icon
+
+
+def passive_frame(node):
+    """The game's tooltip header of a node: ascendancy nodes share one, else by kind; small ones take the plain one."""
+    if node.get("asc"):
+        return "passive-ascendancy"
+    return PASSIVE_FRAMES.get(node.get("kind"), "passive-normal")
+
+
+@dataclass(frozen=True)
+class PassiveCard:
+    """A passive node as the game's tooltip; the hover tooltip draws it through build_card."""
+    kind: str
+    title: str
+    icon: str
+    lines: tuple
+    note: str = ""
+    status: str = ""
+    empty: str = ""
+
+    def build_card(self, parent, px, family=None):
+        view = PassiveCardView(parent, px, family, width=px(PASSIVE_TIP_WIDTH))
+        view.show(self)
+        return view.holder
+
+
+class PassiveCardView:
+    """The widgets of a passive card. With a width it keeps it, as a tooltip; without, it follows its parent."""
+
+    def __init__(self, parent, px, family=None, *, width=None):
+        self.px = px
+        holder = self.holder = tk.Frame(parent, bg=CARD["window"])
+        holder.columnconfigure(0, weight=1)
+        game, fontin = game_family(holder), fontin_installed(holder)
+        plain = family or "TkDefaultFont"
+        self.font = lambda size: (game, -px(size + 5)) if fontin else (plain, size)
+        title_font = (game, -px(17)) if game else (plain, 12, "bold")
+        base_font = (game, -px(13)) if game else (plain, 9)
+        self.header = ItemHeader(holder, "passive-normal", "", "", px=px, title_font=title_font, base_font=base_font)
+        if width:
+            self.header.configure(width=width)
+        self.header.grid(row=0, column=0, sticky="ew")
+        body = self.body = tk.Frame(holder, bg=CARD["window"], padx=px(12), pady=px(6))
+        body.grid(row=1, column=0, sticky="ew")
+        self.stats = self._label(PASSIVE_COLORS["stat"], 10)
+        self.rule = separator(body, px)
+        self.note = self._label(PASSIVE_COLORS["note"], 10)
+        self.status = self._label(PASSIVE_COLORS["status"], 9)
+        self._wrap(width or px(PASSIVE_TIP_WIDTH))
+        if not width:
+            holder.bind("<Configure>", lambda event: self._wrap(event.width), add="+")
+
+    def _label(self, color, size):
+        return tk.Label(self.body, fg=color, bg=CARD["window"], font=self.font(size), bd=0, justify="center",
+                        anchor="center")
+
+    def _wrap(self, width):
+        for label in (self.stats, self.note, self.status):
+            label.configure(wraplength=max(self.px(60), width - self.px(26)))
+
+    def show(self, card):
+        px = self.px
+        # As in the game the card has no picture: the node shows it in the tree.
+        self.header.set(card.kind, card.title, "")
+        stats = "\n".join(card.lines) or ("" if card.note else card.empty)
+        self.stats.configure(text=stats, fg=PASSIVE_COLORS["stat" if card.lines else "status"])
+        self.note.configure(text=card.note)
+        self.status.configure(text=card.status)
+        for widget in self.body.winfo_children():
+            widget.pack_forget()
+        if stats:
+            self.stats.pack(fill="x")
+        if card.note:
+            if stats:
+                self.rule.pack(fill="x", pady=(px(3), px(2)))
+            self.note.pack(fill="x")
+        if card.status:
+            self.status.pack(fill="x", pady=(px(5), 0))
 
 
 def _muted(text, background):
@@ -257,30 +351,68 @@ def _groups(nodes):
 
 
 def _disclosure(window, parent, label, populate):
-    """Populate on first opening so an imported 100-point tree stays cheap to display."""
-    px = window.layout.px
-    section = tk.Frame(parent, bg=parent.cget("bg"))
-    section.pack(fill="x", pady=(0, px(2)))
-    body = tk.Frame(section, bg=section.cget("bg"), padx=px(6))
+    """A fold of Design C (Fabi, 18.12.2026: the old "▸ …" rows looked dated): a round row with its title, the count
+    of "Title · 9" as a round chip and a chevron disc; the whole row opens and closes. The body fills on first
+    opening so an imported 100-point tree stays cheap to display."""
+    px, theme = window.layout.px, window.theme
+    ground = parent.cget("bg")
+    title, _, count = label.rpartition(" · ")
+    if not count.isdigit():
+        title, count = label, ""
+    section = tk.Frame(parent, bg=ground)
+    section.pack(fill="x", pady=(0, px(4)))
+    fill = mix_color(ground, theme.text, .06)
+    shell = RoundedSurface(section, bg=ground, fill=fill, border=mix_color(ground, theme.text, .18),
+                           radius=px(CARD_RADIUS), inset=px(3))
+    shell.pack(fill="x")
+    body = tk.Frame(section, bg=ground, padx=px(6))
     populated = False
+    size = max(px(14), as_font(parent, window.ui_font(10)).metrics("linespace"))
+
+    def chevron(opened):
+        lit = mix_color(fill, theme.accent, .16)
+        image = arrow_disc(arrow, size, -1 if opened else 1, lit, mix_color(fill, theme.accent, .55), theme.accent)
+        arrow.configure(image=image)
+        arrow.image = image
 
     def toggle():
         nonlocal populated
         if body.winfo_manager():
             body.pack_forget()
-            button.configure(text="▸ " + label)
+            chevron(False)
         else:
             if not populated:
                 populate(body)
                 populated = True
-            body.pack(fill="x")
-            button.configure(text="▾ " + label)
+            body.pack(fill="x", pady=(px(3), 0))
+            chevron(True)
         window._refit_route()
         window._schedule_targets()
 
-    button = window.small_button(section, "▸ " + label, toggle)
-    button.configure(anchor="w", justify="left", padx=px(6), fg=window.theme.accent)
-    button.pack(fill="x")
+    head = shell.body
+    arrow = tk.Label(head, bg=fill, bd=0, cursor="hand2")
+    arrow.pack(side="right", padx=(px(4), px(3)))
+    arrow.bind("<ButtonRelease-1>", lambda _event: toggle())
+    if count:
+        font = window.ui_font(8, "bold")
+        chip = tk.Label(head, text=count, compound="center", padx=0, pady=0, font=font, bd=0, bg=fill,
+                        fg=theme.text, highlightthickness=0, cursor="hand2")
+
+        def paint(width, height):
+            chip.pill = pill_image(chip, max(width, height), height, mix_color(fill, theme.text, .12))
+            chip.configure(image=chip.pill)
+
+        fit_pill(chip, font, px(6), px(1), paint)
+        chip.pack(side="right")
+        chip.bind("<ButtonRelease-1>", lambda _event: toggle())
+    button = tk.Button(head, text=title, command=toggle, anchor="w", justify="left", bd=0, relief="flat",
+                       overrelief="flat", highlightthickness=0, bg=fill, fg=theme.accent, activebackground=fill,
+                       activeforeground=theme.accent, font=window.ui_font(10, "bold"), padx=px(6), pady=px(3),
+                       cursor="hand2")
+    button.pack(side="left", fill="x", expand=True)
+    button.fold_count = count
+    shell.activate(button, focus_color=theme.accent)
+    chevron(False)
 
 
 def render_passive_list(window, parent, paths, view=None, setup=None):
@@ -289,12 +421,17 @@ def render_passive_list(window, parent, paths, view=None, setup=None):
     language = window.app.language
     px = window.layout.px
     open_row = None
+    nodes = planner_tree().get("nodes", {})
 
     def populate_rows(body, path, rows):
         nonlocal open_row
         for number, node in rows:
+            name, stats, note, icon = _node_parts(node.id, node, language, setup or {})
             entry = _node_detail(node.id, node, language, setup or {})
-            name, summary = entry[:2]
+            summary = entry[1]
+            # The row's tooltip is the node's game card too.
+            entry = (*entry, PassiveCard(passive_frame(nodes.get(node.id, {})), name, icon, stats, note,
+                                         f"{number}/{len(path.nodes)}", _empty_text(language)))
             row = tk.Frame(body, bg=body.cget("bg"))
             row.pack(fill="x")
 
@@ -389,17 +526,23 @@ class _PassiveTree:
         self.viewport = window.body if window.desktop_mode else None
         bg = parent.guide_card_color
 
+        # Design C (Fabi, 18.12.2026): the parts of the tree as round pills, the tree in a round frame, the
+        # focused node in a round card and the controls as pills.
         if len(paths) > 1:
             scopes = FlowRow(parent, bg=bg, gap=self.px(4))
-            scopes.pack(fill="x", padx=self.px(3), pady=(0, self.px(4)))
+            scopes.pack(fill="x", padx=self.px(3), pady=(0, self.px(5)))
             for key in paths:
                 label = display_label(PATH_LABELS[key], self.language)
-                self.path_buttons[key] = window.small_button(scopes, label, lambda key=key: self._choose(key))
+                self.path_buttons[key] = RoundPill(window, scopes, label, lambda key=key: self._choose(key),
+                                                   toggle=True)
 
-        self.canvas = tk.Canvas(parent, bg=TREE_SURFACE, width=1, height=self.px(COMPACT_TREE_HEIGHT), bd=0,
-                                highlightthickness=1, highlightbackground=window.theme.edge,
-                                highlightcolor=window.theme.accent, cursor="fleur", takefocus=True)
-        self.canvas.pack(fill="x", padx=self.px(3))
+        frame = RoundedSurface(parent, bg=bg, fill=TREE_SURFACE, border=mix_color(window.theme.edge, bg, .1),
+                               radius=self.px(CARD_RADIUS), inset=self.px(3), border_inset=0)
+        frame.pack(fill="x", padx=self.px(3))
+        self.frame = frame
+        self.canvas = tk.Canvas(frame.body, bg=TREE_SURFACE, width=1, height=self.px(COMPACT_TREE_HEIGHT), bd=0,
+                                highlightthickness=0, cursor="fleur", takefocus=True)
+        self.canvas.pack(fill="x")
         self.canvas.bind("<Configure>", self.draw)
         self.canvas.bind("<Destroy>", self._destroy)
         if self.viewport is not None:
@@ -429,60 +572,42 @@ class _PassiveTree:
                                 fg=_muted(theme.text, bg), font=window.ui_font(8))
         gesture_hint.pack(fill="x", padx=self.px(4), pady=(self.px(1), 0))
         gesture_hint.bind("<Configure>", lambda e: gesture_hint.configure(wraplength=max(1, e.width - self.px(6))))
-        self._build_card(parent, theme)
+        self._build_card(parent)
 
-        controls = FlowRow(parent, bg=bg, gap=self.px(4))
-        controls.pack(fill="x", padx=self.px(3), pady=(self.px(3), self.px(4)))
-        self.previous = window.small_button(controls, "Previous" if english else "Zurück", lambda: self._move(-1))
-        self.following = window.small_button(controls, "Next node" if english else "Nächster Knoten", lambda: self._move(1))
-        window.small_button(controls, "−", lambda: self._scale(1 / 1.5))
-        window.small_button(controls, "+", lambda: self._scale(1.5))
-        window.small_button(controls, "Overview" if english else "Übersicht", self._overview)
+        controls = FlowRow(parent, bg=bg, gap=self.px(5))
+        controls.pack(fill="x", padx=self.px(3), pady=(self.px(5), self.px(4)))
+        self.previous = RoundPill(window, controls, "‹ Previous" if english else "‹ Zurück", lambda: self._move(-1))
+        self.following = RoundPill(window, controls, "Next node ›" if english else "Nächster Knoten ›",
+                                   lambda: self._move(1), primary=True)
+        self.zoom_out = RoundPill(window, controls, "−", lambda: self._scale(1 / 1.5))
+        self.zoom_in = RoundPill(window, controls, "+", lambda: self._scale(1.5))
+        self.overview = RoundPill(window, controls, "Overview" if english else "Übersicht", self._overview)
+        self.blueprint_pill = None
         if self.blueprint is not None:
             # The large tree is one click away: the Blueprint planner opens on this phase, path and node.
-            button = window.small_button(controls, "Blueprint", self._open_blueprint)
-            window._set_hud_icon(button, "blueprint", window._icon_pixels(16), theme.text)
-            button.configure(compound="left", padx=self.px(5))
+            self.blueprint_pill = RoundPill(window, controls, "Blueprint ↗", self._open_blueprint)
         self._update_selection()
 
     def _open_blueprint(self):
         path = self.paths[self.path_key]
         self.blueprint(self.path_key, self.inspected or (path[self.selected].id if path else None))
 
-    def _build_card(self, parent, theme):
-        """The focused node as in its tooltip: icon and name in gold, the values below."""
-        px, fill = self.px, theme.control
-        card = self.card = tk.Frame(parent, bg=fill, highlightthickness=1, highlightbackground=theme.edge,
-                                    highlightcolor=theme.edge)
-        card.pack(fill="x", padx=px(3), pady=(px(5), 0))
-        card.columnconfigure(1, weight=1)
-        heading = getattr(self.window, "title_font", self.window.ui_font)
-        self.card_icon = tk.Label(card, bg=fill, bd=0)
-        self.card_icon.grid(row=0, column=0, sticky="w", padx=(px(9), 0), pady=(px(7), 0))
-        self.card_title = tk.Label(card, bg=fill, fg=theme.accent, anchor="w", justify="left",
-                                   font=heading(10, "bold"))
-        self.card_title.grid(row=0, column=1, sticky="w", padx=(px(6), px(4)), pady=(px(7), 0))
-        self.card_status = tk.Label(card, bg=fill, fg=_muted(theme.text, fill), font=self.window.ui_font(9))
-        self.card_status.grid(row=0, column=2, sticky="ne", padx=(0, px(9)), pady=(px(8), 0))
-        self.card_body = tk.Label(card, bg=fill, fg=theme.text, anchor="w", justify="left",
-                                  font=self.window.ui_font(10))
-        self.card_body.grid(row=1, column=0, columnspan=3, sticky="we", padx=px(9), pady=(px(4), px(8)))
-        card.bind("<Configure>", self._wrap_card)
-
-    def _wrap_card(self, _event=None):
-        width = self.card.winfo_width()
-        if width <= 1:
-            return
-        used = self.card_status.winfo_reqwidth() + self.px(32)
-        if self.card_icon.winfo_manager():
-            used += self.card_icon.winfo_reqwidth()
-        self.card_title.configure(wraplength=max(1, width - used))
-        self.card_body.configure(wraplength=max(1, width - self.px(20)))
+    def _build_card(self, parent):
+        """The focused node as its tooltip in the game: the card the pointer shows, under the tree."""
+        px = self.px
+        border = tk.Frame(parent, bg=CARD["border"], padx=1, pady=1)
+        border.pack(fill="x", padx=px(3), pady=(px(5), 0))
+        family = getattr(self.window.app, "theme_font", None)
+        view = self.card_view = PassiveCardView(border, px, family() if family else None)
+        view.holder.pack(fill="x")
+        self.card = view.holder
+        self.card_header, self.card_body = view.header, view.stats
+        self.card_note, self.card_status = view.note, view.status
 
     def _fit_height(self, _event=None):
         # Leave space for the heading, selected node, and controls below the tree.
         height = max(self.px(COMPACT_TREE_HEIGHT),
-                     min(self.px(DESKTOP_TREE_MAX_HEIGHT), self.viewport.winfo_height() * 3 // 5))
+                     min(self.px(DESKTOP_TREE_MAX_HEIGHT), self.viewport.winfo_height() * 18 // 25))
         if self.canvas.winfo_pixels(self.canvas.cget("height")) != height:
             self.canvas.configure(height=height)
 
@@ -603,7 +728,27 @@ class _PassiveTree:
 
     def _hover(self, x, y):
         if self.gesture is None and (ident := self._nearest(x, y)):
-            return ident, _node_detail(ident, self._asset(ident), self.language, self.setup)
+            title, summary, _, icon = _node_detail(ident, self._asset(ident), self.language, self.setup)
+            return ident, (title, summary, None, icon, self._node_card(ident))
+
+    def _status(self, ident):
+        """Where a node stands: its step in the shown route, the route that takes it, or not allocated."""
+        path = self.paths[self.path_key]
+        for index, node in enumerate(path):
+            if node.id == ident:
+                return f"{index + 1}/{len(path)}"
+        english = self.language == "en"
+        if not path and ident == self.starts.get(self.path_key):
+            return "Start" if english else "Startpunkt"
+        owner = self._owner(ident)[0]
+        if owner:
+            return display_label(PATH_LABELS[owner], self.language)
+        return "Not allocated" if english else "Nicht zugewiesen"
+
+    def _node_card(self, ident):
+        name, stats, note, icon = _node_parts(ident, self._asset(ident), self.language, self.setup)
+        return PassiveCard(passive_frame(self.nodes.get(ident, {})), name, icon, stats, note, self._status(ident),
+                           _empty_text(self.language))
 
     def _key_pan(self, dx, dy):
         if self.window.app.click_through:
@@ -662,35 +807,12 @@ class _PassiveTree:
                 self.draw()
 
     def _update_selection(self):
-        theme = self.window.theme
         for key, button in self.path_buttons.items():
-            active = key == self.path_key
-            button.configure(bg=theme.selection_color if active else theme.control,
-                             fg=theme.selection_text if active else theme.text)
+            button.set(selected=key == self.path_key)
         path = self.paths[self.path_key]
-        self.previous.configure(state="normal" if self.selected else "disabled")
-        self.following.configure(state="normal" if self.selected + 1 < len(path) else "disabled")
-        ident = self.focused_id
-        name, summary, _, icon_ref = _node_detail(ident, self._asset(ident), self.language, self.setup)
-        status = f"{self.selected + 1}/{len(path)}"
-        if not path:
-            status = "Start" if self.language == "en" else "Startpunkt"
-        if self.inspected:
-            status = "Not allocated" if self.language == "en" else "Nicht zugewiesen"
-            owner = self._owner(ident)[0]
-            if owner:
-                status = display_label(PATH_LABELS[owner], self.language)
-        icon = build_icon(self.card, icon_ref, self.px(26)) if icon_ref else None
-        self.card_icon.image = icon
-        if icon:
-            self.card_icon.configure(image=icon)
-            self.card_icon.grid()
-        else:
-            self.card_icon.grid_remove()
-        self.card_title.configure(text=name)
-        self.card_status.configure(text=status)
-        self.card_body.configure(text=summary)
-        self._wrap_card()
+        self.previous.set(enabled=bool(self.selected))
+        self.following.set(enabled=self.selected + 1 < len(path))
+        self.card_view.show(self._node_card(self.focused_id))
         self.window._schedule_targets()
 
     def _overscan(self):

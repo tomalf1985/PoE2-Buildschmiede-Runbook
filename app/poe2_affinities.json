@@ -1,0 +1,3506 @@
+{
+ "source": {
+  "poe2db": [
+   "https://poe2db.tw/us/Pale_Sovereigns_Demand",
+   "https://poe2db.tw/de/Pale_Sovereigns_Demand"
+  ],
+  "client": "1.0.0.5.2 Mods, stat_descriptions",
+  "trade": "https://www.pathofexile.com/api/trade2/data/stats",
+  "patch": "1.0.0.5.3",
+  "read": "2026-12-19"
+ },
+ "uniques": {
+  "Pale Sovereign's Demand": {
+   "base": "Diamond",
+   "tiers": [
+    "lesser",
+    "moderate",
+    "greater"
+   ],
+   "lines": [
+    "Grants a random Lesser Affinity",
+    "Grants a random Moderate Affinity",
+    "Grants (0-1) random Greater Affinity"
+   ]
+  }
+ },
+ "tiers": {
+  "lesser": {
+   "mod": "UniqueConquerorJewelLesserAffinity1",
+   "tradeStat": "explicit.stat_1867001943",
+   "granted": "1",
+   "options": 19,
+   "items": 3
+  },
+  "moderate": {
+   "mod": "UniqueConquerorJewelModerateAffinity1",
+   "tradeStat": "explicit.stat_3850797892",
+   "granted": "1",
+   "options": 59,
+   "items": 5
+  },
+  "greater": {
+   "mod": "UniqueConquerorJewelGreaterAffinity1",
+   "tradeStat": "explicit.stat_2541588780",
+   "granted": "0-1",
+   "options": 19,
+   "items": 7
+  }
+ },
+ "tags": {
+  "Fire": {
+   "de": "Feuer"
+  },
+  "Cold": {
+   "de": "Kälte"
+  },
+  "Lightning": {
+   "de": "Blitz"
+  },
+  "Chaos": {
+   "de": "Chaos"
+  },
+  "Physical": {
+   "de": "Physisch"
+  },
+  "Minion": {
+   "de": "Kreatur"
+  },
+  "Life": {
+   "de": "Leben"
+  },
+  "Mana": {
+   "de": "Mana"
+  },
+  "Armour": {
+   "de": "Rüstung"
+  },
+  "Evasion": {
+   "de": "Ausweichen"
+  },
+  "Energy Shield": {
+   "de": "Energieschild"
+  },
+  "Critical": {
+   "de": "Kritisch"
+  },
+  "Speed": {
+   "de": "Geschwindigkeit"
+  },
+  "Aura": {
+   "de": "Aura"
+  },
+  "Attack": {
+   "de": "Angriff"
+  },
+  "Caster": {
+   "de": "Zauberer"
+  },
+  "Resistance": {
+   "de": "Widerstand"
+  },
+  "Ailment": {
+   "de": "Beeinträchtigung"
+  },
+  "Curse": {
+   "de": "Fluch"
+  }
+ },
+ "affinities": [
+  {
+   "id": "lesser-1",
+   "tier": "lesser",
+   "option": 1,
+   "trade": "explicit.stat_1867001943|1",
+   "name": "Lesser Molten Affinity",
+   "tag": "Fire",
+   "effects": [
+    {
+     "items": 1,
+     "en": "10% increased Fire Damage",
+     "de": "10% erhöhter Feuerschaden"
+    },
+    {
+     "items": 2,
+     "en": "+12% to Fire Resistance",
+     "de": "+12% zu Feuerwiderstand"
+    },
+    {
+     "items": 3,
+     "en": "+1% to Maximum Fire Resistance",
+     "de": "+1% zu maximalem Feuerwiderstand"
+    }
+   ]
+  },
+  {
+   "id": "lesser-2",
+   "tier": "lesser",
+   "option": 2,
+   "trade": "explicit.stat_1867001943|2",
+   "name": "Lesser Glacial Affinity",
+   "tag": "Cold",
+   "effects": [
+    {
+     "items": 1,
+     "en": "10% increased Cold Damage",
+     "de": "10% erhöhter Kälteschaden"
+    },
+    {
+     "items": 2,
+     "en": "+12% to Cold Resistance",
+     "de": "+12% zu Kältewiderstand"
+    },
+    {
+     "items": 3,
+     "en": "+1% to Maximum Cold Resistance",
+     "de": "+1% zu maximalem Kältewiderstand"
+    }
+   ]
+  },
+  {
+   "id": "lesser-3",
+   "tier": "lesser",
+   "option": 3,
+   "trade": "explicit.stat_1867001943|3",
+   "name": "Lesser Fulmination Affinity",
+   "tag": "Lightning",
+   "effects": [
+    {
+     "items": 1,
+     "en": "10% increased Lightning Damage",
+     "de": "10% erhöhter Blitzschaden"
+    },
+    {
+     "items": 2,
+     "en": "+12% to Lightning Resistance",
+     "de": "+12% zu Blitzwiderstand"
+    },
+    {
+     "items": 3,
+     "en": "+1% to Maximum Lightning Resistance",
+     "de": "+1% zu maximalem Blitzwiderstand"
+    }
+   ]
+  },
+  {
+   "id": "lesser-4",
+   "tier": "lesser",
+   "option": 4,
+   "trade": "explicit.stat_1867001943|4",
+   "name": "Lesser Entropy Affinity",
+   "tag": "Chaos",
+   "effects": [
+    {
+     "items": 1,
+     "en": "+11% to Chaos Resistance",
+     "de": "+11% zu Chaoswiderstand"
+    },
+    {
+     "items": 2,
+     "en": "+1% to Maximum Chaos Resistance",
+     "de": "+1% zu maximalem Chaoswiderstand"
+    },
+    {
+     "items": 3,
+     "en": "5% of Physical Damage from Hits taken as Chaos Damage",
+     "de": "Erleidet 5% des physischen Schadens von Treffern als Chaosschaden"
+    }
+   ]
+  },
+  {
+   "id": "lesser-5",
+   "tier": "lesser",
+   "option": 5,
+   "trade": "explicit.stat_1867001943|5",
+   "name": "Lesser Impact Affinity",
+   "tag": "Physical",
+   "effects": [
+    {
+     "items": 1,
+     "en": "12% increased Physical Damage",
+     "de": "12% erhöhter physischer Schaden"
+    },
+    {
+     "items": 2,
+     "en": "20% increased Stun Buildup",
+     "de": "20% erhöhter Betäubungsaufbau"
+    },
+    {
+     "items": 3,
+     "en": "Opening Blows Crush targets",
+     "de": "Erstschläge zermalmen Ziele"
+    }
+   ]
+  },
+  {
+   "id": "lesser-6",
+   "tier": "lesser",
+   "option": 6,
+   "trade": "explicit.stat_1867001943|6",
+   "name": "Lesser Leadership Affinity",
+   "tag": "Minion",
+   "effects": [
+    {
+     "items": 1,
+     "en": "Minions have +12% to all Elemental Resistances",
+     "de": "Kreaturen haben +12% zu allen Elementarwiderständen"
+    },
+    {
+     "items": 2,
+     "en": "Minions deal 12% increased Damage",
+     "de": "Kreaturen verursachen 12% erhöhten Schaden"
+    },
+    {
+     "items": 3,
+     "en": "Minions Revive 8% faster",
+     "de": "Kreaturen werden 8% schneller wiederbelebt"
+    }
+   ]
+  },
+  {
+   "id": "lesser-7",
+   "tier": "lesser",
+   "option": 7,
+   "trade": "explicit.stat_1867001943|7",
+   "name": "Lesser Vitae Affinity",
+   "tag": "Life",
+   "effects": [
+    {
+     "items": 1,
+     "en": "+30 to maximum Life",
+     "de": "+30 zu maximalem Leben"
+    },
+    {
+     "items": 2,
+     "en": "8% of Damage taken Recouped as Life",
+     "de": "8% des erlittenen Schadens werden als Leben wiedergewonnen"
+    },
+    {
+     "items": 3,
+     "en": "Regenerate 0.2% of maximum Life per second",
+     "de": "Regeneriert 0,2% des maximalen Lebens pro Sekunde"
+    }
+   ]
+  },
+  {
+   "id": "lesser-8",
+   "tier": "lesser",
+   "option": 8,
+   "trade": "explicit.stat_1867001943|8",
+   "name": "Lesser Anima Affinity",
+   "tag": "Mana",
+   "effects": [
+    {
+     "items": 1,
+     "en": "+30 to maximum Mana",
+     "de": "+30 zu maximalem Mana"
+    },
+    {
+     "items": 2,
+     "en": "8% of Damage taken Recouped as Mana",
+     "de": "8% des erlittenen Schadens werden als Mana wiedergewonnen"
+    },
+    {
+     "items": 3,
+     "en": "20% increased Mana Regeneration Rate",
+     "de": "20% erhöhte Manaregenerations-Rate"
+    }
+   ]
+  },
+  {
+   "id": "lesser-9",
+   "tier": "lesser",
+   "option": 9,
+   "trade": "explicit.stat_1867001943|9",
+   "name": "Lesser Resilience Affinity",
+   "tag": "Armour",
+   "effects": [
+    {
+     "items": 1,
+     "en": "12% increased Armour",
+     "de": "12% erhöhte Rüstung"
+    },
+    {
+     "items": 2,
+     "en": "+100 to Armour",
+     "de": "+100 zu Rüstung"
+    },
+    {
+     "items": 3,
+     "en": "2% of Physical Damage prevented Recouped as Life",
+     "de": "2% des verhinderten physischen Schadens werden als Leben wiedergewonnen"
+    }
+   ]
+  },
+  {
+   "id": "lesser-10",
+   "tier": "lesser",
+   "option": 10,
+   "trade": "explicit.stat_1867001943|10",
+   "name": "Lesser Elusion Affinity",
+   "tag": "Evasion",
+   "effects": [
+    {
+     "items": 1,
+     "en": "12% increased Evasion Rating",
+     "de": "12% erhöhter Ausweichwert"
+    },
+    {
+     "items": 2,
+     "en": "+100 to Evasion Rating",
+     "de": "+100 zu Ausweichwert"
+    },
+    {
+     "items": 3,
+     "en": "Gain Deflection Rating equal to 12% of Evasion Rating",
+     "de": "Erhaltet Abwendungswert in Höhe von 12% des Ausweichwerts"
+    }
+   ]
+  },
+  {
+   "id": "lesser-11",
+   "tier": "lesser",
+   "option": 11,
+   "trade": "explicit.stat_1867001943|11",
+   "name": "Lesser Aegis Affinity",
+   "tag": "Energy Shield",
+   "effects": [
+    {
+     "items": 1,
+     "en": "12% increased maximum Energy Shield",
+     "de": "12% erhöhter maximaler Energieschild"
+    },
+    {
+     "items": 2,
+     "en": "+50 to maximum Energy Shield",
+     "de": "+50 zu maximalem Energieschild"
+    },
+    {
+     "items": 3,
+     "en": "8% faster start of Energy Shield Recharge",
+     "de": "8% schnellerer Beginn der Energieschild-Wiederaufladung"
+    }
+   ]
+  },
+  {
+   "id": "lesser-12",
+   "tier": "lesser",
+   "option": 12,
+   "trade": "explicit.stat_1867001943|12",
+   "name": "Lesser Menace Affinity",
+   "tag": "Critical",
+   "effects": [
+    {
+     "items": 1,
+     "en": "10% increased Critical Damage Bonus",
+     "de": "10% erhöhter Bonus für kritische Treffer"
+    },
+    {
+     "items": 2,
+     "en": "Hits against you have 15% reduced Critical Damage Bonus",
+     "de": "Treffer gegen Euch haben 15% verringerten Bonus für kritische Treffer"
+    },
+    {
+     "items": 3,
+     "en": "8% increased Critical Hit Chance",
+     "de": "8% erhöhte kritische Trefferchance"
+    }
+   ]
+  },
+  {
+   "id": "lesser-13",
+   "tier": "lesser",
+   "option": 13,
+   "trade": "explicit.stat_1867001943|13",
+   "name": "Lesser Agility Affinity",
+   "tag": "Speed",
+   "effects": [
+    {
+     "items": 1,
+     "en": "4% increased Skill Speed",
+     "de": "4% erhöhte Fertigkeitengeschwindigkeit"
+    },
+    {
+     "items": 2,
+     "en": "2% increased Movement Speed",
+     "de": "2% erhöhte Bewegungsgeschwindigkeit"
+    },
+    {
+     "items": 3,
+     "en": "8% increased Cooldown Recovery Rate",
+     "de": "8% beschleunigte Abklingzeit-Rate"
+    }
+   ]
+  },
+  {
+   "id": "lesser-14",
+   "tier": "lesser",
+   "option": 14,
+   "trade": "explicit.stat_1867001943|14",
+   "name": "Lesser Influence Affinity",
+   "tag": "Aura",
+   "effects": [
+    {
+     "items": 1,
+     "en": "12% increased Presence Area of Effect",
+     "de": "12% vergrößerter Präsenz-Wirkungsbereich"
+    },
+    {
+     "items": 2,
+     "en": "4% increased Reservation Efficiency of Aura Skills",
+     "de": "4% erhöhte Reservierungseffizienz von Aura-Fertigkeiten"
+    },
+    {
+     "items": 3,
+     "en": "Aura Skills have 8% increased Magnitudes",
+     "de": "Aura-Fertigkeiten haben 8% erhöhte Magnituden"
+    }
+   ]
+  },
+  {
+   "id": "lesser-15",
+   "tier": "lesser",
+   "option": 15,
+   "trade": "explicit.stat_1867001943|15",
+   "name": "Lesser Assault Affinity",
+   "tag": "Attack",
+   "effects": [
+    {
+     "items": 1,
+     "en": "8% increased Attack Damage",
+     "de": "8% erhöhter Angriffsschaden"
+    },
+    {
+     "items": 2,
+     "en": "2% increased Attack Speed",
+     "de": "2% erhöhte Angriffsgeschwindigkeit"
+    },
+    {
+     "items": 3,
+     "en": "8% increased Cost Efficiency of Attacks",
+     "de": "8% erhöhte Kosteneffizienz von Angriffen"
+    }
+   ]
+  },
+  {
+   "id": "lesser-16",
+   "tier": "lesser",
+   "option": 16,
+   "trade": "explicit.stat_1867001943|16",
+   "name": "Lesser Arcana Affinity",
+   "tag": "Caster",
+   "effects": [
+    {
+     "items": 1,
+     "en": "2% increased Cast Speed",
+     "de": "2% erhöhte Zaubergeschwindigkeit"
+    },
+    {
+     "items": 2,
+     "en": "8% increased Spell Damage",
+     "de": "8% erhöhter Zauberschaden"
+    },
+    {
+     "items": 3,
+     "en": "8% increased Cost Efficiency of Spells",
+     "de": "8% erhöhte Kosteneffizienz von Zaubern"
+    }
+   ]
+  },
+  {
+   "id": "lesser-17",
+   "tier": "lesser",
+   "option": 17,
+   "trade": "explicit.stat_1867001943|17",
+   "name": "Lesser Defiance Affinity",
+   "tag": "Resistance",
+   "effects": [
+    {
+     "items": 1,
+     "en": "+8% to all Elemental Resistances",
+     "de": "+8% zu allen Elementarwiderständen"
+    },
+    {
+     "items": 2,
+     "en": "14% increased Elemental Ailment Threshold",
+     "de": "14% erhöhte Schwelle für elementare Beeinträchtigungen"
+    },
+    {
+     "items": 3,
+     "en": "+11% to Chaos Resistance",
+     "de": "+11% zu Chaoswiderstand"
+    }
+   ]
+  },
+  {
+   "id": "lesser-18",
+   "tier": "lesser",
+   "option": 18,
+   "trade": "explicit.stat_1867001943|18",
+   "name": "Lesser Wasting Affinity",
+   "tag": "Ailment",
+   "effects": [
+    {
+     "items": 1,
+     "en": "12% increased Duration of Damaging Ailments on Enemies",
+     "de": "12% verlängerte Dauer von schädigenden Beeinträchtigungen bei Gegnern"
+    },
+    {
+     "items": 2,
+     "en": "8% increased chance to inflict Ailments",
+     "de": "8% erhöhte Chance, Beeinträchtigungen zu verursachen"
+    },
+    {
+     "items": 3,
+     "en": "Damaging Ailments deal damage 6% faster",
+     "de": "Schädigende Beeinträchtigungen verursachen ihren Schaden 6% schneller"
+    }
+   ]
+  },
+  {
+   "id": "lesser-19",
+   "tier": "lesser",
+   "option": 19,
+   "trade": "explicit.stat_1867001943|19",
+   "name": "Lesser Bewitchment Affinity",
+   "tag": "Curse",
+   "effects": [
+    {
+     "items": 1,
+     "en": "25% reduced effect of Curses on you",
+     "de": "25% verringerte Wirkung von Flüchen auf Euch"
+    },
+    {
+     "items": 2,
+     "en": "8% faster Curse Activation",
+     "de": "8% schnellere Aktivierung von Flüchen"
+    },
+    {
+     "items": 3,
+     "en": "10% increased Area of Effect of Curses",
+     "de": "10% vergrößerter Wirkungsbereich von Flüchen"
+    }
+   ]
+  },
+  {
+   "id": "moderate-1",
+   "tier": "moderate",
+   "option": 1,
+   "trade": "explicit.stat_3850797892|1",
+   "name": "Moderate Molten Affinity",
+   "tag": "Fire",
+   "effects": [
+    {
+     "items": 1,
+     "en": "+1% to Maximum Fire Resistance",
+     "de": "+1% zu maximalem Feuerwiderstand"
+    },
+    {
+     "items": 2,
+     "en": "20% reduced Magnitude of Ignite on you",
+     "de": "20% verringerte Wirkung von Entzünden auf Euch"
+    },
+    {
+     "items": 3,
+     "en": "5% increased Attack and Cast Speed with Fire Skills",
+     "de": "5% erhöhte Angriffs- und Zaubergeschwindigkeit mit Feuer-Fertigkeiten"
+    },
+    {
+     "items": 4,
+     "en": "12% increased Fire Damage",
+     "de": "12% erhöhter Feuerschaden"
+    },
+    {
+     "items": 5,
+     "en": "1% of Fire Damage prevented Recouped as Life",
+     "de": "1% des verhinderten Feuerschadens werden als Leben wiedergewonnen"
+    }
+   ]
+  },
+  {
+   "id": "moderate-2",
+   "tier": "moderate",
+   "option": 2,
+   "trade": "explicit.stat_3850797892|2",
+   "name": "Moderate Scorching Affinity",
+   "tag": "Fire",
+   "effects": [
+    {
+     "items": 1,
+     "en": "+1% to Maximum Fire Resistance",
+     "de": "+1% zu maximalem Feuerwiderstand"
+    },
+    {
+     "items": 2,
+     "en": "20% reduced Magnitude of Ignite on you",
+     "de": "20% verringerte Wirkung von Entzünden auf Euch"
+    },
+    {
+     "items": 3,
+     "en": "Ignites you inflict deal Damage 12% faster",
+     "de": "Von Euch verursachte Entzündungen verursachen den Schaden 12% schneller"
+    },
+    {
+     "items": 4,
+     "en": "12% increased Ignite Duration on Enemies",
+     "de": "12% verlängerte Entzündungsdauer bei Gegnern"
+    },
+    {
+     "items": 5,
+     "en": "Enemies Ignited by you have -5% to Fire Resistance",
+     "de": "Von Euch entzündete Gegner haben -5% zu Feuerwiderstand"
+    }
+   ]
+  },
+  {
+   "id": "moderate-3",
+   "tier": "moderate",
+   "option": 3,
+   "trade": "explicit.stat_3850797892|3",
+   "name": "Moderate Infernal Affinity",
+   "tag": "Fire",
+   "effects": [
+    {
+     "items": 1,
+     "en": "+1% to Maximum Fire Resistance",
+     "de": "+1% zu maximalem Feuerwiderstand"
+    },
+    {
+     "items": 2,
+     "en": "20% reduced Magnitude of Ignite on you",
+     "de": "20% verringerte Wirkung von Entzünden auf Euch"
+    },
+    {
+     "items": 3,
+     "en": "20% increased Elemental Infusion duration",
+     "de": "20% verlängerte Dauer von Elementarinfusionen"
+    },
+    {
+     "items": 4,
+     "en": "12% increased Fire Damage",
+     "de": "12% erhöhter Feuerschaden"
+    },
+    {
+     "items": 5,
+     "en": "+1 to maximum Fire Infusions",
+     "de": "+1 zu maximalen Feuerinfusionen"
+    }
+   ]
+  },
+  {
+   "id": "moderate-4",
+   "tier": "moderate",
+   "option": 4,
+   "trade": "explicit.stat_3850797892|4",
+   "name": "Moderate Glacial Affinity",
+   "tag": "Cold",
+   "effects": [
+    {
+     "items": 1,
+     "en": "+1% to Maximum Cold Resistance",
+     "de": "+1% zu maximalem Kältewiderstand"
+    },
+    {
+     "items": 2,
+     "en": "20% reduced Freeze Duration on you",
+     "de": "20% verkürzte Einfrierungsdauer bei Euch"
+    },
+    {
+     "items": 3,
+     "en": "20% increased Freeze Buildup",
+     "de": "20% erhöhter Einfrierungsaufbau"
+    },
+    {
+     "items": 4,
+     "en": "12% increased Freeze Duration on Enemies",
+     "de": "12% verlängerte Einfrierungsdauer bei Gegnern"
+    },
+    {
+     "items": 5,
+     "en": "Recover 1% of maximum Mana per second if you've Frozen a target in the past 8 seconds",
+     "de": "Stellt 1% des maximalen Manas pro Sekunde wieder her, wenn Ihr in den letzten 8 Sekunden ein Ziel eingefroren habt"
+    }
+   ]
+  },
+  {
+   "id": "moderate-5",
+   "tier": "moderate",
+   "option": 5,
+   "trade": "explicit.stat_3850797892|5",
+   "name": "Moderate Arctic Affinity",
+   "tag": "Cold",
+   "effects": [
+    {
+     "items": 1,
+     "en": "+1% to Maximum Cold Resistance",
+     "de": "+1% zu maximalem Kältewiderstand"
+    },
+    {
+     "items": 2,
+     "en": "20% reduced Effect of Chill on you",
+     "de": "20% verringerte Unterkühlungswirkung auf Euch"
+    },
+    {
+     "items": 3,
+     "en": "20% increased Chill Duration on Enemies",
+     "de": "20% verlängerte Unterkühlungsdauer bei Gegnern"
+    },
+    {
+     "items": 4,
+     "en": "30% increased Magnitude of Chill you inflict",
+     "de": "30% erhöhte Magnitude von Unterkühlen, das Ihr verursacht"
+    },
+    {
+     "items": 5,
+     "en": "Enemies permanently take 2% increased Damage for each second they've ever been Chilled by you, up to a maximum of 10%",
+     "de": "Gegner erleiden permanent 2% erhöhten Schaden für jede Sekunde, die sie jemals von Euch unterkühlt wurden, bis zu einem Maximum von 10%"
+    }
+   ]
+  },
+  {
+   "id": "moderate-6",
+   "tier": "moderate",
+   "option": 6,
+   "trade": "explicit.stat_3850797892|6",
+   "name": "Moderate Gelid Affinity",
+   "tag": "Cold",
+   "effects": [
+    {
+     "items": 1,
+     "en": "+1% to Maximum Cold Resistance",
+     "de": "+1% zu maximalem Kältewiderstand"
+    },
+    {
+     "items": 2,
+     "en": "20% reduced Freeze Duration on you",
+     "de": "20% verkürzte Einfrierungsdauer bei Euch"
+    },
+    {
+     "items": 3,
+     "en": "20% increased Elemental Infusion duration",
+     "de": "20% verlängerte Dauer von Elementarinfusionen"
+    },
+    {
+     "items": 4,
+     "en": "12% increased Cold Damage",
+     "de": "12% erhöhter Kälteschaden"
+    },
+    {
+     "items": 5,
+     "en": "+1 to maximum Cold Infusions",
+     "de": "+1 zu maximalen Kälteinfusionen"
+    }
+   ]
+  },
+  {
+   "id": "moderate-7",
+   "tier": "moderate",
+   "option": 7,
+   "trade": "explicit.stat_3850797892|7",
+   "name": "Moderate Fulmination Affinity",
+   "tag": "Lightning",
+   "effects": [
+    {
+     "items": 1,
+     "en": "+1% to Maximum Lightning Resistance",
+     "de": "+1% zu maximalem Blitzwiderstand"
+    },
+    {
+     "items": 2,
+     "en": "20% reduced effect of Shock on you",
+     "de": "20% verringerte Wirkung von Schock auf Euch"
+    },
+    {
+     "items": 3,
+     "en": "5% increased Attack and Cast Speed with Lightning Skills",
+     "de": "5% erhöhte Angriffs- und Zaubergeschwindigkeit mit Blitz-Fertigkeiten"
+    },
+    {
+     "items": 4,
+     "en": "12% increased Lightning Damage",
+     "de": "12% erhöhter Blitzschaden"
+    },
+    {
+     "items": 5,
+     "en": "+5 to Evasion Rating per 50 Lightning Damage taken from Hits Recently",
+     "de": "+5 zu Ausweichwert pro 50 Blitzschaden, den Ihr kürzlich von Treffern erlitten habt"
+    }
+   ]
+  },
+  {
+   "id": "moderate-8",
+   "tier": "moderate",
+   "option": 8,
+   "trade": "explicit.stat_3850797892|8",
+   "name": "Moderate Static Affinity",
+   "tag": "Lightning",
+   "effects": [
+    {
+     "items": 1,
+     "en": "+1% to Maximum Lightning Resistance",
+     "de": "+1% zu maximalem Blitzwiderstand"
+    },
+    {
+     "items": 2,
+     "en": "20% reduced effect of Shock on you",
+     "de": "20% verringerte Wirkung von Schock auf Euch"
+    },
+    {
+     "items": 3,
+     "en": "20% increased chance to Shock",
+     "de": "20% erhöhte Chance auf Schocken"
+    },
+    {
+     "items": 4,
+     "en": "20% increased Magnitude of Shock you inflict",
+     "de": "20% erhöhte Magnitude von Schock, den Ihr verursacht"
+    },
+    {
+     "items": 5,
+     "en": "Enemies you Shock are Blinded for 4 seconds",
+     "de": "Gegner, die Ihr schockt, werden für 4 Sekunden geblendet"
+    }
+   ]
+  },
+  {
+   "id": "moderate-9",
+   "tier": "moderate",
+   "option": 9,
+   "trade": "explicit.stat_3850797892|9",
+   "name": "Moderate Charged Affinity",
+   "tag": "Lightning",
+   "effects": [
+    {
+     "items": 1,
+     "en": "+1% to Maximum Lightning Resistance",
+     "de": "+1% zu maximalem Blitzwiderstand"
+    },
+    {
+     "items": 2,
+     "en": "20% reduced effect of Shock on you",
+     "de": "20% verringerte Wirkung von Schock auf Euch"
+    },
+    {
+     "items": 3,
+     "en": "20% increased Elemental Infusion duration",
+     "de": "20% verlängerte Dauer von Elementarinfusionen"
+    },
+    {
+     "items": 4,
+     "en": "12% increased Lightning Damage",
+     "de": "12% erhöhter Blitzschaden"
+    },
+    {
+     "items": 5,
+     "en": "+1 to maximum Lightning Infusions",
+     "de": "+1 zu maximalen Blitzinfusionen"
+    }
+   ]
+  },
+  {
+   "id": "moderate-10",
+   "tier": "moderate",
+   "option": 10,
+   "trade": "explicit.stat_3850797892|10",
+   "name": "Moderate Entropy Affinity",
+   "tag": "Chaos",
+   "effects": [
+    {
+     "items": 1,
+     "en": "+1% to Maximum Chaos Resistance",
+     "de": "+1% zu maximalem Chaoswiderstand"
+    },
+    {
+     "items": 2,
+     "en": "+13% to Chaos Resistance",
+     "de": "+13% zu Chaoswiderstand"
+    },
+    {
+     "items": 3,
+     "en": "23% increased Decay inflicted",
+     "de": "23% erhöhter verursachter Verfall"
+    },
+    {
+     "items": 4,
+     "en": "11% increased Withered Magnitude",
+     "de": "11% erhöhte Magnitude von Verkümmerung"
+    },
+    {
+     "items": 5,
+     "en": "Withered you inflict has infinite Duration",
+     "de": "Von Euch verursachte Verkümmerung hat unendliche Dauer"
+    }
+   ]
+  },
+  {
+   "id": "moderate-11",
+   "tier": "moderate",
+   "option": 11,
+   "trade": "explicit.stat_3850797892|11",
+   "name": "Moderate Viscera Affinity",
+   "tag": "Physical",
+   "effects": [
+    {
+     "items": 1,
+     "en": "25% chance for Attacks to Maim on Hit against Bleeding Enemies",
+     "de": "25% Chance, dass Angriffe gegen blutende Gegner bei Treffer verstümmeln"
+    },
+    {
+     "items": 2,
+     "en": "12% increased Physical Damage",
+     "de": "12% erhöhter physischer Schaden"
+    },
+    {
+     "items": 3,
+     "en": "12% increased Magnitude of Bleeding you inflict",
+     "de": "12% erhöhte Magnitude von Bluten, das Ihr verursacht"
+    },
+    {
+     "items": 4,
+     "en": "Bleeding you inflict deals damage 12% faster",
+     "de": "Von Euch verursachtes Bluten verursacht den Schaden 12% schneller"
+    },
+    {
+     "items": 5,
+     "en": "Bleeding you inflict on Low Life targets is Aggravated",
+     "de": "Bluten, das Ihr bei Zielen mit niedrigem Leben verursacht, ist verschlimmert"
+    }
+   ]
+  },
+  {
+   "id": "moderate-12",
+   "tier": "moderate",
+   "option": 12,
+   "trade": "explicit.stat_3850797892|12",
+   "name": "Moderate Lancing Affinity",
+   "tag": "Physical",
+   "effects": [
+    {
+     "items": 1,
+     "en": "Maim targets you Extract Impale from for 4 seconds",
+     "de": "Verstümmelt Ziele, von denen Ihr Aufspießen extrahiert, für 4 Sekunden"
+    },
+    {
+     "items": 2,
+     "en": "12% increased Physical Damage",
+     "de": "12% erhöhter physischer Schaden"
+    },
+    {
+     "items": 3,
+     "en": "12% increased Impale Magnitude",
+     "de": "12% erhöhte Magnitude von Aufspießen"
+    },
+    {
+     "items": 4,
+     "en": "You can apply +3 Maximum Impales on targets",
+     "de": "Ihr könnt bei Zielen maximal +3 Aufspießungen verursachen"
+    },
+    {
+     "items": 5,
+     "en": "50% Surpassing chance to extract an additional Impale",
+     "de": "50% übertreffende Chance, eine zusätzliche Aufspießung zu extrahieren"
+    }
+   ]
+  },
+  {
+   "id": "moderate-13",
+   "tier": "moderate",
+   "option": 13,
+   "trade": "explicit.stat_3850797892|13",
+   "name": "Moderate Subdual Affinity",
+   "tag": "Physical",
+   "effects": [
+    {
+     "items": 1,
+     "en": "Enemies are Maimed for 4 seconds after becoming Unpinned",
+     "de": "Gegner werden für 4 Sekunden verstümmelt, nachdem sie freigekommen sind"
+    },
+    {
+     "items": 2,
+     "en": "12% increased Physical Damage",
+     "de": "12% erhöhter physischer Schaden"
+    },
+    {
+     "items": 3,
+     "en": "33% increased Pin Buildup",
+     "de": "33% erhöhter Festsetzungsaufbau"
+    },
+    {
+     "items": 4,
+     "en": "12% increased Pin Duration",
+     "de": "12% verlängerte FestsetzungsDauer"
+    },
+    {
+     "items": 5,
+     "en": "Damage with Critical Hits against Pinned targets is Lucky",
+     "de": "Schaden mit kritischen Treffern gegen festgesetzte Ziele ist günstig"
+    }
+   ]
+  },
+  {
+   "id": "moderate-14",
+   "tier": "moderate",
+   "option": 14,
+   "trade": "explicit.stat_3850797892|14",
+   "name": "Moderate Crushing Affinity",
+   "tag": "Physical",
+   "effects": [
+    {
+     "items": 1,
+     "en": "Break 30% increased Armour",
+     "de": "Zerbrecht 30% erhöhte Rüstung"
+    },
+    {
+     "items": 2,
+     "en": "12% increased Physical Damage",
+     "de": "12% erhöhter physischer Schaden"
+    },
+    {
+     "items": 3,
+     "en": "30% increased Stun Buildup",
+     "de": "30% erhöhter Betäubungsaufbau"
+    },
+    {
+     "items": 4,
+     "en": "20% increased effect of Fully Broken Armour",
+     "de": "20% erhöhte Wirkung von vollständig zerbrochener Rüstung"
+    },
+    {
+     "items": 5,
+     "en": "Break 33% of Armour on Heavy Stunning an Enemy",
+     "de": "Zerbrecht 33% der Rüstung, wenn Ihr einen Gegner schwer betäubt"
+    }
+   ]
+  },
+  {
+   "id": "moderate-15",
+   "tier": "moderate",
+   "option": 15,
+   "trade": "explicit.stat_3850797892|15",
+   "name": "Moderate Osteomancy Affinity",
+   "tag": "Physical",
+   "effects": [
+    {
+     "items": 1,
+     "en": "10% increased Defiler Magnitude",
+     "de": "10% erhöhte Magnitude von Schänder"
+    },
+    {
+     "items": 2,
+     "en": "12% increased Physical Damage",
+     "de": "12% erhöhter physischer Schaden"
+    },
+    {
+     "items": 3,
+     "en": "12% increased Damage with Bone Skills",
+     "de": "12% erhöhter Schaden mit Knochen-Fertigkeiten"
+    },
+    {
+     "items": 4,
+     "en": "+2 to maximum Defiler",
+     "de": "+2 zu maximalem Schänder"
+    },
+    {
+     "items": 5,
+     "en": "10% chance to gain 1 Defiler when you Hit a Rare or Unique target with a Bone Skill",
+     "de": "10% Chance, 1 Schänder zu erhalten, wenn Ihr ein seltenes oder einzigartiges Ziel mit einer Knochen-Fertigkeit trefft"
+    }
+   ]
+  },
+  {
+   "id": "moderate-16",
+   "tier": "moderate",
+   "option": 16,
+   "trade": "explicit.stat_3850797892|16",
+   "name": "Moderate Root Affinity",
+   "tag": "Physical",
+   "effects": [
+    {
+     "items": 1,
+     "en": "12% increased Skill Effect Duration for Plant Skills",
+     "de": "12% verlängerte Fertigkeitseffektdauer mit Pflanzen-Fertigkeiten"
+    },
+    {
+     "items": 2,
+     "en": "12% increased Physical Damage",
+     "de": "12% erhöhter physischer Schaden"
+    },
+    {
+     "items": 3,
+     "en": "12% increased Damage with Plant Skills",
+     "de": "12% erhöhter Schaden mit Pflanzen-Fertigkeiten"
+    },
+    {
+     "items": 4,
+     "en": "Plants have a 12% chance to immediately Overgrow",
+     "de": "Pflanzen haben 12% Chance, sofort zu überwachsen"
+    },
+    {
+     "items": 5,
+     "en": "Physical Damage with Plant Skills is Pinning",
+     "de": "Physischer Schaden mit Pflanzen-Fertigkeiten setzt fest"
+    }
+   ]
+  },
+  {
+   "id": "moderate-17",
+   "tier": "moderate",
+   "option": 17,
+   "trade": "explicit.stat_3850797892|17",
+   "name": "Moderate Leadership Affinity",
+   "tag": "Minion",
+   "effects": [
+    {
+     "items": 1,
+     "en": "Minions have 12% increased maximum Life",
+     "de": "Kreaturen haben 12% erhöhtes maximales Leben"
+    },
+    {
+     "items": 2,
+     "en": "Minions have 15% additional Physical Damage Reduction",
+     "de": "Kreaturen haben 15% zusätzliche physische Schadensminderung"
+    },
+    {
+     "items": 3,
+     "en": "Minions Regenerate 1% of maximum Life per second",
+     "de": "Kreaturen regenerieren 1% des maximalen Lebens pro Sekunde"
+    },
+    {
+     "items": 4,
+     "en": "Minions have +11% to Chaos Resistance",
+     "de": "Kreaturen haben +11% zu Chaoswiderstand"
+    },
+    {
+     "items": 5,
+     "en": "12% increased Reservation Efficiency of Minion Skills",
+     "de": "12% erhöhte Reservierungseffizienz von Kreaturen-Fertigkeiten"
+    }
+   ]
+  },
+  {
+   "id": "moderate-18",
+   "tier": "moderate",
+   "option": 18,
+   "trade": "explicit.stat_3850797892|18",
+   "name": "Moderate Horde Affinity",
+   "tag": "Minion",
+   "effects": [
+    {
+     "items": 1,
+     "en": "20% increased Minion Duration",
+     "de": "20% verlängerte Kreaturendauer"
+    },
+    {
+     "items": 2,
+     "en": "Minions have 12% increased Movement Speed",
+     "de": "Kreaturen haben 12% erhöhte Bewegungsgeschwindigkeit"
+    },
+    {
+     "items": 3,
+     "en": "Temporary Minion Skills have +1 to Limit of Minions summoned",
+     "de": "Temporäre Kreaturen-Fertigkeiten haben +1 zum Maximum von beschworenen Kreaturen"
+    },
+    {
+     "items": 4,
+     "en": "Minions deal 20% increased Damage",
+     "de": "Kreaturen verursachen 20% erhöhten Schaden"
+    },
+    {
+     "items": 5,
+     "en": "Temporary Minion Skills have +2 to Limit of Minions summoned",
+     "de": "Temporäre Kreaturen-Fertigkeiten haben +2 zum Maximum von beschworenen Kreaturen"
+    }
+   ]
+  },
+  {
+   "id": "moderate-19",
+   "tier": "moderate",
+   "option": 19,
+   "trade": "explicit.stat_3850797892|19",
+   "name": "Moderate Bond Affinity",
+   "tag": "Minion",
+   "effects": [
+    {
+     "items": 1,
+     "en": "Companions have 5% increased Movement Speed",
+     "de": "Gefährten haben 5% erhöhte Bewegungsgeschwindigkeit"
+    },
+    {
+     "items": 2,
+     "en": "Companions have +22% to all Elemental Resistances",
+     "de": "Gefährten haben +22% zu allen Elementarwiderständen"
+    },
+    {
+     "items": 3,
+     "en": "Companions have 30% increased maximum Life",
+     "de": "Gefährten haben 30% erhöhtes maximales Leben"
+    },
+    {
+     "items": 4,
+     "en": "18% increased Reservation Efficiency of Companion Skills",
+     "de": "18% erhöhte Reservierungseffizienz von Gefährten-Fertigkeiten"
+    },
+    {
+     "items": 5,
+     "en": "Recover 15% of your maximum Life over 4 seconds when a Companion Revives",
+     "de": "Stellt 15% Eures maximalen Lebens über 4 Sekunden wieder her, wenn ein Gefährte wiederbelebt wird"
+    }
+   ]
+  },
+  {
+   "id": "moderate-20",
+   "tier": "moderate",
+   "option": 20,
+   "trade": "explicit.stat_3850797892|20",
+   "name": "Moderate Adjuration Affinity",
+   "tag": "Minion",
+   "effects": [
+    {
+     "items": 1,
+     "en": "Minions deal 20% increased Damage with Command Skills",
+     "de": "Kreaturen verursachen 20% erhöhten Schaden mit Befehls-Fertigkeiten"
+    },
+    {
+     "items": 2,
+     "en": "20% increased Duration of each Puppet Master stack",
+     "de": "20% verlängerte Dauer von jedem Stapel Strippenzieher"
+    },
+    {
+     "items": 3,
+     "en": "35% Surpassing Chance to gain a Puppet Master stack whenever you use a Command Skill",
+     "de": "35% übertreffende Chance, einen Stapel von Strippenzieher zu erhalten, wenn Ihr eine Befehls-Fertigkeit benutzt"
+    },
+    {
+     "items": 4,
+     "en": "Minions deal 12% increased Damage with Command Skills",
+     "de": "Kreaturen verursachen 12% erhöhten Schaden mit Befehls-Fertigkeiten"
+    },
+    {
+     "items": 5,
+     "en": "+1 maximum stacks of Puppet Master",
+     "de": "+1 zu maximalem Stapel von Strippenzieher"
+    }
+   ]
+  },
+  {
+   "id": "moderate-21",
+   "tier": "moderate",
+   "option": 21,
+   "trade": "explicit.stat_3850797892|21",
+   "name": "Moderate Vitae Affinity",
+   "tag": "Life",
+   "effects": [
+    {
+     "items": 1,
+     "en": "Regenerate 0.5% of maximum Life per second",
+     "de": "Regeneriert 0,5% des maximalen Lebens pro Sekunde"
+    },
+    {
+     "items": 2,
+     "en": "4% increased maximum Life",
+     "de": "4% erhöhtes maximales Leben"
+    },
+    {
+     "items": 3,
+     "en": "10% of Damage taken Recouped as Life",
+     "de": "10% des erlittenen Schadens werden als Leben wiedergewonnen"
+    },
+    {
+     "items": 4,
+     "en": "25% increased Life Regeneration rate",
+     "de": "25% erhöhte Lebensregenerations-Rate"
+    },
+    {
+     "items": 5,
+     "en": "You count as on Full Life while you are on Low Life",
+     "de": "Ihr zählt als bei vollem Leben, während Ihr bei niedrigem Leben seid"
+    }
+   ]
+  },
+  {
+   "id": "moderate-22",
+   "tier": "moderate",
+   "option": 22,
+   "trade": "explicit.stat_3850797892|22",
+   "name": "Moderate Thirst Affinity",
+   "tag": "Life",
+   "effects": [
+    {
+     "items": 1,
+     "en": "20% increased Life Recovery from Flasks",
+     "de": "20% erhöhte Lebenswiederherstellung von Fläschchen"
+    },
+    {
+     "items": 2,
+     "en": "4% increased maximum Life",
+     "de": "4% erhöhtes maximales Leben"
+    },
+    {
+     "items": 3,
+     "en": "33% increased Life Flask Charges gained",
+     "de": "33% erhöhte erhaltene Lebensfläschchenfüllungen"
+    },
+    {
+     "items": 4,
+     "en": "25% increased Life Regeneration rate",
+     "de": "25% erhöhte Lebensregenerations-Rate"
+    },
+    {
+     "items": 5,
+     "en": "Life Flasks gain 1 charges per Second",
+     "de": "Lebensfläschchen erhalten 1 Füllungen pro Sekunde"
+    }
+   ]
+  },
+  {
+   "id": "moderate-23",
+   "tier": "moderate",
+   "option": 23,
+   "trade": "explicit.stat_3850797892|23",
+   "name": "Moderate Hunger Affinity",
+   "tag": "Life",
+   "effects": [
+    {
+     "items": 1,
+     "en": "33% increased amount of Life Leeched",
+     "de": "33% erhöhte Menge von geraubtem Leben"
+    },
+    {
+     "items": 2,
+     "en": "4% increased maximum Life",
+     "de": "4% erhöhtes maximales Leben"
+    },
+    {
+     "items": 3,
+     "en": "Recover 2% of maximum Life on Kill",
+     "de": "Stellt bei Tötung 2% des maximalen Lebens wieder her"
+    },
+    {
+     "items": 4,
+     "en": "30% increased Damage while Leeching Life",
+     "de": "30% erhöhter Schaden während des Lebensraubs"
+    },
+    {
+     "items": 5,
+     "en": "Leech Life 12% faster",
+     "de": "Raubt Leben 12% schneller"
+    }
+   ]
+  },
+  {
+   "id": "moderate-24",
+   "tier": "moderate",
+   "option": 24,
+   "trade": "explicit.stat_3850797892|24",
+   "name": "Moderate Sanguimancy Affinity",
+   "tag": "Life",
+   "effects": [
+    {
+     "items": 1,
+     "en": "25% of Spell Mana Cost Converted to Life Cost",
+     "de": "25% der Manakosten von Zaubern werden in Lebenskosten umgewandelt"
+    },
+    {
+     "items": 2,
+     "en": "4% increased maximum Life",
+     "de": "4% erhöhtes maximales Leben"
+    },
+    {
+     "items": 3,
+     "en": "10% of Damage taken Recouped as Life",
+     "de": "10% des erlittenen Schadens werden als Leben wiedergewonnen"
+    },
+    {
+     "items": 4,
+     "en": "25% increased Life Regeneration rate",
+     "de": "25% erhöhte Lebensregenerations-Rate"
+    },
+    {
+     "items": 5,
+     "en": "20% increased Life Cost Efficiency",
+     "de": "20% erhöhte Lebenskosteneffizienz"
+    }
+   ]
+  },
+  {
+   "id": "moderate-25",
+   "tier": "moderate",
+   "option": 25,
+   "trade": "explicit.stat_3850797892|25",
+   "name": "Moderate Anima Affinity",
+   "tag": "Mana",
+   "effects": [
+    {
+     "items": 1,
+     "en": "12% increased Mana Cost Efficiency",
+     "de": "12% erhöhte Manakosteneffizienz"
+    },
+    {
+     "items": 2,
+     "en": "4% increased maximum Mana",
+     "de": "4% erhöhtes maximales Mana"
+    },
+    {
+     "items": 3,
+     "en": "8% of Damage is taken from Mana before Life",
+     "de": "8% des Schadens werden zuerst vom Mana statt vom Leben abgezogen"
+    },
+    {
+     "items": 4,
+     "en": "8% increased Mana Recovery rate",
+     "de": "8% erhöhte Manawiederherstellungs-Rate"
+    },
+    {
+     "items": 5,
+     "en": "You count as on Full Mana while you are on Low Mana",
+     "de": "Ihr zählt als bei vollem Mana, während Ihr bei niedrigem Mana seid"
+    }
+   ]
+  },
+  {
+   "id": "moderate-26",
+   "tier": "moderate",
+   "option": 26,
+   "trade": "explicit.stat_3850797892|26",
+   "name": "Moderate Welling Affinity",
+   "tag": "Mana",
+   "effects": [
+    {
+     "items": 1,
+     "en": "20% increased Mana Recovery from Flasks",
+     "de": "20% erhöhte Manawiederherstellung von Fläschchen"
+    },
+    {
+     "items": 2,
+     "en": "4% increased maximum Mana",
+     "de": "4% erhöhtes maximales Mana"
+    },
+    {
+     "items": 3,
+     "en": "33% increased Mana Flask Charges gained",
+     "de": "33% erhöhte erhaltene Manafläschchenfüllungen"
+    },
+    {
+     "items": 4,
+     "en": "30% increased Mana Regeneration Rate",
+     "de": "30% erhöhte Manaregenerations-Rate"
+    },
+    {
+     "items": 5,
+     "en": "Mana Flasks gain 1 charges per Second",
+     "de": "Manafläschchen erhalten 1 Füllungen pro Sekunde"
+    }
+   ]
+  },
+  {
+   "id": "moderate-27",
+   "tier": "moderate",
+   "option": 27,
+   "trade": "explicit.stat_3850797892|27",
+   "name": "Moderate Satiety Affinity",
+   "tag": "Mana",
+   "effects": [
+    {
+     "items": 1,
+     "en": "33% increased amount of Mana Leeched",
+     "de": "33% erhöhte Menge von geraubtem Mana"
+    },
+    {
+     "items": 2,
+     "en": "4% increased maximum Mana",
+     "de": "4% erhöhtes maximales Mana"
+    },
+    {
+     "items": 3,
+     "en": "Recover 2% of maximum Mana on Kill",
+     "de": "Stellt bei Tötung 2% des Manas wieder her"
+    },
+    {
+     "items": 4,
+     "en": "30% increased Damage while Leeching Mana",
+     "de": "30% erhöhter Schaden während des Manaraubs"
+    },
+    {
+     "items": 5,
+     "en": "Leech Mana 12% faster",
+     "de": "Raubt Mana 12% schneller"
+    }
+   ]
+  },
+  {
+   "id": "moderate-28",
+   "tier": "moderate",
+   "option": 28,
+   "trade": "explicit.stat_3850797892|28",
+   "name": "Moderate Resilience Affinity",
+   "tag": "Armour",
+   "effects": [
+    {
+     "items": 1,
+     "en": "+12% of Armour also applies to Elemental Damage",
+     "de": "+12% der Rüstung werden auch auf Elementarschaden angewendet"
+    },
+    {
+     "items": 2,
+     "en": "16% increased Armour",
+     "de": "16% erhöhte Rüstung"
+    },
+    {
+     "items": 3,
+     "en": "30% increased Stun Threshold",
+     "de": "30% erhöhte Betäubungsschwelle"
+    },
+    {
+     "items": 4,
+     "en": "30% increased Armour from Equipped Body Armour",
+     "de": "30% erhöhte Rüstung von ausgerüsteter Körperrüstung"
+    },
+    {
+     "items": 5,
+     "en": "Defend with 150% of Armour while on Low Life",
+     "de": "Verteidigt bei niedrigem Leben mit 150% der Rüstung"
+    }
+   ]
+  },
+  {
+   "id": "moderate-29",
+   "tier": "moderate",
+   "option": 29,
+   "trade": "explicit.stat_3850797892|29",
+   "name": "Moderate Elusion Affinity",
+   "tag": "Evasion",
+   "effects": [
+    {
+     "items": 1,
+     "en": "Gain Deflection Rating equal to 16% of Evasion Rating",
+     "de": "Erhaltet Abwendungswert in Höhe von 16% des Ausweichwerts"
+    },
+    {
+     "items": 2,
+     "en": "16% increased Evasion Rating",
+     "de": "16% erhöhter Ausweichwert"
+    },
+    {
+     "items": 3,
+     "en": "Prevent +1% of Damage from Deflected Hits",
+     "de": "Verhindert +1% des Schadens von abgewendeten Treffern"
+    },
+    {
+     "items": 4,
+     "en": "30% increased Evasion Rating from Equipped Body Armour",
+     "de": "30% erhöhter Ausweichwert von ausgerüsteter Körperrüstung"
+    },
+    {
+     "items": 5,
+     "en": "Recover 2% of the total Evasion Rating on your Equipped Items as Life over 4 seconds when you Deflect a Hit",
+     "de": "Stellt 2% des gesamten Ausweichwerts Eurer ausgerüsteten Gegenstände über 4 Sekunden als Leben wieder her, wenn Ihr einen Treffer abwendet"
+    }
+   ]
+  },
+  {
+   "id": "moderate-30",
+   "tier": "moderate",
+   "option": 30,
+   "trade": "explicit.stat_3850797892|30",
+   "name": "Moderate Aegis Affinity",
+   "tag": "Energy Shield",
+   "effects": [
+    {
+     "items": 1,
+     "en": "12% faster start of Energy Shield Recharge",
+     "de": "12% schnellerer Beginn der Energieschild-Wiederaufladung"
+    },
+    {
+     "items": 2,
+     "en": "16% increased maximum Energy Shield",
+     "de": "16% erhöhter maximaler Energieschild"
+    },
+    {
+     "items": 3,
+     "en": "Add 20% of maximum Energy Shield to your Ailment Threshold",
+     "de": "Fügt 20% des maximalen Energieschilds zu Eurer Schwelle für Beeinträchtigungen hinzu"
+    },
+    {
+     "items": 4,
+     "en": "Add 20% of maximum Energy Shield to your Stun Threshold",
+     "de": "Fügt 20% des maximalen Energieschilds zu Eurer Betäubungsschwelle hinzu"
+    },
+    {
+     "items": 5,
+     "en": "10% of Physical Damage taken Recouped as Energy Shield",
+     "de": "10% des erlittenen physischen Schadens werden als Energieschild wiedergewonnen"
+    }
+   ]
+  },
+  {
+   "id": "moderate-31",
+   "tier": "moderate",
+   "option": 31,
+   "trade": "explicit.stat_3850797892|31",
+   "name": "Moderate Initiative Affinity",
+   "tag": "Critical",
+   "effects": [
+    {
+     "items": 1,
+     "en": "Opening Blows have 15% increased Critical Damage Bonus",
+     "de": "Erstschläge haben 15% erhöhten Bonus für kritische Treffer"
+    },
+    {
+     "items": 2,
+     "en": "Hits against you have 20% reduced Critical Damage Bonus",
+     "de": "Treffer gegen Euch haben 20% verringerten Bonus für kritische Treffer"
+    },
+    {
+     "items": 3,
+     "en": "Opening Blows have 12% increased Critical Hit Chance",
+     "de": "Erstschläge haben 12% erhöhte kritische Trefferchance"
+    },
+    {
+     "items": 4,
+     "en": "15% increased Critical Damage Bonus",
+     "de": "15% erhöhter Bonus für kritische Treffer"
+    },
+    {
+     "items": 5,
+     "en": "Opening Blows have +2% to Critical Hit Chance",
+     "de": "Erstschläge haben +2% zu kritischer Trefferchance"
+    }
+   ]
+  },
+  {
+   "id": "moderate-32",
+   "tier": "moderate",
+   "option": 32,
+   "trade": "explicit.stat_3850797892|32",
+   "name": "Moderate Marksman Affinity",
+   "tag": "Critical",
+   "effects": [
+    {
+     "items": 1,
+     "en": "15% increased Effect of your Mark Skills",
+     "de": "15% erhöhte Wirkung Eurer Mal-Fertigkeiten"
+    },
+    {
+     "items": 2,
+     "en": "Hits against you have 20% reduced Critical Damage Bonus",
+     "de": "Treffer gegen Euch haben 20% verringerten Bonus für kritische Treffer"
+    },
+    {
+     "items": 3,
+     "en": "15% increased Critical Damage Bonus",
+     "de": "15% erhöhter Bonus für kritische Treffer"
+    },
+    {
+     "items": 4,
+     "en": "+1% to Critical Hit Chance against Marked enemies",
+     "de": "+1% zu kritischer Trefferchance gegen Maltragende Gegner"
+    },
+    {
+     "items": 5,
+     "en": "Your Marked targets take 7% increased Damage from Critical Hits",
+     "de": "Eure Maltragenden Ziele erleiden 7% erhöhten Schaden von kritischen Treffern"
+    }
+   ]
+  },
+  {
+   "id": "moderate-33",
+   "tier": "moderate",
+   "option": 33,
+   "trade": "explicit.stat_3850797892|33",
+   "name": "Moderate Reaper Affinity",
+   "tag": "Critical",
+   "effects": [
+    {
+     "items": 1,
+     "en": "15% increased Critical Damage Bonus if you have Culled an Enemy Recently",
+     "de": "15% erhöhter Bonus für kritische Treffer, wenn Ihr kürzlich einem Gegner den Todesstoß versetzt habt"
+    },
+    {
+     "items": 2,
+     "en": "Hits against you have 20% reduced Critical Damage Bonus",
+     "de": "Treffer gegen Euch haben 20% verringerten Bonus für kritische Treffer"
+    },
+    {
+     "items": 3,
+     "en": "15% increased Critical Hit Chance if you have Culled an Enemy Recently",
+     "de": "15% erhöhte kritische Trefferchance, wenn Ihr kürzlich einem Gegner den Todesstoß versetzt habt"
+    },
+    {
+     "items": 4,
+     "en": "12% increased Culling Strike Threshold",
+     "de": "12% erhöhte Schwelle für Todesstoß"
+    },
+    {
+     "items": 5,
+     "en": "1% increased Critical Damage Bonus per 5% increased Culling Strike Threshold",
+     "de": "1% erhöhter Bonus für kritische Treffer pro 5% erhöhter Schwelle für Todesstoß"
+    }
+   ]
+  },
+  {
+   "id": "moderate-34",
+   "tier": "moderate",
+   "option": 34,
+   "trade": "explicit.stat_3850797892|34",
+   "name": "Moderate Skulking Affinity",
+   "tag": "Critical",
+   "effects": [
+    {
+     "items": 1,
+     "en": "15% increased Critical Damage Bonus with Ambushing Skills",
+     "de": "15% erhöhter Bonus für kritische Treffer mit Hinterhalt-Fertigkeiten"
+    },
+    {
+     "items": 2,
+     "en": "Hits against you have 20% reduced Critical Damage Bonus",
+     "de": "Treffer gegen Euch haben 20% verringerten Bonus für kritische Treffer"
+    },
+    {
+     "items": 3,
+     "en": "15% increased Critical Hit chance with Ambushing Skills",
+     "de": "15% erhöhte kritische Trefferchance mit Hinterhalt-Fertigkeiten"
+    },
+    {
+     "items": 4,
+     "en": "12% increased Critical Damage Bonus",
+     "de": "12% erhöhter Bonus für kritische Treffer"
+    },
+    {
+     "items": 5,
+     "en": "+2% to Critical Hit chance with Ambushing Skills",
+     "de": "+2% zu kritischer Trefferchance mit Hinterhalt-Fertigkeiten"
+    }
+   ]
+  },
+  {
+   "id": "moderate-35",
+   "tier": "moderate",
+   "option": 35,
+   "trade": "explicit.stat_3850797892|35",
+   "name": "Moderate Agility Affinity",
+   "tag": "Speed",
+   "effects": [
+    {
+     "items": 1,
+     "en": "3% increased Movement Speed",
+     "de": "3% erhöhte Bewegungsgeschwindigkeit"
+    },
+    {
+     "items": 2,
+     "en": "Buffs on you expire 5% slower",
+     "de": "Stärkungen auf Euch klingen 5% langsamer ab"
+    },
+    {
+     "items": 3,
+     "en": "Remove a random Ailment when you start Sprinting",
+     "de": "Entfernt eine zufällige elementare Beeinträchtigung, wenn Ihr anfangt zu Sprinten"
+    },
+    {
+     "items": 4,
+     "en": "8% increased Movement Speed while Sprinting",
+     "de": "8% erhöhte Bewegungsgeschwindigkeit während des Sprintens"
+    },
+    {
+     "items": 5,
+     "en": "Cannot be Heavy Stunned while Sprinting if you've been Hit Recently",
+     "de": "Ihr könnt während des Sprintens nicht schwer betäubt werden, wenn Ihr kürzlich getroffen wurdet"
+    }
+   ]
+  },
+  {
+   "id": "moderate-36",
+   "tier": "moderate",
+   "option": 36,
+   "trade": "explicit.stat_3850797892|36",
+   "name": "Moderate Tumble Affinity",
+   "tag": "Speed",
+   "effects": [
+    {
+     "items": 1,
+     "en": "3% increased Movement Speed",
+     "de": "3% erhöhte Bewegungsgeschwindigkeit"
+    },
+    {
+     "items": 2,
+     "en": "12% faster Dodge Roll if you haven't Dodge Rolled Recently",
+     "de": "12% schnellere Ausweichrolle, wenn Ihr kürzlich nicht die Ausweichrolle benutzt habt"
+    },
+    {
+     "items": 3,
+     "en": "Remove a random Ailment when you Dodge Roll if you haven't Dodge Rolled Recently",
+     "de": "Entfernt eine zufällige Beeinträchtigung, wenn Ihr die Ausweichrolle benutzt und die Ausweichrolle kürzlich nicht benutzt habt"
+    },
+    {
+     "items": 4,
+     "en": "+1 metre to Dodge Roll distance if you haven't Dodge Rolled Recently",
+     "de": "+1 Meter zur Ausweichrollen-Distanz, wenn Ihr kürzlich nicht die Ausweichrolle benutzt habt"
+    },
+    {
+     "items": 5,
+     "en": "Your speed is unaffected by Slows while Dodge Rolling",
+     "de": "Eure Geschwindigkeit ist unbeeinflusst von Verlangsamungen während des Benutzens der Ausweichrolle"
+    }
+   ]
+  },
+  {
+   "id": "moderate-37",
+   "tier": "moderate",
+   "option": 37,
+   "trade": "explicit.stat_3850797892|37",
+   "name": "Moderate Alacrity Affinity",
+   "tag": "Speed",
+   "effects": [
+    {
+     "items": 1,
+     "en": "3% increased Movement Speed",
+     "de": "3% erhöhte Bewegungsgeschwindigkeit"
+    },
+    {
+     "items": 2,
+     "en": "10% reduced Slowing Potency of Debuffs on You",
+     "de": "10% verringerte verlangsamende Wirkung von Schwächungen auf Euch"
+    },
+    {
+     "items": 3,
+     "en": "10% increased Cooldown Recovery Rate",
+     "de": "10% beschleunigte Abklingzeit-Rate"
+    },
+    {
+     "items": 4,
+     "en": "5% increased Cooldown Recovery Rate per different Skill with a Cooldown you've used Recently",
+     "de": "5% beschleunigte Abklingzeit-Rate pro unterschiedlicher Fertigkeit mit einer Abklingzeit, die Ihr kürzlich benutzt habt"
+    },
+    {
+     "items": 5,
+     "en": "10% increased Damage with Hits per different Skill on Cooldown",
+     "de": "10% erhöhter Schaden mit Treffern pro unterschiedlicher Fertigkeit mit aktiver Abklingzeit"
+    }
+   ]
+  },
+  {
+   "id": "moderate-38",
+   "tier": "moderate",
+   "option": 38,
+   "trade": "explicit.stat_3850797892|38",
+   "name": "Moderate Influence Affinity",
+   "tag": "Aura",
+   "effects": [
+    {
+     "items": 1,
+     "en": "6% increased Reservation Efficiency of Aura Skills",
+     "de": "6% erhöhte Reservierungseffizienz von Aura-Fertigkeiten"
+    },
+    {
+     "items": 2,
+     "en": "Aura Skills have 12% increased Magnitudes",
+     "de": "Aura-Fertigkeiten haben 12% erhöhte Magnituden"
+    },
+    {
+     "items": 3,
+     "en": "Allies in your Presence have +11% to Chaos Resistance",
+     "de": "Verbündete in Eurer Präsenz haben +11% zu Chaoswiderstand"
+    },
+    {
+     "items": 4,
+     "en": "16% increased Presence Area of Effect",
+     "de": "16% vergrößerter Präsenz-Wirkungsbereich"
+    },
+    {
+     "items": 5,
+     "en": "Allies in your Presence have +12% to all Elemental Resistances",
+     "de": "Verbündete in Eurer Präsenz haben +12% zu allen Elementarwiderständen"
+    }
+   ]
+  },
+  {
+   "id": "moderate-39",
+   "tier": "moderate",
+   "option": 39,
+   "trade": "explicit.stat_3850797892|39",
+   "name": "Moderate Vigour Affinity",
+   "tag": "Aura",
+   "effects": [
+    {
+     "items": 1,
+     "en": "6% increased Reservation Efficiency of Aura Skills",
+     "de": "6% erhöhte Reservierungseffizienz von Aura-Fertigkeiten"
+    },
+    {
+     "items": 2,
+     "en": "Aura Skills have 12% increased Magnitudes",
+     "de": "Aura-Fertigkeiten haben 12% erhöhte Magnituden"
+    },
+    {
+     "items": 3,
+     "en": "Regenerate 1% of maximum Life per second while an Ally is in your Presence",
+     "de": "Regeneriert 1% Eures maximalen Lebens pro Sekunde, während sich ein Verbündeter in Eurer Präsenz befindet"
+    },
+    {
+     "items": 4,
+     "en": "16% increased Presence Area of Effect",
+     "de": "16% vergrößerter Präsenz-Wirkungsbereich"
+    },
+    {
+     "items": 5,
+     "en": "Allies in your Presence Regenerate 1% of their Maximum Life per second",
+     "de": "Verbündete in Eurer Präsenz regnerieren 1% ihres maximalen Lebens pro Sekunde"
+    }
+   ]
+  },
+  {
+   "id": "moderate-40",
+   "tier": "moderate",
+   "option": 40,
+   "trade": "explicit.stat_3850797892|40",
+   "name": "Moderate Morale Affinity",
+   "tag": "Aura",
+   "effects": [
+    {
+     "items": 1,
+     "en": "6% increased Reservation Efficiency of Aura Skills",
+     "de": "6% erhöhte Reservierungseffizienz von Aura-Fertigkeiten"
+    },
+    {
+     "items": 2,
+     "en": "Aura Skills have 12% increased Magnitudes",
+     "de": "Aura-Fertigkeiten haben 12% erhöhte Magnituden"
+    },
+    {
+     "items": 3,
+     "en": "50% increased Mana Regeneration Rate while an Ally is in your Presence",
+     "de": "50% erhöhte Manaregenerations-Rate, während sich ein Verbündeter in Eurer Präsenz befindet"
+    },
+    {
+     "items": 4,
+     "en": "16% increased Presence Area of Effect",
+     "de": "16% vergrößerter Präsenz-Wirkungsbereich"
+    },
+    {
+     "items": 5,
+     "en": "Allies in your Presence have 50% increased Mana Regeneration Rate",
+     "de": "Verbündete in Eurer Präsenz haben 50% erhöhte Manaregenerations-Rate"
+    }
+   ]
+  },
+  {
+   "id": "moderate-41",
+   "tier": "moderate",
+   "option": 41,
+   "trade": "explicit.stat_3850797892|41",
+   "name": "Moderate Enhancement Affinity",
+   "tag": "Attack",
+   "effects": [
+    {
+     "items": 1,
+     "en": "14% increased Attack Damage",
+     "de": "14% erhöhter Angriffsschaden"
+    },
+    {
+     "items": 2,
+     "en": "+0.1 metres to Melee Strike Range",
+     "de": "+0,1 Meter zur Nahkampf-Schlagreichweite"
+    },
+    {
+     "items": 3,
+     "en": "4% increased Attack Speed",
+     "de": "4% erhöhte Angriffsgeschwindigkeit"
+    },
+    {
+     "items": 4,
+     "en": "+0.2 metres to Melee Strike Range",
+     "de": "+0,2 Meter zur Nahkampf-Schlagreichweite"
+    },
+    {
+     "items": 5,
+     "en": "Strikes deal Splash Damage",
+     "de": "Schläge verursachen Streuschaden"
+    }
+   ]
+  },
+  {
+   "id": "moderate-42",
+   "tier": "moderate",
+   "option": 42,
+   "trade": "explicit.stat_3850797892|42",
+   "name": "Moderate Bastion Affinity",
+   "tag": "Attack",
+   "effects": [
+    {
+     "items": 1,
+     "en": "15% increased Block chance",
+     "de": "15% erhöhte Blockchance"
+    },
+    {
+     "items": 2,
+     "en": "Your Heavy Stun buildup empties 25% faster",
+     "de": "Euer schwerer Betäubungsaufbau leert sich 25% schneller"
+    },
+    {
+     "items": 3,
+     "en": "4% increased Attack Speed",
+     "de": "4% erhöhte Angriffsgeschwindigkeit"
+    },
+    {
+     "items": 4,
+     "en": "+1% to maximum Block chance",
+     "de": "+1% zu maximaler Blockchance"
+    },
+    {
+     "items": 5,
+     "en": "30% increased Attack Damage if you've Blocked a Hit with a Blocking Skill Recently",
+     "de": "30% erhöhter Angriffsschaden, wenn Ihr kürzlich einen Treffer mit einer blockenden Fertigkeit geblockt habt"
+    }
+   ]
+  },
+  {
+   "id": "moderate-43",
+   "tier": "moderate",
+   "option": 43,
+   "trade": "explicit.stat_3850797892|43",
+   "name": "Moderate Berserk Affinity",
+   "tag": "Attack",
+   "effects": [
+    {
+     "items": 1,
+     "en": "Gain 5 Rage when Hit by an Enemy",
+     "de": "Erhaltet 5 Rausch, wenn Ihr von einem Gegner getroffen werdet"
+    },
+    {
+     "items": 2,
+     "en": "Gain 2 Rage on Hit",
+     "de": "Erhaltet 2 Rausch bei Treffer"
+    },
+    {
+     "items": 3,
+     "en": "6% chance that if you would gain Rage on Hit, you instead gain up to your maximum Rage",
+     "de": "6% Chance, dass Ihr beim Erhalt von Rausch bei Treffer stattdessen bis zu maximalem Rausch erhaltet"
+    },
+    {
+     "items": 4,
+     "en": "+3 to Maximum Rage",
+     "de": "+3 zu maximalem Rausch"
+    },
+    {
+     "items": 5,
+     "en": "6% increased Skill Speed while at maximum Rage",
+     "de": "6% erhöhte Fertigkeitengeschwindigkeit bei maximalem Rausch"
+    }
+   ]
+  },
+  {
+   "id": "moderate-44",
+   "tier": "moderate",
+   "option": 44,
+   "trade": "explicit.stat_3850797892|44",
+   "name": "Moderate Flow Affinity",
+   "tag": "Attack",
+   "effects": [
+    {
+     "items": 1,
+     "en": "Skills lose Combo 20% slower",
+     "de": "Fertigkeiten verlieren Kombo 20% langsamer"
+    },
+    {
+     "items": 2,
+     "en": "20% Chance to build an additional Combo on Hit",
+     "de": "20% Chance, bei Treffer eine zusätzliche Kombo aufzubauen"
+    },
+    {
+     "items": 3,
+     "en": "4% increased Attack Speed",
+     "de": "4% erhöhte Angriffsgeschwindigkeit"
+    },
+    {
+     "items": 4,
+     "en": "Skills deal 4% increased Damage per Combo consumed",
+     "de": "Fertigkeiten verursachen 4% erhöhten Schaden pro verbrauchter Kombo"
+    },
+    {
+     "items": 5,
+     "en": "Recover 1% of maximum Life over 4 seconds per Combo expended for skill use",
+     "de": "Stellt pro Kombo, die für eine Fertigkeitennutzung verbraucht wurde, 1% des maximalen Lebens über 4 Sekunden wieder her"
+    }
+   ]
+  },
+  {
+   "id": "moderate-45",
+   "tier": "moderate",
+   "option": 45,
+   "trade": "explicit.stat_3850797892|45",
+   "name": "Moderate Boast Affinity",
+   "tag": "Attack",
+   "effects": [
+    {
+     "items": 1,
+     "en": "Empowered Attacks deal 20% increased Damage",
+     "de": "Ermächtigte Angriffe verursachen 20% erhöhten Schaden"
+    },
+    {
+     "items": 2,
+     "en": "12% increased total Power counted by Warcries",
+     "de": "12% erhöhter Gesamt-Stärkegrad, der von Kriegsschreien berechnet wird"
+    },
+    {
+     "items": 3,
+     "en": "Warcries Empower 1 additional Attacks",
+     "de": "Kriegsschreie ermächtigen 1 zusätzliche Angriffe"
+    },
+    {
+     "items": 4,
+     "en": "Warcry Skills have 20% increased Area of Effect",
+     "de": "Kriegsschrei-Fertigkeiten haben 20% vergrößerten Wirkungsbereich"
+    },
+    {
+     "items": 5,
+     "en": "Empowered Attacks Gain 8% of Damage as Extra Physical Damage",
+     "de": "Ermächtigte Angriffe verursachen 8% des Schadens als extra physischen Schaden"
+    }
+   ]
+  },
+  {
+   "id": "moderate-46",
+   "tier": "moderate",
+   "option": 46,
+   "trade": "explicit.stat_3850797892|46",
+   "name": "Moderate Monument Affinity",
+   "tag": "Attack",
+   "effects": [
+    {
+     "items": 1,
+     "en": "12% increased Cost Efficiency of Attacks",
+     "de": "12% erhöhte Kosteneffizienz von Angriffen"
+    },
+    {
+     "items": 2,
+     "en": "Attacks used by Totems have 6% increased Attack Speed",
+     "de": "Von Totems benutzte Angriffe haben 6% erhöhte Angriffsgeschwindigkeit"
+    },
+    {
+     "items": 3,
+     "en": "6% increased Attack Speed while you have a Totem",
+     "de": "6% erhöhte Angriffsgeschwindigkeit, während Ihr ein Totem habt"
+    },
+    {
+     "items": 4,
+     "en": "12% increased Attack Damage while you have a Totem",
+     "de": "12% erhöhter Angriffsschaden, während Ihr ein Totem habt"
+    },
+    {
+     "items": 5,
+     "en": "+1 to maximum number of Summoned Totems which use Attacks",
+     "de": "+1 zu maximaler Anzahl beschworener Totems, die Angriffe benutzen"
+    }
+   ]
+  },
+  {
+   "id": "moderate-47",
+   "tier": "moderate",
+   "option": 47,
+   "trade": "explicit.stat_3850797892|47",
+   "name": "Moderate Siege Affinity",
+   "tag": "Caster",
+   "effects": [
+    {
+     "items": 1,
+     "en": "Spell Skills have 12% increased Area of Effect",
+     "de": "Zauberfertigkeiten haben 12% vergrößerten Wirkungsbereich"
+    },
+    {
+     "items": 2,
+     "en": "4% increased Cast Speed",
+     "de": "4% erhöhte Zaubergeschwindigkeit"
+    },
+    {
+     "items": 3,
+     "en": "Area Skills have 20% chance to Knock Enemies Back on Hit",
+     "de": "Bereichsfertigkeiten haben 20% Chance, Gegner bei Treffer zurückzustoßen"
+    },
+    {
+     "items": 4,
+     "en": "12% increased Spell Area Damage",
+     "de": "12% erhöhter Zauber-Flächenschaden"
+    },
+    {
+     "items": 5,
+     "en": "Spells have 30% increased Area of Effect if you haven't Cast a Spell Recently",
+     "de": "Zauber haben 30% vergrößerten Wirkungsbereich, wenn Ihr kürzlich keinen Zauber gewirkt habt"
+    }
+   ]
+  },
+  {
+   "id": "moderate-48",
+   "tier": "moderate",
+   "option": 48,
+   "trade": "explicit.stat_3850797892|48",
+   "name": "Moderate Slinger Affinity",
+   "tag": "Caster",
+   "effects": [
+    {
+     "items": 1,
+     "en": "15% increased Projectile Speed for Spell Skills",
+     "de": "15% erhöhte Projektilgeschwindigkeit für Zauberfertigkeiten"
+    },
+    {
+     "items": 2,
+     "en": "4% increased Cast Speed",
+     "de": "4% erhöhte Zaubergeschwindigkeit"
+    },
+    {
+     "items": 3,
+     "en": "15% chance for Spell Skills to fire 2 additional Projectiles",
+     "de": "15% Chance, dass Zauberfertigkeiten 2 zusätzliche Projektile feuern"
+    },
+    {
+     "items": 4,
+     "en": "12% increased Spell Damage",
+     "de": "12% erhöhter Zauberschaden"
+    },
+    {
+     "items": 5,
+     "en": "Projectiles from Spells Chain +1 times",
+     "de": "Projektile von Zaubern verketten sich +1 Mal"
+    }
+   ]
+  },
+  {
+   "id": "moderate-49",
+   "tier": "moderate",
+   "option": 49,
+   "trade": "explicit.stat_3850797892|49",
+   "name": "Moderate Idolatry Affinity",
+   "tag": "Caster",
+   "effects": [
+    {
+     "items": 1,
+     "en": "12% increased Cost Efficiency of Spells",
+     "de": "12% erhöhte Kosteneffizienz von Zaubern"
+    },
+    {
+     "items": 2,
+     "en": "Spells Cast by Totems have 6% increased Cast Speed",
+     "de": "Zauber, die von Totems gewirkt werden, haben 6% erhöhte Zaubergeschwindigkeit"
+    },
+    {
+     "items": 3,
+     "en": "6% increased Cast Speed while you have a Totem",
+     "de": "6% erhöhte Zaubergeschwindigkeit, während Ihr ein Totem habt"
+    },
+    {
+     "items": 4,
+     "en": "12% increased Spell Damage while you have a Totem",
+     "de": "12% erhöhter Zauberschaden, während Ihr ein Totem habt"
+    },
+    {
+     "items": 5,
+     "en": "+1 to maximum number of Summoned Totems which cast Spells",
+     "de": "+1 zu maximaler Anzahl beschworener Totems, die Zauber wirken"
+    }
+   ]
+  },
+  {
+   "id": "moderate-50",
+   "tier": "moderate",
+   "option": 50,
+   "trade": "explicit.stat_3850797892|50",
+   "name": "Moderate Principle Affinity",
+   "tag": "Caster",
+   "effects": [
+    {
+     "items": 1,
+     "en": "Meta Skills gain 12% increased Energy",
+     "de": "Meta-Fertigkeiten erhalten 12% erhöhte Energie"
+    },
+    {
+     "items": 2,
+     "en": "Invocation Spells have 12% increased Critical Damage Bonus",
+     "de": "Heraufbeschwörte Zauber haben 12% erhöhten Bonus für kritische Treffer"
+    },
+    {
+     "items": 3,
+     "en": "Invocated Spells have 20% chance to consume half as much Energy",
+     "de": "Heraufbeschwörte Zauber haben 20% Chance, halb so viel Energie zu verbrauchen"
+    },
+    {
+     "items": 4,
+     "en": "Invocated Spells deal 12% increased Damage",
+     "de": "Heraufbeschwörte Zauber verursachen 12% erhöhten Schaden"
+    },
+    {
+     "items": 5,
+     "en": "Invocated skills have 20% increased Maximum Energy",
+     "de": "Heraufbeschwörte Fertigkeiten haben 20% erhöhte maximale Energie"
+    }
+   ]
+  },
+  {
+   "id": "moderate-51",
+   "tier": "moderate",
+   "option": 51,
+   "trade": "explicit.stat_3850797892|51",
+   "name": "Moderate Dispersion Affinity",
+   "tag": "Resistance",
+   "effects": [
+    {
+     "items": 1,
+     "en": "+15% to Fire Resistance",
+     "de": "+15% zu Feuerwiderstand"
+    },
+    {
+     "items": 2,
+     "en": "+1% to Maximum Fire Resistance",
+     "de": "+1% zu maximalem Feuerwiderstand"
+    },
+    {
+     "items": 3,
+     "en": "30% reduced Magnitude of Ignite on you",
+     "de": "30% verringerte Wirkung von Entzünden auf Euch"
+    },
+    {
+     "items": 4,
+     "en": "16% increased Elemental Ailment Threshold",
+     "de": "16% erhöhte Schwelle für elementare Beeinträchtigungen"
+    },
+    {
+     "items": 5,
+     "en": "5% of Cold and Lightning Damage taken as Fire",
+     "de": "5% des Kälte- und Blitzschadens werden als Feuerschaden erlitten"
+    }
+   ]
+  },
+  {
+   "id": "moderate-52",
+   "tier": "moderate",
+   "option": 52,
+   "trade": "explicit.stat_3850797892|52",
+   "name": "Moderate Insulation Affinity",
+   "tag": "Resistance",
+   "effects": [
+    {
+     "items": 1,
+     "en": "+15% to Cold Resistance",
+     "de": "+15% zu Kältewiderstand"
+    },
+    {
+     "items": 2,
+     "en": "+1% to Maximum Cold Resistance",
+     "de": "+1% zu maximalem Kältewiderstand"
+    },
+    {
+     "items": 3,
+     "en": "30% reduced Effect of Chill on you",
+     "de": "30% verringerte Unterkühlungswirkung auf Euch"
+    },
+    {
+     "items": 4,
+     "en": "16% increased Elemental Ailment Threshold",
+     "de": "16% erhöhte Schwelle für elementare Beeinträchtigungen"
+    },
+    {
+     "items": 5,
+     "en": "5% of Fire and Lightning Damage taken as Cold",
+     "de": "5% des Feuer- und Blitzschadens werden als Kälteschaden erlitten"
+    }
+   ]
+  },
+  {
+   "id": "moderate-53",
+   "tier": "moderate",
+   "option": 53,
+   "trade": "explicit.stat_3850797892|53",
+   "name": "Moderate Conduction Affinity",
+   "tag": "Resistance",
+   "effects": [
+    {
+     "items": 1,
+     "en": "+15% to Lightning Resistance",
+     "de": "+15% zu Blitzwiderstand"
+    },
+    {
+     "items": 2,
+     "en": "+1% to Maximum Lightning Resistance",
+     "de": "+1% zu maximalem Blitzwiderstand"
+    },
+    {
+     "items": 3,
+     "en": "30% reduced effect of Shock on you",
+     "de": "30% verringerte Wirkung von Schock auf Euch"
+    },
+    {
+     "items": 4,
+     "en": "16% increased Elemental Ailment Threshold",
+     "de": "16% erhöhte Schwelle für elementare Beeinträchtigungen"
+    },
+    {
+     "items": 5,
+     "en": "5% of Fire and Cold Damage taken as Lightning",
+     "de": "5% des Feuer- und Kälteschadens werden als Blitzschaden erlitten"
+    }
+   ]
+  },
+  {
+   "id": "moderate-54",
+   "tier": "moderate",
+   "option": 54,
+   "trade": "explicit.stat_3850797892|54",
+   "name": "Moderate Order Affinity",
+   "tag": "Resistance",
+   "effects": [
+    {
+     "items": 1,
+     "en": "+13% to Chaos Resistance",
+     "de": "+13% zu Chaoswiderstand"
+    },
+    {
+     "items": 2,
+     "en": "+1% to Maximum Chaos Resistance",
+     "de": "+1% zu maximalem Chaoswiderstand"
+    },
+    {
+     "items": 3,
+     "en": "30% reduced effect of Withered on you",
+     "de": "30% verringerte Wirkung von Verkümmerung auf Euch"
+    },
+    {
+     "items": 4,
+     "en": "16% increased Elemental Ailment Threshold",
+     "de": "16% erhöhte Schwelle für elementare Beeinträchtigungen"
+    },
+    {
+     "items": 5,
+     "en": "5% of Chaos Damage from Hits taken as Damage of a random Element",
+     "de": "Erleidet 5% des Chaosschadens von Treffern als Schaden eines zufälligen Elements"
+    }
+   ]
+  },
+  {
+   "id": "moderate-55",
+   "tier": "moderate",
+   "option": 55,
+   "trade": "explicit.stat_3850797892|55",
+   "name": "Moderate Virulence Affinity",
+   "tag": "Ailment",
+   "effects": [
+    {
+     "items": 1,
+     "en": "20% chance to Poison on Hit",
+     "de": "20% Chance, bei Treffer zu vergiften"
+    },
+    {
+     "items": 2,
+     "en": "12% increased Poison Duration",
+     "de": "12% verlängerte Giftdauer"
+    },
+    {
+     "items": 3,
+     "en": "8% increased Magnitude of Poison you inflict",
+     "de": "8% erhöhte Magnitude von Gift, das Ihr anwendet"
+    },
+    {
+     "items": 4,
+     "en": "12% reduced duration of Ailments on you",
+     "de": "12% verkürzte Dauer von Beeinträchtigungen auf Euch"
+    },
+    {
+     "items": 5,
+     "en": "Targets can be affected by +1 of your Poisons at the same time",
+     "de": "Ziele können von +1 Eurer Gifte gleichzeitig betroffen sein"
+    }
+   ]
+  },
+  {
+   "id": "moderate-56",
+   "tier": "moderate",
+   "option": 56,
+   "trade": "explicit.stat_3850797892|56",
+   "name": "Moderate Anemia Affinity",
+   "tag": "Ailment",
+   "effects": [
+    {
+     "items": 1,
+     "en": "Bleeding you inflict deals damage 8% faster",
+     "de": "Von Euch verursachtes Bluten verursacht den Schaden 8% schneller"
+    },
+    {
+     "items": 2,
+     "en": "12% increased Bleeding Duration",
+     "de": "12% verlängerte Blutungsdauer"
+    },
+    {
+     "items": 3,
+     "en": "8% increased Magnitude of Bleeding you inflict",
+     "de": "8% erhöhte Magnitude von Bluten, das Ihr verursacht"
+    },
+    {
+     "items": 4,
+     "en": "12% reduced duration of Ailments on you",
+     "de": "12% verkürzte Dauer von Beeinträchtigungen auf Euch"
+    },
+    {
+     "items": 5,
+     "en": "20% chance to Aggravate Bleeding on targets you Hit with Attacks",
+     "de": "20% Chance, Bluten bei Zielen, die Ihr mit Angriffen trefft, zu verschlimmern"
+    }
+   ]
+  },
+  {
+   "id": "moderate-57",
+   "tier": "moderate",
+   "option": 57,
+   "trade": "explicit.stat_3850797892|57",
+   "name": "Moderate Bewitchment Affinity",
+   "tag": "Curse",
+   "effects": [
+    {
+     "items": 1,
+     "en": "12% increased Mana Cost Efficiency of Curses",
+     "de": "12% erhöhte Manakosteneffizienz von Flüchen"
+    },
+    {
+     "items": 2,
+     "en": "Curse Skills have 12% increased Cast Speed",
+     "de": "Fluch-Fertigkeiten haben 12% erhöhte Zaubergeschwindigkeit"
+    },
+    {
+     "items": 3,
+     "en": "Enemies you Curse have -5% to all Resistances",
+     "de": "Gegner, die Ihr verflucht, haben -5% zu allen Widerständen"
+    },
+    {
+     "items": 4,
+     "en": "12% increased Curse Magnitudes",
+     "de": "12% erhöhte Fluch-Magnituden"
+    },
+    {
+     "items": 5,
+     "en": "You can apply an additional Curse",
+     "de": "Ihr könnt einen zusätzlichen Fluch anwenden"
+    }
+   ]
+  },
+  {
+   "id": "moderate-58",
+   "tier": "moderate",
+   "option": 58,
+   "trade": "explicit.stat_3850797892|58",
+   "name": "Moderate Ruination Affinity",
+   "tag": "Curse",
+   "effects": [
+    {
+     "items": 1,
+     "en": "15% faster Curse Activation",
+     "de": "15% schnellere Aktivierung von Flüchen"
+    },
+    {
+     "items": 2,
+     "en": "Curse Skills have 12% increased Cast Speed",
+     "de": "Fluch-Fertigkeiten haben 12% erhöhte Zaubergeschwindigkeit"
+    },
+    {
+     "items": 3,
+     "en": "20% less Curse Duration",
+     "de": "20% weniger Fluchdauer"
+    },
+    {
+     "items": 4,
+     "en": "12% increased Curse Magnitudes",
+     "de": "12% erhöhte Fluch-Magnituden"
+    },
+    {
+     "items": 5,
+     "en": "Recover 1% of your maximum Mana per second if you inflicted a Curse Recently",
+     "de": "Stellt 1% Eures maximalen Manas pro Sekunde wieder her, wenn Ihr kürzlich einen Fluch angewendet habt"
+    }
+   ]
+  },
+  {
+   "id": "moderate-59",
+   "tier": "moderate",
+   "option": 59,
+   "trade": "explicit.stat_3850797892|59",
+   "name": "Moderate Liturgy Affinity",
+   "tag": "Curse",
+   "effects": [
+    {
+     "items": 1,
+     "en": "12% increased Mana Cost Efficiency of Curses",
+     "de": "12% erhöhte Manakosteneffizienz von Flüchen"
+    },
+    {
+     "items": 2,
+     "en": "12% increased Area of Effect of Curses",
+     "de": "12% vergrößerter Wirkungsbereich von Flüchen"
+    },
+    {
+     "items": 3,
+     "en": "Curse Skills have +1 to Limit",
+     "de": "Fluch-Fertigkeiten haben +1 zum Maximum"
+    },
+    {
+     "items": 4,
+     "en": "12% increased Curse Magnitudes",
+     "de": "12% erhöhte Fluch-Magnituden"
+    },
+    {
+     "items": 5,
+     "en": "You have Arcane Surge while on Cursed Ground",
+     "de": "Ihr habt Arkane Woge, während auf verfluchtem Boden"
+    }
+   ]
+  },
+  {
+   "id": "greater-1",
+   "tier": "greater",
+   "option": 1,
+   "trade": "explicit.stat_2541588780|1",
+   "name": "Greater Molten Affinity",
+   "tag": "Fire",
+   "effects": [
+    {
+     "items": 1,
+     "en": "+20% to Fire Resistance",
+     "de": "+20% zu Feuerwiderstand"
+    },
+    {
+     "items": 2,
+     "en": "33% reduced Magnitude of Ignite on you",
+     "de": "33% verringerte Wirkung von Entzünden auf Euch"
+    },
+    {
+     "items": 3,
+     "en": "+1% to Maximum Fire Resistance",
+     "de": "+1% zu maximalem Feuerwiderstand"
+    },
+    {
+     "items": 4,
+     "en": "Gain 10% of Damage as Extra Fire Damage",
+     "de": "Verursacht 10% des Schadens als extra Feuerschaden"
+    },
+    {
+     "items": 5,
+     "en": "Hits Ignore enemy Fire Resistance",
+     "de": "Treffer ignorieren den gegnerischen Feuerwiderstand"
+    },
+    {
+     "items": 6,
+     "en": "Fire Skills Cover Enemies in Ash for 4 seconds on Hit",
+     "de": "Feuer-Fertigkeiten bedecken Gegner bei Treffer für 4 Sekunden mit Asche"
+    },
+    {
+     "items": 7,
+     "en": "+1 to Level of all Fire Skills",
+     "de": "+1 zur Stufe aller Feuer-Fertigkeiten"
+    }
+   ]
+  },
+  {
+   "id": "greater-2",
+   "tier": "greater",
+   "option": 2,
+   "trade": "explicit.stat_2541588780|2",
+   "name": "Greater Glacial Affinity",
+   "tag": "Cold",
+   "effects": [
+    {
+     "items": 1,
+     "en": "+20% to Cold Resistance",
+     "de": "+20% zu Kältewiderstand"
+    },
+    {
+     "items": 2,
+     "en": "33% reduced Freeze Duration on you",
+     "de": "33% verkürzte Einfrierungsdauer bei Euch"
+    },
+    {
+     "items": 3,
+     "en": "+1% to Maximum Cold Resistance",
+     "de": "+1% zu maximalem Kältewiderstand"
+    },
+    {
+     "items": 4,
+     "en": "Gain 10% of Damage as Extra Cold Damage",
+     "de": "Verursacht 10% des Schadens als extra Kälteschaden"
+    },
+    {
+     "items": 5,
+     "en": "Hits Ignore enemy Cold Resistance",
+     "de": "Treffer ignorieren den gegnerischen Kältewiderstand"
+    },
+    {
+     "items": 6,
+     "en": "Enemies Frozen by you take 12% increased Damage",
+     "de": "Von Euch eingefrorene Gegner erleiden 12% erhöhten Schaden"
+    },
+    {
+     "items": 7,
+     "en": "+1 to Level of all Cold Skills",
+     "de": "+1 zur Stufe aller Kälte-Fertigkeiten"
+    }
+   ]
+  },
+  {
+   "id": "greater-3",
+   "tier": "greater",
+   "option": 3,
+   "trade": "explicit.stat_2541588780|3",
+   "name": "Greater Fulmination Affinity",
+   "tag": "Lightning",
+   "effects": [
+    {
+     "items": 1,
+     "en": "+20% to Lightning Resistance",
+     "de": "+20% zu Blitzwiderstand"
+    },
+    {
+     "items": 2,
+     "en": "33% reduced effect of Shock on you",
+     "de": "33% verringerte Wirkung von Schock auf Euch"
+    },
+    {
+     "items": 3,
+     "en": "+1% to Maximum Lightning Resistance",
+     "de": "+1% zu maximalem Blitzwiderstand"
+    },
+    {
+     "items": 4,
+     "en": "Gain 10% of Damage as Extra Lightning Damage",
+     "de": "Verursacht 10% des Schadens als extra Blitzschaden"
+    },
+    {
+     "items": 5,
+     "en": "Hits Ignore enemy Lightning Resistance",
+     "de": "Treffer ignorieren den gegnerischen Blitzwiderstand"
+    },
+    {
+     "items": 6,
+     "en": "Lightning Damage is Lucky against Electrocuted targets",
+     "de": "Blitzschaden gegen elektrisierte Ziele ist günstig"
+    },
+    {
+     "items": 7,
+     "en": "+1 to Level of all Lightning Skills",
+     "de": "+1 zur Stufe aller Blitz-Fertigkeiten"
+    }
+   ]
+  },
+  {
+   "id": "greater-4",
+   "tier": "greater",
+   "option": 4,
+   "trade": "explicit.stat_2541588780|4",
+   "name": "Greater Entropy Affinity",
+   "tag": "Chaos",
+   "effects": [
+    {
+     "items": 1,
+     "en": "11% increased Withered Magnitude",
+     "de": "11% erhöhte Magnitude von Verkümmerung"
+    },
+    {
+     "items": 2,
+     "en": "+17% to Chaos Resistance",
+     "de": "+17% zu Chaoswiderstand"
+    },
+    {
+     "items": 3,
+     "en": "+1% to Maximum Chaos Resistance",
+     "de": "+1% zu maximalem Chaoswiderstand"
+    },
+    {
+     "items": 4,
+     "en": "Gain 11% of Damage as Extra Chaos Damage",
+     "de": "Verursacht 11% des Schadens als extra Chaosschaden"
+    },
+    {
+     "items": 5,
+     "en": "37% increased Decay inflicted",
+     "de": "37% erhöhter verursachter Verfall"
+    },
+    {
+     "items": 6,
+     "en": "Chaos Resistance of Enemies in your Presence is 0",
+     "de": "Chaoswiderstand von Gegnern in Eurer Präsenz beträgt 0"
+    },
+    {
+     "items": 7,
+     "en": "+1 to Level of all Chaos Skills",
+     "de": "+1 zur Stufe aller Chaos-Fertigkeiten"
+    }
+   ]
+  },
+  {
+   "id": "greater-5",
+   "tier": "greater",
+   "option": 5,
+   "trade": "explicit.stat_2541588780|5",
+   "name": "Greater Impact Affinity",
+   "tag": "Physical",
+   "effects": [
+    {
+     "items": 1,
+     "en": "50% reduced Duration of Bleeding on You",
+     "de": "50% verkürzte Dauer von Bluten auf Euch"
+    },
+    {
+     "items": 2,
+     "en": "40% increased Stun Buildup",
+     "de": "40% erhöhter Betäubungsaufbau"
+    },
+    {
+     "items": 3,
+     "en": "20% increased Physical Damage",
+     "de": "20% erhöhter physischer Schaden"
+    },
+    {
+     "items": 4,
+     "en": "Gain 10% of Damage as Extra Physical Damage",
+     "de": "Verursacht 10% des Schadens als extra physischen Schaden"
+    },
+    {
+     "items": 5,
+     "en": "Hits have 20% chance to ignore Enemy Monster Physical Damage Reduction",
+     "de": "Treffer haben 20% Chance, die physische Schadensminderung gegnerischer Monster zu ignorieren"
+    },
+    {
+     "items": 6,
+     "en": "30% increased Stun Threshold",
+     "de": "30% erhöhte Betäubungsschwelle"
+    },
+    {
+     "items": 7,
+     "en": "+1 to Level of all Physical Skills",
+     "de": "+1 zur Stufe aller physischen Fertigkeiten"
+    }
+   ]
+  },
+  {
+   "id": "greater-6",
+   "tier": "greater",
+   "option": 6,
+   "trade": "explicit.stat_2541588780|6",
+   "name": "Greater Leadership Affinity",
+   "tag": "Minion",
+   "effects": [
+    {
+     "items": 1,
+     "en": "Minions have +20% to all Elemental Resistances",
+     "de": "Kreaturen haben +20% zu allen Elementarwiderständen"
+    },
+    {
+     "items": 2,
+     "en": "Minions have 16% increased maximum Life",
+     "de": "Kreaturen haben 16% erhöhtes maximales Leben"
+    },
+    {
+     "items": 3,
+     "en": "Minions deal 18% increased Damage",
+     "de": "Kreaturen verursachen 18% erhöhten Schaden"
+    },
+    {
+     "items": 4,
+     "en": "Minions Revive 12% faster",
+     "de": "Kreaturen werden 12% schneller wiederbelebt"
+    },
+    {
+     "items": 5,
+     "en": "Minions don't die until 4 seconds after their Life is reduced to 0",
+     "de": "Kreaturen sterben nicht für 4 Sekunden, nachdem ihr Leben auf 0 reduziert wurde"
+    },
+    {
+     "items": 6,
+     "en": "6% increased Reservation Efficiency of Minion Skills",
+     "de": "6% erhöhte Reservierungseffizienz von Kreaturen-Fertigkeiten"
+    },
+    {
+     "items": 7,
+     "en": "Your Minions are Gigantic",
+     "de": "Eure Kreaturen sind gigantisch"
+    }
+   ]
+  },
+  {
+   "id": "greater-7",
+   "tier": "greater",
+   "option": 7,
+   "trade": "explicit.stat_2541588780|7",
+   "name": "Greater Vitae Affinity",
+   "tag": "Life",
+   "effects": [
+    {
+     "items": 1,
+     "en": "+60 to maximum Life",
+     "de": "+60 zu maximalem Leben"
+    },
+    {
+     "items": 2,
+     "en": "12% of Damage taken Recouped as Life",
+     "de": "12% des erlittenen Schadens werden als Leben wiedergewonnen"
+    },
+    {
+     "items": 3,
+     "en": "Regenerate 1% of maximum Life per second",
+     "de": "Regeneriert 1% des maximalen Lebens pro Sekunde"
+    },
+    {
+     "items": 4,
+     "en": "3% increased Life Recovery rate per 5% missing Unreserved Life",
+     "de": "3% erhöhte Lebenswiederherstellungs-Rate pro 5% fehlendem unreservierten Lebens"
+    },
+    {
+     "items": 5,
+     "en": "6% increased maximum Life",
+     "de": "6% erhöhtes maximales Leben"
+    },
+    {
+     "items": 6,
+     "en": "2% chance to Recover all Life when you Kill an Enemy",
+     "de": "2% Chance, sämtliches Leben wiederherzustellen, wenn Ihr einen Gegner tötet"
+    },
+    {
+     "items": 7,
+     "en": "Recover 100% of your maximum Life on reaching Low Life, no more than once every 30 seconds",
+     "de": "Stellt 100% Eures maximalen Lebens wieder her, wenn Ihr niedriges Leben erreicht, nicht mehr als einmal alle 30 Sekunden"
+    }
+   ]
+  },
+  {
+   "id": "greater-8",
+   "tier": "greater",
+   "option": 8,
+   "trade": "explicit.stat_2541588780|8",
+   "name": "Greater Anima Affinity",
+   "tag": "Mana",
+   "effects": [
+    {
+     "items": 1,
+     "en": "+60 to maximum Mana",
+     "de": "+60 zu maximalem Mana"
+    },
+    {
+     "items": 2,
+     "en": "20% of Damage taken Recouped as Mana",
+     "de": "20% des erlittenen Schadens werden als Mana wiedergewonnen"
+    },
+    {
+     "items": 3,
+     "en": "12% of Damage is taken from Mana before Life",
+     "de": "12% des Schadens werden zuerst vom Mana statt vom Leben abgezogen"
+    },
+    {
+     "items": 4,
+     "en": "3% increased Mana Regeneration Rate per 10% missing Mana",
+     "de": "3% erhöhte Manaregenerations-Rate pro 10% fehlendem Mana"
+    },
+    {
+     "items": 5,
+     "en": "6% increased maximum Mana",
+     "de": "6% erhöhtes maximales Mana"
+    },
+    {
+     "items": 6,
+     "en": "20% increased Mana Recovery rate",
+     "de": "20% erhöhte Manawiederherstellungs-Rate"
+    },
+    {
+     "items": 7,
+     "en": "Gain Arcane Surge for 8 seconds after spending a total of 100% of your maximum Mana",
+     "de": "Erhaltet für 8 Sekunden Arkane Woge, nachdem Ihr insgesamt 100% Eures maximalen Manas verbraucht habt"
+    }
+   ]
+  },
+  {
+   "id": "greater-9",
+   "tier": "greater",
+   "option": 9,
+   "trade": "explicit.stat_2541588780|9",
+   "name": "Greater Resilience Affinity",
+   "tag": "Armour",
+   "effects": [
+    {
+     "items": 1,
+     "en": "+20% of Armour also applies to Chaos Damage",
+     "de": "+20% der Rüstung werden auch auf Chaosschaden angewendet"
+    },
+    {
+     "items": 2,
+     "en": "+200 to Armour",
+     "de": "+200 zu Rüstung"
+    },
+    {
+     "items": 3,
+     "en": "Ignore all Movement Penalties from Armour",
+     "de": "Ignoriert sämtliche Malus auf die Bewegungsgeschwindigkeit von Rüstung"
+    },
+    {
+     "items": 4,
+     "en": "+300 to Stun Threshold",
+     "de": "+300 zur Betäubungsschwelle"
+    },
+    {
+     "items": 5,
+     "en": "20% of Armour also applies to Elemental Damage for each of your Elemental Resistances which is below 50%",
+     "de": "20% der Rüstung werden auch auf Elementarschaden angewendet, für jeden Eures Elementarwiderstands, der sich unter 50% befindet"
+    },
+    {
+     "items": 6,
+     "en": "50% increased Armour from Equipped Body Armour",
+     "de": "50% erhöhte Rüstung von ausgerüsteter Körperrüstung"
+    },
+    {
+     "items": 7,
+     "en": "Gain 6% of the total Armour on your Equipped Items as Guard for 8 seconds every 8 seconds",
+     "de": "Erhaltet alle 8 Sekunden für 8 Sekunden 6% der gesamten Rüstung Eurer ausgerüsteten Gegenstände als Wache"
+    }
+   ]
+  },
+  {
+   "id": "greater-10",
+   "tier": "greater",
+   "option": 10,
+   "trade": "explicit.stat_2541588780|10",
+   "name": "Greater Elusion Affinity",
+   "tag": "Evasion",
+   "effects": [
+    {
+     "items": 1,
+     "en": "30% increased Blind Effect",
+     "de": "30% erhöhte Blendwirkung"
+    },
+    {
+     "items": 2,
+     "en": "+200 to Evasion Rating",
+     "de": "+200 zu Ausweichwert"
+    },
+    {
+     "items": 3,
+     "en": "10% increased Deflection Rating",
+     "de": "10% erhöhter Abwendungswert"
+    },
+    {
+     "items": 4,
+     "en": "Prevent +2% of Damage from Deflected Hits",
+     "de": "Verhindert +2% des Schadens von abgewendeten Treffern"
+    },
+    {
+     "items": 5,
+     "en": "5% increased Movement Speed if all Equipped Armour Items grant Evasion Rating",
+     "de": "5% erhöhte Bewegungsgeschwindigkeit, wenn alle ausgerüsteten Rüstungsgegenstände Ausweichwert gewähren"
+    },
+    {
+     "items": 6,
+     "en": "50% increased Evasion Rating from Equipped Body Armour",
+     "de": "50% erhöhter Ausweichwert von ausgerüsteter Körperrüstung"
+    },
+    {
+     "items": 7,
+     "en": "+400 to Evasion Rating if you've Deflected a Hit Recently",
+     "de": "+400 zu Ausweichwert, wenn Ihr kürzlich einen Treffer abgewendet habt"
+    }
+   ]
+  },
+  {
+   "id": "greater-11",
+   "tier": "greater",
+   "option": 11,
+   "trade": "explicit.stat_2541588780|11",
+   "name": "Greater Aegis Affinity",
+   "tag": "Energy Shield",
+   "effects": [
+    {
+     "items": 1,
+     "en": "15% of Elemental Damage taken Recouped as Energy Shield",
+     "de": "15% des erlittenen Elementarschadens werden als Energieschild wiedergewonnen"
+    },
+    {
+     "items": 2,
+     "en": "+100 to maximum Energy Shield",
+     "de": "+100 zu maximalem Energieschild"
+    },
+    {
+     "items": 3,
+     "en": "20% increased Energy Shield Recharge Rate",
+     "de": "20% erhöhte Energieschild-Wiederaufladungsrate"
+    },
+    {
+     "items": 4,
+     "en": "16% faster start of Energy Shield Recharge",
+     "de": "16% schnellerer Beginn der Energieschild-Wiederaufladung"
+    },
+    {
+     "items": 5,
+     "en": "-0.3 seconds to Energy Shield Recharge delay if all Equipped Armour Items grant Energy Shield",
+     "de": "-0,3 Sekunden zur Verzögerung der Energieschild-Wiederaufladung, wenn alle ausgerüsteten Rüstungsgegenstände Energieschild gewähren"
+    },
+    {
+     "items": 6,
+     "en": "70% increased Energy Shield from Equipped Body Armour",
+     "de": "70% erhöhter Energieschild von ausgerüsteter Körperrüstung"
+    },
+    {
+     "items": 7,
+     "en": "3% increased Energy Shield Recharge Rate per 5% missing Energy Shield",
+     "de": "3% erhöhte Energieschild-Wiederaufladungsrate pro 5% fehlendem Energieschild"
+    }
+   ]
+  },
+  {
+   "id": "greater-12",
+   "tier": "greater",
+   "option": 12,
+   "trade": "explicit.stat_2541588780|12",
+   "name": "Greater Menace Affinity",
+   "tag": "Critical",
+   "effects": [
+    {
+     "items": 1,
+     "en": "Hits against you have 25% reduced Critical Damage Bonus",
+     "de": "Treffer gegen Euch haben 25% verringerten Bonus für kritische Treffer"
+    },
+    {
+     "items": 2,
+     "en": "12% increased Critical Hit Chance",
+     "de": "12% erhöhte kritische Trefferchance"
+    },
+    {
+     "items": 3,
+     "en": "20% increased Accuracy Rating",
+     "de": "20% erhöhte Treffgenauigkeit"
+    },
+    {
+     "items": 4,
+     "en": "12% increased Critical Damage Bonus",
+     "de": "12% erhöhter Bonus für kritische Treffer"
+    },
+    {
+     "items": 5,
+     "en": "1% increased Critical Damage Bonus per 333 Accuracy Rating",
+     "de": "1% erhöhter Bonus für kritische Treffer pro 333 Treffgenauigkeit"
+    },
+    {
+     "items": 6,
+     "en": "+2% to Critical Hit Chance",
+     "de": "+2% zu kritischer Trefferchance"
+    },
+    {
+     "items": 7,
+     "en": "Critical Strikes have Culling Strike",
+     "de": "Kritische Treffer haben Todesstoß"
+    }
+   ]
+  },
+  {
+   "id": "greater-13",
+   "tier": "greater",
+   "option": 13,
+   "trade": "explicit.stat_2541588780|13",
+   "name": "Greater Agility Affinity",
+   "tag": "Speed",
+   "effects": [
+    {
+     "items": 1,
+     "en": "15% reduced Slowing Potency of Debuffs on You",
+     "de": "15% verringerte verlangsamende Wirkung von Schwächungen auf Euch"
+    },
+    {
+     "items": 2,
+     "en": "Debuffs on you expire 20% faster",
+     "de": "Schwächungen auf Euch klingen 20% schneller ab"
+    },
+    {
+     "items": 3,
+     "en": "4% increased Movement Speed",
+     "de": "4% erhöhte Bewegungsgeschwindigkeit"
+    },
+    {
+     "items": 4,
+     "en": "Buffs on you expire 10% slower",
+     "de": "Stärkungen auf Euch klingen 10% langsamer ab"
+    },
+    {
+     "items": 5,
+     "en": "Ignore all Movement Penalties from Armour",
+     "de": "Ignoriert sämtliche Malus auf die Bewegungsgeschwindigkeit von Rüstung"
+    },
+    {
+     "items": 6,
+     "en": "6% increased Skill Speed",
+     "de": "6% erhöhte Fertigkeitengeschwindigkeit"
+    },
+    {
+     "items": 7,
+     "en": "When you stop Sprinting, gain Onslaught for 4 seconds if you were Sprinting for at least 4 seconds",
+     "de": "Wenn Ihr aufhört zu sprinten, erhaltet Ihr für 4 Sekunden Ansturm, wenn Ihr mindestens 4 Sekunden lang gesprintet seid"
+    }
+   ]
+  },
+  {
+   "id": "greater-14",
+   "tier": "greater",
+   "option": 14,
+   "trade": "explicit.stat_2541588780|14",
+   "name": "Greater Influence Affinity",
+   "tag": "Aura",
+   "effects": [
+    {
+     "items": 1,
+     "en": "Allies in your Presence have 50% reduced duration of Ailments on them",
+     "de": "Verbündete in Eurer Präsenz haben 50% verkürzte Dauer von Beeinträchtigungen auf ihnen"
+    },
+    {
+     "items": 2,
+     "en": "20% increased Presence Area of Effect",
+     "de": "20% vergrößerter Präsenz-Wirkungsbereich"
+    },
+    {
+     "items": 3,
+     "en": "Allies in your Presence have 50% increased Stun and Ailment Threshold",
+     "de": "Verbündete in Eurer Präsenz haben 50% erhöhte Betäubungsschwelle und Schwelle für Beeinträchtigungen"
+    },
+    {
+     "items": 4,
+     "en": "8% increased Reservation Efficiency of Aura Skills",
+     "de": "8% erhöhte Reservierungseffizienz von Aura-Fertigkeiten"
+    },
+    {
+     "items": 5,
+     "en": "Allies in your Presence have +2% to maximum Elemental Resistances",
+     "de": "Verbündete in Eurer Präsenz haben +2% zu allen maximalen Elementarwiderständen"
+    },
+    {
+     "items": 6,
+     "en": "Aura Skills have 16% increased Magnitudes",
+     "de": "Aura-Fertigkeiten haben 16% erhöhte Magnituden"
+    },
+    {
+     "items": 7,
+     "en": "+1 to Level of all Aura Skills",
+     "de": "+1 zur Stufe aller Aura-Fertigkeiten"
+    }
+   ]
+  },
+  {
+   "id": "greater-15",
+   "tier": "greater",
+   "option": 15,
+   "trade": "explicit.stat_2541588780|15",
+   "name": "Greater Assault Affinity",
+   "tag": "Attack",
+   "effects": [
+    {
+     "items": 1,
+     "en": "16% increased Attack Damage",
+     "de": "16% erhöhter Angriffsschaden"
+    },
+    {
+     "items": 2,
+     "en": "16% increased Cost Efficiency of Attacks",
+     "de": "16% erhöhte Kosteneffizienz von Angriffen"
+    },
+    {
+     "items": 3,
+     "en": "20% increased Accuracy Rating",
+     "de": "20% erhöhte Treffgenauigkeit"
+    },
+    {
+     "items": 4,
+     "en": "12% increased Area of Effect for Attacks",
+     "de": "12% vergrößerter Wirkungsbereich von Angriffen"
+    },
+    {
+     "items": 5,
+     "en": "1% increased Attack per Attack used Recently, up to a maximum of 12%",
+     "de": "1% erhöhte Angriffsgeschwindigkeit pro kürzlich benutztem Angriff, bis zu einem Maximum von 12%"
+    },
+    {
+     "items": 6,
+     "en": "Cannot be Light Stunned while Attacking",
+     "de": "Kann während des Angreifens nicht leicht betäubt werden"
+    },
+    {
+     "items": 7,
+     "en": "+1 to Level of all Attack Skills",
+     "de": "+1 zur Stufe aller Angriffsfertigkeiten"
+    }
+   ]
+  },
+  {
+   "id": "greater-16",
+   "tier": "greater",
+   "option": 16,
+   "trade": "explicit.stat_2541588780|16",
+   "name": "Greater Arcana Affinity",
+   "tag": "Caster",
+   "effects": [
+    {
+     "items": 1,
+     "en": "16% increased Spell Damage",
+     "de": "16% erhöhter Zauberschaden"
+    },
+    {
+     "items": 2,
+     "en": "16% increased Cost Efficiency of Spells",
+     "de": "16% erhöhte Kosteneffizienz von Zaubern"
+    },
+    {
+     "items": 3,
+     "en": "8% increased Cast Speed",
+     "de": "8% erhöhte Zaubergeschwindigkeit"
+    },
+    {
+     "items": 4,
+     "en": "16% increased Skill Effect Duration",
+     "de": "16% verlängerte Fertigkeitseffektdauer"
+    },
+    {
+     "items": 5,
+     "en": "4% increased Cast Speed for each different Spell you've Cast in the last eight seconds",
+     "de": "4% erhöhte Zaubergeschwindigkeit für jeden unterschiedlichen Zauber, den Ihr in den letzten 8 Sekunden gewirkt habt"
+    },
+    {
+     "items": 6,
+     "en": "Every 7 seconds the next Spell you cast yourself ignores upfront Costs",
+     "de": "Alle 7 Sekunden ignoriert der nächste Zauber, den Ihr selbst wirkt, die Vorauskosten"
+    },
+    {
+     "items": 7,
+     "en": "+1 to Level of all Spell Skills",
+     "de": "+1 zur Stufe aller Zauberfertigkeiten"
+    }
+   ]
+  },
+  {
+   "id": "greater-17",
+   "tier": "greater",
+   "option": 17,
+   "trade": "explicit.stat_2541588780|17",
+   "name": "Greater Defiance Affinity",
+   "tag": "Resistance",
+   "effects": [
+    {
+     "items": 1,
+     "en": "+12% to all Elemental Resistances",
+     "de": "+12% zu allen Elementarwiderständen"
+    },
+    {
+     "items": 2,
+     "en": "20% increased Elemental Ailment Threshold",
+     "de": "20% erhöhte Schwelle für elementare Beeinträchtigungen"
+    },
+    {
+     "items": 3,
+     "en": "+1% to all maximum Resistances",
+     "de": "+1% zu allen maximalen Widerständen"
+    },
+    {
+     "items": 4,
+     "en": "30% reduced duration of Ailments on you",
+     "de": "30% verkürzte Dauer von Beeinträchtigungen auf Euch"
+    },
+    {
+     "items": 5,
+     "en": "Your Elemental Resistances cannot be lowered by Curses",
+     "de": "Eure Elementarwiderstände können nicht durch Flüche verringert werden"
+    },
+    {
+     "items": 6,
+     "en": "33% increased Elemental Resistances",
+     "de": "33% erhöhte Elementarwiderstände"
+    },
+    {
+     "items": 7,
+     "en": "5% of Physical Damage from Hits taken as Damage of a Random Element",
+     "de": "Erleidet 5% des physischen Schadens von Treffern als Schaden eines zufälligen Elements"
+    }
+   ]
+  },
+  {
+   "id": "greater-18",
+   "tier": "greater",
+   "option": 18,
+   "trade": "explicit.stat_2541588780|18",
+   "name": "Greater Wasting Affinity",
+   "tag": "Ailment",
+   "effects": [
+    {
+     "items": 1,
+     "en": "18% reduced duration of Ailments on you",
+     "de": "18% verkürzte Dauer von Beeinträchtigungen auf Euch"
+    },
+    {
+     "items": 2,
+     "en": "Damaging Ailments deal damage 10% faster",
+     "de": "Schädigende Beeinträchtigungen verursachen ihren Schaden 10% schneller"
+    },
+    {
+     "items": 3,
+     "en": "12% increased Duration of Damaging Ailments on Enemies",
+     "de": "12% verlängerte Dauer von schädigenden Beeinträchtigungen bei Gegnern"
+    },
+    {
+     "items": 4,
+     "en": "20% increased chance to inflict Ailments against Rare or Unique Enemies",
+     "de": "20% erhöhte Chance, bei seltenen oder einzigartigen Gegnern Beeinträchtigungen zu verursachen"
+    },
+    {
+     "items": 5,
+     "en": "33% increased Magnitude of Damaging Ailments you inflict with Opening Blows",
+     "de": "33% erhöhte Magnitude von schädigenden Beeinträchtigungen, die Ihr mit Erstschlägen verursacht"
+    },
+    {
+     "items": 6,
+     "en": "Remove all Damaging Ailments when you reach Low Life",
+     "de": "Entfernt alle schädigenden Beeinträchtigungen, wenn Ihr niedriges Leben erreicht"
+    },
+    {
+     "items": 7,
+     "en": "33% increased Magnitude of Damaging Ailments you inflict on targets which are on Low Life",
+     "de": "33% erhöhte Magnitude von schädigenden Beeinträchtigungen, die Ihr bei Zielen mit niedrigem Leben verursacht"
+    }
+   ]
+  },
+  {
+   "id": "greater-19",
+   "tier": "greater",
+   "option": 19,
+   "trade": "explicit.stat_2541588780|19",
+   "name": "Greater Bewitchment Affinity",
+   "tag": "Curse",
+   "effects": [
+    {
+     "items": 1,
+     "en": "15% increased Mana Cost Efficiency of Curses",
+     "de": "15% erhöhte Manakosteneffizienz von Flüchen"
+    },
+    {
+     "items": 2,
+     "en": "35% reduced effect of Curses on you",
+     "de": "35% verringerte Wirkung von Flüchen auf Euch"
+    },
+    {
+     "items": 3,
+     "en": "12% increased Curse Magnitudes",
+     "de": "12% erhöhte Fluch-Magnituden"
+    },
+    {
+     "items": 4,
+     "en": "Corpses of enemies you Curse are Destroyed on kill",
+     "de": "Leichen von Gegnern, die Ihr verflucht, werden bei Tötung zerstört"
+    },
+    {
+     "items": 5,
+     "en": "18% increased Area of Effect of Curses",
+     "de": "18% vergrößerter Wirkungsbereich von Flüchen"
+    },
+    {
+     "items": 6,
+     "en": "Curses have no Activation Delay while you are on Low Mana",
+     "de": "Flüche haben keine Aktivierungsverzögerung, während Ihr bei niedrigem Mana seid"
+    },
+    {
+     "items": 7,
+     "en": "+1 to Level of all Curse Skills",
+     "de": "+1 zur Stufe aller Fluch-Fertigkeiten"
+    }
+   ]
+  }
+ ]
+}

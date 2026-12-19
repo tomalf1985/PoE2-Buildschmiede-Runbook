@@ -27,18 +27,33 @@ SEARCH_FOCUS_ACTION = 21
 PRICE_CLOSE_ACTION = 22
 PRICE_CLOSE_KEY = 0x1B  # Escape
 PRICE_CLOSE_PAD = 0x2000  # B, the controller's "back"
+# With the Runeshape book open: reads it once and shows each reward's price beside it (poe2_runeshape_ui).
+RUNESHAPE_ACTION = 23
+# Folds the HUD into its round Runbook button and opens it again from there; no key until the player sets one.
+BUBBLE_ACTION = 24
+# The item filter (poe2_item_filter_ui): in game the item under the mouse comes along as with "Item prüfen" and its
+# pop-up opens; without an item the filter window (Fabi, 19.12.2026).
+ITEM_FILTER_ACTION = 30
+# Internal: the item filter key was pressed in game, which copies the item under the mouse along.
+ITEM_FILTER_COPY_ACTION = 31
+# Keys that let the game copy the item under the mouse first, and what follows the copy.
+ITEM_COPY_ACTIONS = {ITEM_CHECK_ACTION: ITEM_COPY_ACTION, ITEM_FILTER_ACTION: ITEM_FILTER_COPY_ACTION}
 HUD_HOTKEYS = {1: ("HUD anzeigen / verbergen", "F8"), 2: ("HUD bearbeiten", "F9"),
                3: ("Overlay beenden", "F10"), 4: ("Bedienung zurückholen", "Strg+Umschalt+F9"),
                5: ("Start / Pause / Weiter", ""), 6: ("Timer zurücksetzen", ""),
                7: ("Boss-Zeit Start / Stopp", ""), 8: ("Optionen öffnen", ""),
-               9: ("HUD-Inhalte ein- / ausblenden", ""), 10: ("Nachschlagen öffnen", ""),
+               9: ("HUD-Inhalte ein- / ausblenden", ""),
+               BUBBLE_ACTION: ("Runbook zum Icon minimieren / öffnen", ""),
+               10: ("Nachschlagen öffnen", ""),
                SEARCH_FOCUS_ACTION: ("In die Suche springen", "Strg+Umschalt+F"),
                11: ("Kompakt / Ausführlich umschalten", ""),
                12: ("Maus bei gesperrtem HUD durchlassen", ""),
                ITEM_CHECK_ACTION: ("Item prüfen öffnen", "Alt+E"), 14: ("Marktpreise öffnen", ""),
                15: ("Atlas öffnen", ""), 16: ("Build-Guide öffnen", ""),
                17: ("Zurück im Runbook", ""), 18: ("Zweitmonitor-Modus umschalten", ""),
-               HIDEOUT_ACTION: ("Zum Versteck reisen (/hideout)", "")}
+               HIDEOUT_ACTION: ("Zum Versteck reisen (/hideout)", ""),
+               RUNESHAPE_ACTION: ("Runenbuch-Preise lesen", "Alt+R"),
+               ITEM_FILTER_ACTION: ("Itemfilter: Item ausblenden / bearbeiten", "Alt+F")}
 
 TIMER_HOTKEY_ACTIONS = {5, 6, 7}
 ADVANCED_HOTKEY_ACTIONS = {13, 14, 15, 16, 17, 18}
@@ -376,6 +391,26 @@ def hotkey_binding(text):
         return timer_bindings({ITEM_CHECK_ACTION: text}).get(ITEM_CHECK_ACTION)
     except ValueError:
         return None
+
+
+def saved_hotkeys(saved):
+    """{action: key} of a profile's saved keys ({"1": "F8", ...}), defaults for the rest. A shortcut added after the
+    profile saved its keys gets its default only if no other action uses that key: the clash would otherwise reset
+    every key the player chose."""
+    saved = saved if isinstance(saved, dict) else {}
+    keys = {action: str(saved.get(str(action), default)) for action, (_, default) in HUD_HOTKEYS.items()}
+    for action, (_, default) in HUD_HOTKEYS.items():
+        if not saved or not default or str(action) in saved:
+            continue
+        try:
+            timer_bindings({other: key for other, key in keys.items() if other != action})
+        except ValueError:
+            continue  # another key is broken; loading resets the keys as before
+        try:
+            timer_bindings(keys)
+        except ValueError:
+            keys[action] = ""
+    return keys
 
 
 def timer_bindings(values, translate=str):

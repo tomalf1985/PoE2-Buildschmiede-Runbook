@@ -37,7 +37,7 @@ from urllib.request import url2pathname
 
 from plattform import (CLIPBOARD_IMAGE_MAX_BYTES, clipboard_image_files, clipboard_image_png, game_boss_header_region,
                         game_panel_header_height, is_poe2_window, is_poe_executable, panel_bitmap)
-from poe2_hotkeys import (HIDEOUT_ACTION, HIDEOUT_COMMAND, ITEM_CHECK_ACTION, ITEM_COPY_ACTION, ITEM_COPY_WAIT,
+from poe2_hotkeys import (HIDEOUT_ACTION, HIDEOUT_COMMAND, ITEM_COPY_ACTIONS, ITEM_COPY_WAIT,
                          HideoutHotkey, HotkeyRegistrationError, HotkeyUpdates, KEYPAD_ENTER, PRICE_CLOSE_ACTION,
                          PRICE_CLOSE_KEY, SYMBOL_KEY)
 from poe2_overlay_version import BUILD, BUILD_LABEL, running_guide_build
@@ -310,6 +310,7 @@ ZPIXMAP, TRUE_COLOR, ALL_PLANES = 2, 4, 0xFFFFFFFF
 CW_BACK_PIXEL, CW_BORDER_PIXEL, CW_OVERRIDE_REDIRECT, CW_COLORMAP = 1 << 1, 1 << 3, 1 << 9, 1 << 13
 XA_CARDINAL = 6
 MIRROR_HIDDEN_ALPHA = 1  # the Tk window stays mapped and clickable, but practically invisible
+WINDOW_PIXELS_LIMIT = 3840 * 2160  # largest window the HUD's OBS browser source reads
 # System tray (freedesktop System Tray Protocol with XEmbed)
 BUTTON_PRESS, EXPOSE, REPARENT_NOTIFY, CONFIGURE_NOTIFY, CLIENT_MESSAGE = 4, 12, 21, 22, 33
 BUTTON_PRESS_MASK, EXPOSURE_MASK, STRUCTURE_NOTIFY_MASK = 1 << 2, 1 << 15, 1 << 17
@@ -844,9 +845,40 @@ class LinuxOverlay:
         rect = (x, y, x + max(1, window.winfo_width()), y + max(1, window.winfo_height()))
         return monitor_for(self._monitors(), rect=rect)
 
-    def window_pixels(self, window):
-        """The HUD's OBS browser source reads window pixels only on Windows so far."""
-        return None
+    def window_pixels(self, window, content=False):
+        """The window's own pixels and screen rect for the HUD's OBS browser source, or None.
+
+        XGetImage reads the picture of this one window as the mirror does; under XWayland and with a compositor
+        every window keeps its own picture, so neither the game nor another program comes along. content: only the
+        Tk window, not a frame around it. Returns (x, y, width, height, pixels) with rows top-down and each pixel
+        as B, G, R, X.
+        """
+        xid = window.winfo_id() if content else self._xid(window)
+        width, height = window.winfo_width(), window.winfo_height()
+        if width < 2 or height < 2 or width * height > WINDOW_PIXELS_LIMIT:
+            return None
+        before = len(self.errors)
+        image = self.x.get_image(self.display, xid, 0, 0, width, height, ALL_PLANES, ZPIXMAP)
+        if not image or len(self.errors) > before:
+            return None
+        try:
+            source = image.contents
+            if source.bits_per_pixel != 32 or source.byte_order != 0:  # B, G, R, X as GDI stores it
+                return None
+            stride = source.bytes_per_line
+            pixels = c.string_at(source.data, stride * height)
+        finally:
+            IMAGE_DESTROY(image.contents.funcs[1])(image)
+        if stride != width * 4:
+            pixels = b"".join(pixels[row:row + width * 4] for row in range(0, stride * height, stride))
+        return window.winfo_rootx(), window.winfo_rooty(), width, height, pixels
+
+    def window_alpha(self, window):
+        """The window's alpha on screen, 0-255: a mirrored window shows its mirror's."""
+        mirror = self.mirrors.get(str(window))
+        if mirror is not None:
+            return 255 if mirror["alpha"] is None else mirror["alpha"]
+        return round(float(window.attributes("-alpha")) * 255)
 
     def positioned_at(self, hwnd):
         hwnd.update_idletasks()
@@ -1051,6 +1083,24 @@ class LinuxOverlay:
 
     def stop_game_panel_reader(self):
         pass  # the individual OCR request has a timeout
+
+    # The Runeshape book is not read on Linux yet (runeshape_reading): its hotkey opens the overview instead.
+    runeshape_reading = False
+
+    def capture_game_book(self, view):
+        return None
+
+    def capture_game_area(self, view, area, size=48):
+        return None
+
+    # The Atlas tree is not taken over from the game on Linux yet: the page hides its button.
+    atlas_reading = False
+
+    def capture_game_screen(self, view, height=1080):
+        return None
+
+    def read_game_lines(self, capture):
+        return ()
 
     def place(self, hwnd, x, y, width, height):
         hwnd.geometry(f"{width}x{height}+{x}+{y}")
@@ -1502,9 +1552,9 @@ class LinuxOverlay:
                 held.add(ident)
                 if ident == HIDEOUT_ACTION and hideout is not None:
                     hideout.press(keycode)
-                elif ident == ITEM_CHECK_ACTION and item_copy is not None and item_copy.press(keycode):
+                elif ident in ITEM_COPY_ACTIONS and item_copy is not None and item_copy.press(keycode):
                     # In game the item under the mouse comes along: the guide notes the clipboard, then the game copies.
-                    queue.put(ITEM_COPY_ACTION)
+                    queue.put(ITEM_COPY_ACTIONS[ident])
                 else:
                     queue.put(ident)
 
@@ -1555,7 +1605,7 @@ class LinuxOverlay:
                     hideout.poll()
                 else:
                     hideout.pending = None
-                if ITEM_CHECK_ACTION in grabbed:
+                if any(action in grabbed for action in ITEM_COPY_ACTIONS):
                     item_copy.poll()
                 else:
                     item_copy.pending = None

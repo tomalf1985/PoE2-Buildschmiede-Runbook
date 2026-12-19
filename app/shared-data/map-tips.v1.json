@@ -1,0 +1,1086 @@
+{
+ "schema": "buildschmiede.map-tips.v1",
+ "source": {
+  "revision": "2026-12-17",
+  "patch": "1.0.0c"
+ },
+ "tips": [
+  {
+   "id": "runes-strongbox-maps",
+   "supply": "runes",
+   "maps": [
+    "map.burial-bog",
+    "map.crypt",
+    "map.necropolis",
+    "map.sinkhole"
+   ],
+   "text": {
+    "de": "Diese Map hat laut Spieldaten eine höhere Chance auf Tresore. Tresore können zusätzliche Runen enthalten: 1–2, mit dem stärkeren Suffix 5–7.",
+    "hybrid": "Diese Map hat laut Spieldaten eine höhere Chance auf Strongboxes. Strongboxes können zusätzliche Runes enthalten: 1–2, mit dem stärkeren Suffix 5–7.",
+    "en": "The game files give this map a higher chance of Strongboxes. Strongboxes can contain additional Runes: 1–2, or 5–7 with the stronger suffix."
+   },
+   "tag": {
+    "de": "Mehr Tresore → Runen",
+    "hybrid": "Mehr Strongboxes → Runes",
+    "en": "More Strongboxes → Runes"
+   },
+   "source": {
+    "kind": "client",
+    "label": "Client 1.0.0c · PoE2DB",
+    "url": "https://poe2db.tw/us/Strongbox"
+   },
+   "patch": "1.0.0c"
+  },
+  {
+   "id": "runes-mountain-mastery",
+   "supply": "runes",
+   "regions": [
+    "Mountains"
+   ],
+   "maps": [
+    "map.alpine-ridge",
+    "map.archives",
+    "map.asylum",
+    "map.azmerian-ranges",
+    "map.canyon",
+    "map.catacombs",
+    "map.cenotes",
+    "map.chasm",
+    "map.epitaph",
+    "map.forge",
+    "map.frozen-falls",
+    "map.headland",
+    "map.ice-cave",
+    "map.lofty-summit",
+    "map.mausoleum",
+    "map.mezzanine",
+    "map.mineshaft",
+    "map.molten-vault",
+    "map.orbalas-crossing",
+    "map.ornate-chambers",
+    "map.pit",
+    "map.ravine",
+    "map.sealed-vault",
+    "map.sinter-rift",
+    "map.snowfall"
+   ],
+   "text": {
+    "de": "Atlas-Passiv „Meisterschaft: Gebirge“ mit der Wahl Runen: 60 % erhöhte Menge gefundener Runen in Gebirgs-Gebieten. Gilt ab Gebietsstufe 75 nach dem Brennenden Monolithen.",
+    "hybrid": "Atlas Passive „Mountain Mastery“ mit der Wahl Runes: 60 % erhöhte Menge gefundener Runes in Mountains-Maps. Gilt ab Area Level 75 nach The Burning Monolith.",
+    "en": "Atlas passive Mountain Mastery, Runes choice: 60% increased Quantity of Runes found in Mountain areas. Applies to level 75+ areas after the Burning Monolith."
+   },
+   "tag": {
+    "de": "Runen +60 %",
+    "hybrid": "Runes +60 %",
+    "en": "Runes +60%"
+   },
+   "level": 75,
+   "group": "mountain-mastery",
+   "source": {
+    "kind": "poe2db",
+    "label": "PoE2DB",
+    "url": "https://poe2db.tw/us/Atlas_passive_skill"
+   },
+   "patch": "1.0.0c"
+  },
+  {
+   "id": "runes-mountain-adept",
+   "supply": "runes",
+   "regions": [
+    "Mountains"
+   ],
+   "maps": [
+    "map.alpine-ridge",
+    "map.archives",
+    "map.asylum",
+    "map.azmerian-ranges",
+    "map.canyon",
+    "map.catacombs",
+    "map.cenotes",
+    "map.chasm",
+    "map.epitaph",
+    "map.forge",
+    "map.frozen-falls",
+    "map.headland",
+    "map.ice-cave",
+    "map.lofty-summit",
+    "map.mausoleum",
+    "map.mezzanine",
+    "map.mineshaft",
+    "map.molten-vault",
+    "map.orbalas-crossing",
+    "map.ornate-chambers",
+    "map.pit",
+    "map.ravine",
+    "map.sealed-vault",
+    "map.sinter-rift",
+    "map.snowfall"
+   ],
+   "text": {
+    "de": "Atlas-Passiv „Berg-Adept“: 100 % erhöhte Chance auf Tresore in Gebirgs-Gebieten. Tresore können zusätzliche Runen enthalten.",
+    "hybrid": "Atlas Passive „Mountain Adept“: 100 % erhöhte Chance auf Strongboxes in Mountains-Maps. Strongboxes können zusätzliche Runes enthalten.",
+    "en": "Atlas passive Mountain Adept: 100% increased chance of Strongboxes in Mountain areas. Strongboxes can contain additional Runes."
+   },
+   "tag": {
+    "de": "Tresore +100 %",
+    "hybrid": "Strongboxes +100 %",
+    "en": "Strongboxes +100%"
+   },
+   "source": {
+    "kind": "poe2db",
+    "label": "PoE2DB",
+    "url": "https://poe2db.tw/us/Atlas_passive_skill"
+   },
+   "patch": "1.0.0c"
+  },
+  {
+   "id": "waystones-strongbox-maps",
+   "supply": "waystones",
+   "maps": [
+    "map.burial-bog",
+    "map.crypt",
+    "map.necropolis",
+    "map.sinkhole"
+   ],
+   "text": {
+    "de": "Diese Map hat laut Spieldaten eine höhere Chance auf Tresore, darunter Kartographentresore. Die droppen Wegsteine.",
+    "hybrid": "Diese Map hat laut Spieldaten eine höhere Chance auf Strongboxes, darunter Cartographer's Strongboxes. Die droppen Waystones.",
+    "en": "The game files give this map a higher chance of Strongboxes, Cartographer's Strongboxes among them. They drop Waystones."
+   },
+   "tag": {
+    "de": "Mehr Tresore → Wegsteine",
+    "hybrid": "Mehr Strongboxes → Waystones",
+    "en": "More Strongboxes → Waystones"
+   },
+   "source": {
+    "kind": "client",
+    "label": "Client 1.0.0c · PoE2DB",
+    "url": "https://poe2db.tw/us/Waystones"
+   },
+   "patch": "1.0.0c"
+  },
+  {
+   "id": "waystones-tier-progression",
+   "supply": "waystones",
+   "maps": [],
+   "text": {
+    "de": "Nur der letzte mächtige Kartenboss einer Map kann einen Wegstein höherer Stufe droppen, der letzte seltene Gegner einen der gleichen Stufe. Je höher die Stufe, desto kleiner die Chance; mehr Modifikatoren auf dem Wegstein erhöhen sie.",
+    "hybrid": "Nur der letzte Powerful Map Boss einer Map kann einen Waystone höherer Tier droppen, das letzte Rare Monster einen der gleichen Tier. Je höher die Tier, desto kleiner die Chance; mehr Modifier auf dem Waystone erhöhen sie.",
+    "en": "Only the final Powerful Map Boss of a map can drop a higher-tier Waystone, the final Rare Monster one of the same tier. The chance falls with higher tiers and rises with more modifiers on the Waystone."
+   },
+   "source": {
+    "kind": "poe2db",
+    "label": "PoE2DB",
+    "url": "https://poe2db.tw/us/Waystones"
+   },
+   "patch": "1.0.0c"
+  },
+  {
+   "id": "waystones-atlas-passives",
+   "supply": "waystones",
+   "maps": [],
+   "text": {
+    "de": "10 % erhöhte Menge an Wegsteinen von Kartenbossen: Äonen der Herrschaft, Äonen der Eskalation, Äonen der Kontamination, Adaptive Biologie und Mutierende Monster; „Umgebung des Außergewöhnlichen“ gibt 15 %. „Mitausgestoßene“: Abtrünnige Verbannte droppen mit 10 % Chance einen zusätzlichen Wegstein.",
+    "hybrid": "10 % erhöhte Menge an Waystones von Map Bosses: Eons of Domination, Eons of Escalation, Eons of Contamination, Adaptive Biology und Mutating Monsters; Environment of the Exceptional gibt 15 %. Fellow Outcasts: Rogue Exiles droppen mit 10 % Chance einen zusätzlichen Waystone.",
+    "en": "10% increased Quantity of Waystones dropped by Map Bosses: Eons of Domination, Eons of Escalation, Eons of Contamination, Adaptive Biology and Mutating Monsters; Environment of the Exceptional gives 15%. Fellow Outcasts: Rogue Exiles have a 10% chance to drop an additional Waystone."
+   },
+   "source": {
+    "kind": "poe2db",
+    "label": "PoE2DB",
+    "url": "https://poe2db.tw/us/Atlas_passive_skill"
+   },
+   "patch": "1.0.0c"
+  },
+  {
+   "id": "tablets-mountain-mastery",
+   "supply": "tablets",
+   "regions": [
+    "Mountains"
+   ],
+   "maps": [
+    "map.alpine-ridge",
+    "map.archives",
+    "map.asylum",
+    "map.azmerian-ranges",
+    "map.canyon",
+    "map.catacombs",
+    "map.cenotes",
+    "map.chasm",
+    "map.epitaph",
+    "map.forge",
+    "map.frozen-falls",
+    "map.headland",
+    "map.ice-cave",
+    "map.lofty-summit",
+    "map.mausoleum",
+    "map.mezzanine",
+    "map.mineshaft",
+    "map.molten-vault",
+    "map.orbalas-crossing",
+    "map.ornate-chambers",
+    "map.pit",
+    "map.ravine",
+    "map.sealed-vault",
+    "map.sinter-rift",
+    "map.snowfall"
+   ],
+   "text": {
+    "de": "Atlas-Passiv „Meisterschaft: Gebirge“ mit der Wahl Tafeln: 60 % erhöhte Menge gefundener Tafeln in Gebirgs-Gebieten. Gilt ab Gebietsstufe 75 nach dem Brennenden Monolithen.",
+    "hybrid": "Atlas Passive „Mountain Mastery“ mit der Wahl Tablets: 60 % erhöhte Menge gefundener Tablets in Mountains-Maps. Gilt ab Area Level 75 nach The Burning Monolith.",
+    "en": "Atlas passive Mountain Mastery, Tablets choice: 60% increased Quantity of Tablets found in Mountain areas. Applies to level 75+ areas after the Burning Monolith."
+   },
+   "tag": {
+    "de": "Tafeln +60 %",
+    "hybrid": "Tablets +60 %",
+    "en": "Tablets +60%"
+   },
+   "level": 75,
+   "group": "mountain-mastery",
+   "source": {
+    "kind": "poe2db",
+    "label": "PoE2DB",
+    "url": "https://poe2db.tw/us/Atlas_passive_skill"
+   },
+   "patch": "1.0.0c"
+  },
+  {
+   "id": "tablets-atlas-passives",
+   "supply": "tablets",
+   "maps": [],
+   "text": {
+    "de": "„Adaptive Biologie“ und „Mutierende Monster“: je 10 % erhöhte Menge gefundener Tafeln, ab Gebietsstufe 70 nach der Westlichen oder Östlichen Pforte. „Ungewöhnliche Allianzen“: Abtrünnige Verbannte droppen mit 5 % Chance eine zusätzliche Tafel.",
+    "hybrid": "Adaptive Biology und Mutating Monsters: je 10 % erhöhte Menge gefundener Tablets, ab Area Level 70 nach Western oder Eastern Gateway. Uncommon Alliances: Rogue Exiles droppen mit 5 % Chance ein zusätzliches Tablet.",
+    "en": "Adaptive Biology and Mutating Monsters: 10% increased Quantity of Tablets found each, in level 70+ areas after the Western or Eastern Gateway. Uncommon Alliances: Rogue Exiles have a 5% chance to drop an additional Tablet."
+   },
+   "level": 70,
+   "source": {
+    "kind": "poe2db",
+    "label": "PoE2DB",
+    "url": "https://poe2db.tw/us/Atlas_passive_skill"
+   },
+   "patch": "1.0.0c"
+  },
+  {
+   "id": "tablets-unlocks",
+   "supply": "tablets",
+   "maps": [],
+   "text": {
+    "de": "„Äonen der Herrschaft“: Aufseher-Tafeln können von mächtigen Kartenbossen droppen. „Äonen der Kontamination“: Bestrahlte Tafeln können gefunden werden.",
+    "hybrid": "Eons of Domination: Overseer Tablets können von Powerful Map Bosses droppen. Eons of Contamination: Irradiated Tablets können gefunden werden.",
+    "en": "Eons of Domination: Overseer Tablets can drop from Powerful Map Bosses. Eons of Contamination: Irradiated Tablets may be found."
+   },
+   "source": {
+    "kind": "poe2db",
+    "label": "PoE2DB",
+    "url": "https://poe2db.tw/us/Atlas_passive_skill"
+   },
+   "patch": "1.0.0c"
+  },
+  {
+   "id": "currency-city-maps",
+   "supply": "currency",
+   "maps": [
+    "map.channel",
+    "map.headland",
+    "map.penitentiary",
+    "map.sun-temple",
+    "map.vaal-city"
+   ],
+   "text": {
+    "de": "Diese Map hat laut Spieldaten zugleich höhere Chancen auf Tresore und Schreine.",
+    "hybrid": "Diese Map hat laut Spieldaten zugleich höhere Chancen auf Strongboxes und Shrines.",
+    "en": "The game files give this map higher chances of Strongboxes and Shrines at once."
+   },
+   "tag": {
+    "de": "Mehr Tresore und Schreine",
+    "hybrid": "Mehr Strongboxes und Shrines",
+    "en": "More Strongboxes and Shrines"
+   },
+   "source": {
+    "kind": "client",
+    "label": "Client 1.0.0c",
+    "url": "https://www.poe2wiki.net/wiki/Map"
+   },
+   "patch": "1.0.0c"
+  },
+  {
+   "id": "currency-castaway",
+   "supply": "currency",
+   "maps": [
+    "map.castaway"
+   ],
+   "text": {
+    "de": "(500–1000) % erhöhte Menge an gefundenem Gold, vergrabene Schätze, und alle gedroppten Items werden zu Gold.",
+    "hybrid": "(500–1000) % erhöhte Menge an gefundenem Gold, vergrabene Schätze, und alle gedroppten Items werden zu Gold.",
+    "en": "(500–1000)% increased Gold found, buried treasure, and all dropped items are converted to Gold."
+   },
+   "tag": {
+    "de": "Alle Drops werden zu Gold",
+    "hybrid": "Alle Drops werden zu Gold",
+    "en": "All drops turn into Gold"
+   },
+   "source": {
+    "kind": "poe2db",
+    "label": "PoE2DB",
+    "url": "https://poe2db.tw/us/Castaway"
+   },
+   "patch": "1.0.0c"
+  },
+  {
+   "id": "currency-swamp-mastery",
+   "supply": "currency",
+   "regions": [
+    "Swamp"
+   ],
+   "maps": [
+    "map.asylum",
+    "map.augury",
+    "map.backwash",
+    "map.burial-bog",
+    "map.catacombs",
+    "map.cenotes",
+    "map.cloister",
+    "map.decay",
+    "map.derelict-mansion",
+    "map.greenhouse",
+    "map.hidden-grotto",
+    "map.mire",
+    "map.mortuary",
+    "map.plaza",
+    "map.reservoir",
+    "map.rupture",
+    "map.seepage",
+    "map.septic",
+    "map.sinking-spire",
+    "map.sulphuric-caverns",
+    "map.sump",
+    "map.sun-temple",
+    "map.the-monument",
+    "map.trenches",
+    "map.vaal-city",
+    "map.vaal-village",
+    "map.wetlands"
+   ],
+   "text": {
+    "de": "Atlas-Passiv „Meisterschaft: Sumpf“ zur Wahl: 30 % Chance, dass Chaossphären als Erhabene Sphären droppen. Gilt ab Gebietsstufe 75 nach dem Brennenden Monolithen.",
+    "hybrid": "Atlas Passive „Swamp Mastery“ zur Wahl: 30 % Chance, dass Chaos Orbs als Exalted Orbs droppen. Gilt ab Area Level 75 nach The Burning Monolith.",
+    "en": "Atlas passive Swamp Mastery, one choice: 30% chance Chaos Orbs drop as Exalted Orbs. Applies to level 75+ areas after the Burning Monolith."
+   },
+   "tag": {
+    "de": "Chaossphären → Erhabene 30 %",
+    "hybrid": "Chaos → Exalted 30 %",
+    "en": "Chaos → Exalted 30%"
+   },
+   "level": 75,
+   "group": "swamp-mastery",
+   "source": {
+    "kind": "poe2db",
+    "label": "PoE2DB",
+    "url": "https://poe2db.tw/us/Atlas_passive_skill"
+   },
+   "patch": "1.0.0c"
+  },
+  {
+   "id": "currency-grass-mastery",
+   "supply": "currency",
+   "regions": [
+    "Grassland"
+   ],
+   "maps": [
+    "map.amphitheatre",
+    "map.archives",
+    "map.asylum",
+    "map.augury",
+    "map.bastille",
+    "map.blooming-field",
+    "map.bluff",
+    "map.cabaret",
+    "map.catacombs",
+    "map.circuit",
+    "map.cloister",
+    "map.crossing",
+    "map.crypt",
+    "map.decay",
+    "map.derelict-mansion",
+    "map.digsite",
+    "map.docks",
+    "map.domes",
+    "map.epitaph",
+    "map.flotsam",
+    "map.forge",
+    "map.ghetto",
+    "map.grimhaven",
+    "map.hidden-grotto",
+    "map.marrow",
+    "map.mausoleum",
+    "map.mezzanine",
+    "map.mortuary",
+    "map.necropolis",
+    "map.penitentiary",
+    "map.plantation",
+    "map.plaza",
+    "map.port",
+    "map.razed-fields",
+    "map.riverhold",
+    "map.savannah",
+    "map.seepage",
+    "map.septic",
+    "map.slick",
+    "map.steaming-springs",
+    "map.steppe",
+    "map.swarm",
+    "map.the-assembly",
+    "map.the-monument",
+    "map.vaal-city",
+    "map.wharf"
+   ],
+   "text": {
+    "de": "Atlas-Passiv „Meisterschaft: Gras“ zur Wahl: 12 % Chance, dass einfache Währung zur größeren aufgewertet wird, oder 6 % von größerer zu perfekter. Gilt ab Gebietsstufe 75 nach dem Brennenden Monolithen.",
+    "hybrid": "Atlas Passive „Grass Mastery“ zur Wahl: 12 % Chance, dass Basic Currency zu Greater Currency aufgewertet wird, oder 6 % von Greater zu Perfect. Gilt ab Area Level 75 nach The Burning Monolith.",
+    "en": "Atlas passive Grass Mastery, one choice: 12% chance Basic Currencies are upgraded to Greater Currencies, or 6% Greater to Perfect. Applies to level 75+ areas after the Burning Monolith."
+   },
+   "tag": {
+    "de": "Währung steigt eine Stufe auf (12 % / 6 %)",
+    "hybrid": "Currency steigt eine Stufe auf (12 % / 6 %)",
+    "en": "Currency upgrades a tier (12% / 6%)"
+   },
+   "level": 75,
+   "group": "grass-mastery",
+   "source": {
+    "kind": "poe2db",
+    "label": "PoE2DB",
+    "url": "https://poe2db.tw/us/Atlas_passive_skill"
+   },
+   "patch": "1.0.0c"
+  },
+  {
+   "id": "currency-water-mastery",
+   "supply": "currency",
+   "regions": [
+    "Water"
+   ],
+   "maps": [
+    "map.caldera",
+    "map.chasm",
+    "map.cliffside",
+    "map.colony",
+    "map.crimson-shores",
+    "map.docks",
+    "map.flotsam",
+    "map.port",
+    "map.rockpools",
+    "map.rugosa",
+    "map.sandspit",
+    "map.sinkhole",
+    "map.stronghold",
+    "map.wayward-isle",
+    "map.wharf"
+   ],
+   "text": {
+    "de": "Atlas-Passiv „Meisterschaft: Wasser“ zur Wahl: Truhen enthalten 20 % mehr Währung, 20 % mehr Schmuck oder 60 % mehr Gold. Gilt ab Gebietsstufe 75 nach dem Brennenden Monolithen.",
+    "hybrid": "Atlas Passive „Water Mastery“ zur Wahl: Chests enthalten 20 % mehr Currency, 20 % mehr Jewellery oder 60 % mehr Gold. Gilt ab Area Level 75 nach The Burning Monolith.",
+    "en": "Atlas passive Water Mastery, one choice: Chests contain 20% increased Currency or Jewellery, or 60% increased Gold found. Applies to level 75+ areas after the Burning Monolith."
+   },
+   "tag": {
+    "de": "Truhen: Währung, Schmuck oder Gold",
+    "hybrid": "Chests: Currency, Jewellery oder Gold",
+    "en": "Chests: Currency, Jewellery or Gold"
+   },
+   "level": 75,
+   "group": "water-mastery",
+   "source": {
+    "kind": "poe2db",
+    "label": "PoE2DB",
+    "url": "https://poe2db.tw/us/Atlas_passive_skill"
+   },
+   "patch": "1.0.0c"
+  },
+  {
+   "id": "bases-fractured-lake",
+   "supply": "bases",
+   "maps": [
+    "map.the-fractured-lake"
+   ],
+   "text": {
+    "de": "Enthält den Zerbrochenen Spiegel mit eigenem Schmuck. Mit dem Atlas-Passiv „Zerbrochene Fragen“ droppen seltene Monster hier mit 1 % Chance ein zusätzliches Schmuckstück des Zerbrochenen Spiegels.",
+    "hybrid": "Enthält den Fragmented Mirror mit eigener Jewellery. Mit dem Atlas Passive „Shattered Questions“ droppen Rare Monsters hier mit 1 % Chance ein zusätzliches Jewellery-Item des Fragmented Mirror.",
+    "en": "Contains the Fragmented Mirror with its own jewellery. With the Atlas passive Shattered Questions, Rare Monsters here have a 1% chance to drop an additional Fragmented Mirror jewellery item."
+   },
+   "tag": {
+    "de": "Schmuck des Zerbrochenen Spiegels",
+    "hybrid": "Fragmented Mirror Jewellery",
+    "en": "Fragmented Mirror jewellery"
+   },
+   "source": {
+    "kind": "poe2db",
+    "label": "PoE2DB",
+    "url": "https://poe2db.tw/us/Atlas_passive_skill"
+   },
+   "patch": "1.0.0c"
+  },
+  {
+   "id": "bases-exceptional",
+   "supply": "bases",
+   "maps": [],
+   "text": {
+    "de": "Atlas-Passiv „Umgebung des Außergewöhnlichen“: Waffen und Rüstungen können als außergewöhnliche Gegenstände droppen. Gilt ab Gebietsstufe 75 nach dem Brennenden Monolithen.",
+    "hybrid": "Atlas Passive „Environment of the Exceptional“: Weapons und Armour können als Exceptional Items droppen. Gilt ab Area Level 75 nach The Burning Monolith.",
+    "en": "Atlas passive Environment of the Exceptional: Weapons and Armour may be found as Exceptional Items. Applies to level 75+ areas after the Burning Monolith."
+   },
+   "level": 75,
+   "source": {
+    "kind": "poe2db",
+    "label": "PoE2DB",
+    "url": "https://poe2db.tw/us/Atlas_passive_skill"
+   },
+   "patch": "1.0.0c"
+  },
+  {
+   "id": "items-jade-isles",
+   "supply": "items",
+   "maps": [
+    "map.the-jade-isles"
+   ],
+   "text": {
+    "de": "Der Map-Boss droppt die Abstammungs-Unterstützungen Kaoms Wahnsinn, Tawhoas Pflege, Rakiatas Fluss und Tasalios Rhythmus.",
+    "hybrid": "Der Map-Boss droppt die Lineage Supports Kaom's Madness, Tawhoa's Tending, Rakiata's Flow und Tasalio's Rhythm.",
+    "en": "The map boss drops the Lineage Supports Kaom's Madness, Tawhoa's Tending, Rakiata's Flow and Tasalio's Rhythm."
+   },
+   "tag": {
+    "de": "Boss: 4 Abstammungs-Unterstützungen",
+    "hybrid": "Boss: 4 Lineage Supports",
+    "en": "Boss: 4 Lineage Supports"
+   },
+   "items": [
+    {
+     "de": "Kaoms Wahnsinn",
+     "hybrid": "Kaom's Madness",
+     "en": "Kaom's Madness"
+    },
+    {
+     "de": "Tawhoas Pflege",
+     "hybrid": "Tawhoa's Tending",
+     "en": "Tawhoa's Tending"
+    },
+    {
+     "de": "Rakiatas Fluss",
+     "hybrid": "Rakiata's Flow",
+     "en": "Rakiata's Flow"
+    },
+    {
+     "de": "Tasalios Rhythmus",
+     "hybrid": "Tasalio's Rhythm",
+     "en": "Tasalio's Rhythm"
+    }
+   ],
+   "source": {
+    "kind": "poe2db",
+    "label": "PoE2DB",
+    "url": "https://poe2db.tw/us/Lineage_Supports"
+   },
+   "patch": "1.0.0c"
+  },
+  {
+   "id": "items-sacred-reservoir",
+   "supply": "items",
+   "maps": [
+    "map.sacred-reservoir"
+   ],
+   "text": {
+    "de": "Der Map-Boss droppt die Abstammungs-Unterstützungen Zarokhs Refrain, Varashtas Segen, Garukhans Entschlossenheit und Khatals Verjüngung.",
+    "hybrid": "Der Map-Boss droppt die Lineage Supports Zarokh's Refrain, Varashta's Blessing, Garukhan's Resolve und Khatal's Rejuvenation.",
+    "en": "The map boss drops the Lineage Supports Zarokh's Refrain, Varashta's Blessing, Garukhan's Resolve and Khatal's Rejuvenation."
+   },
+   "tag": {
+    "de": "Boss: 4 Abstammungs-Unterstützungen",
+    "hybrid": "Boss: 4 Lineage Supports",
+    "en": "Boss: 4 Lineage Supports"
+   },
+   "items": [
+    {
+     "de": "Zarokhs Refrain",
+     "hybrid": "Zarokh's Refrain",
+     "en": "Zarokh's Refrain"
+    },
+    {
+     "de": "Varashtas Segen",
+     "hybrid": "Varashta's Blessing",
+     "en": "Varashta's Blessing"
+    },
+    {
+     "de": "Garukhans Entschlossenheit",
+     "hybrid": "Garukhan's Resolve",
+     "en": "Garukhan's Resolve"
+    },
+    {
+     "de": "Khatals Verjüngung",
+     "hybrid": "Khatal's Rejuvenation",
+     "en": "Khatal's Rejuvenation"
+    }
+   ],
+   "source": {
+    "kind": "poe2db",
+    "label": "PoE2DB",
+    "url": "https://poe2db.tw/us/Lineage_Supports"
+   },
+   "patch": "1.0.0c"
+  },
+  {
+   "id": "items-derelict-mansion",
+   "supply": "items",
+   "maps": [
+    "map.derelict-mansion"
+   ],
+   "text": {
+    "de": "Der Map-Boss droppt die Abstammungs-Unterstützungen Einhars Bestienritus, Rigwalds Wildheit und Ailiths Glockenspiel.",
+    "hybrid": "Der Map-Boss droppt die Lineage Supports Einhar's Beastrite, Rigwald's Ferocity und Ailith's Chimes.",
+    "en": "The map boss drops the Lineage Supports Einhar's Beastrite, Rigwald's Ferocity and Ailith's Chimes."
+   },
+   "tag": {
+    "de": "Boss: 3 Abstammungs-Unterstützungen",
+    "hybrid": "Boss: 3 Lineage Supports",
+    "en": "Boss: 3 Lineage Supports"
+   },
+   "items": [
+    {
+     "de": "Einhars Bestienritus",
+     "hybrid": "Einhar's Beastrite",
+     "en": "Einhar's Beastrite"
+    },
+    {
+     "de": "Rigwalds Wildheit",
+     "hybrid": "Rigwald's Ferocity",
+     "en": "Rigwald's Ferocity"
+    },
+    {
+     "de": "Ailiths Glockenspiel",
+     "hybrid": "Ailith's Chimes",
+     "en": "Ailith's Chimes"
+    }
+   ],
+   "source": {
+    "kind": "poe2db",
+    "label": "PoE2DB",
+    "url": "https://poe2db.tw/us/Lineage_Supports"
+   },
+   "patch": "1.0.0c"
+  },
+  {
+   "id": "items-sealed-vault",
+   "supply": "items",
+   "maps": [
+    "map.sealed-vault"
+   ],
+   "text": {
+    "de": "Der Map-Boss droppt die Abstammungs-Unterstützungen Ataluis Aderlass, Paquates Pakt, Atziris Verlockung und Xibaquas Zerfleischung.",
+    "hybrid": "Der Map-Boss droppt die Lineage Supports Atalui's Bloodletting, Paquate's Pact, Atziri's Allure und Xibaqua's Rending.",
+    "en": "The map boss drops the Lineage Supports Atalui's Bloodletting, Paquate's Pact, Atziri's Allure and Xibaqua's Rending."
+   },
+   "tag": {
+    "de": "Boss: 4 Abstammungs-Unterstützungen",
+    "hybrid": "Boss: 4 Lineage Supports",
+    "en": "Boss: 4 Lineage Supports"
+   },
+   "items": [
+    {
+     "de": "Ataluis Aderlass",
+     "hybrid": "Atalui's Bloodletting",
+     "en": "Atalui's Bloodletting"
+    },
+    {
+     "de": "Paquates Pakt",
+     "hybrid": "Paquate's Pact",
+     "en": "Paquate's Pact"
+    },
+    {
+     "de": "Atziris Verlockung",
+     "hybrid": "Atziri's Allure",
+     "en": "Atziri's Allure"
+    },
+    {
+     "de": "Xibaquas Zerfleischung",
+     "hybrid": "Xibaqua's Rending",
+     "en": "Xibaqua's Rending"
+    }
+   ],
+   "source": {
+    "kind": "poe2db",
+    "label": "PoE2DB",
+    "url": "https://poe2db.tw/us/Lineage_Supports"
+   },
+   "patch": "1.0.0c"
+  },
+  {
+   "id": "items-iron-citadel",
+   "supply": "items",
+   "maps": [
+    "map.the-iron-citadel"
+   ],
+   "text": {
+    "de": "Der Boss droppt ein Uraltes Krisenfragment für eine Tür im Brennenden Monolithen. Zusätzliche Krisenfragmente bringt seit 1.0 nur die Wegstein-Drop-Chance auf dem Wegstein selbst, Tafel-Mods erhöhen sie nicht mehr.",
+    "hybrid": "Der Boss droppt ein Ancient Crisis Fragment für eine Tür in The Burning Monolith. Zusätzliche Crisis Fragments bringt seit 1.0 nur die Waystone-Drop-Chance auf dem Waystone selbst, Tablet-Mods erhöhen sie nicht mehr.",
+    "en": "The boss drops an Ancient Crisis Fragment for a door in the Burning Monolith. Since 1.0, only Waystone drop chance on the Waystone itself gives a chance of additional Crisis Fragments; Tablet modifiers no longer do."
+   },
+   "tag": {
+    "de": "Boss: Uraltes Krisenfragment",
+    "hybrid": "Boss: Ancient Crisis Fragment",
+    "en": "Boss: Ancient Crisis Fragment"
+   },
+   "items": [
+    {
+     "de": "Uraltes Krisenfragment",
+     "hybrid": "Ancient Crisis Fragment",
+     "en": "Ancient Crisis Fragment"
+    }
+   ],
+   "source": {
+    "kind": "ggg",
+    "label": "GGG",
+    "url": "https://pathofexile2.com/community/post/683"
+   },
+   "patch": "1.0.0c"
+  },
+  {
+   "id": "items-copper-citadel",
+   "supply": "items",
+   "maps": [
+    "map.the-copper-citadel"
+   ],
+   "text": {
+    "de": "Der Boss droppt ein Verblichenes Krisenfragment für eine Tür im Brennenden Monolithen. Zusätzliche Krisenfragmente bringt seit 1.0 nur die Wegstein-Drop-Chance auf dem Wegstein selbst, Tafel-Mods erhöhen sie nicht mehr.",
+    "hybrid": "Der Boss droppt ein Faded Crisis Fragment für eine Tür in The Burning Monolith. Zusätzliche Crisis Fragments bringt seit 1.0 nur die Waystone-Drop-Chance auf dem Waystone selbst, Tablet-Mods erhöhen sie nicht mehr.",
+    "en": "The boss drops a Faded Crisis Fragment for a door in the Burning Monolith. Since 1.0, only Waystone drop chance on the Waystone itself gives a chance of additional Crisis Fragments; Tablet modifiers no longer do."
+   },
+   "tag": {
+    "de": "Boss: Verblichenes Krisenfragment",
+    "hybrid": "Boss: Faded Crisis Fragment",
+    "en": "Boss: Faded Crisis Fragment"
+   },
+   "items": [
+    {
+     "de": "Verblichenes Krisenfragment",
+     "hybrid": "Faded Crisis Fragment",
+     "en": "Faded Crisis Fragment"
+    }
+   ],
+   "source": {
+    "kind": "ggg",
+    "label": "GGG",
+    "url": "https://pathofexile2.com/community/post/683"
+   },
+   "patch": "1.0.0c"
+  },
+  {
+   "id": "items-stone-citadel",
+   "supply": "items",
+   "maps": [
+    "map.the-stone-citadel"
+   ],
+   "text": {
+    "de": "Der Boss droppt ein Verwittertes Krisenfragment für eine Tür im Brennenden Monolithen. Zusätzliche Krisenfragmente bringt seit 1.0 nur die Wegstein-Drop-Chance auf dem Wegstein selbst, Tafel-Mods erhöhen sie nicht mehr.",
+    "hybrid": "Der Boss droppt ein Weathered Crisis Fragment für eine Tür in The Burning Monolith. Zusätzliche Crisis Fragments bringt seit 1.0 nur die Waystone-Drop-Chance auf dem Waystone selbst, Tablet-Mods erhöhen sie nicht mehr.",
+    "en": "The boss drops a Weathered Crisis Fragment for a door in the Burning Monolith. Since 1.0, only Waystone drop chance on the Waystone itself gives a chance of additional Crisis Fragments; Tablet modifiers no longer do."
+   },
+   "tag": {
+    "de": "Boss: Verwittertes Krisenfragment",
+    "hybrid": "Boss: Weathered Crisis Fragment",
+    "en": "Boss: Weathered Crisis Fragment"
+   },
+   "items": [
+    {
+     "de": "Verwittertes Krisenfragment",
+     "hybrid": "Weathered Crisis Fragment",
+     "en": "Weathered Crisis Fragment"
+    }
+   ],
+   "source": {
+    "kind": "ggg",
+    "label": "GGG",
+    "url": "https://pathofexile2.com/community/post/683"
+   },
+   "patch": "1.0.0c"
+  },
+  {
+   "id": "items-vaults-of-kamasa",
+   "supply": "items",
+   "maps": [
+    "map.vaults-of-kamasa"
+   ],
+   "text": {
+    "de": "(100–200) % erhöhte Seltenheit gefundener Gegenstände, und alle Truhen sind magisch oder selten.",
+    "hybrid": "(100–200) % erhöhte Rarity gefundener Items, und alle Chests sind Magic oder Rare.",
+    "en": "(100–200)% increased Rarity of Items found, and all Chests are Magic or Rare."
+   },
+   "tag": {
+    "de": "Mehr Seltenheit, Truhen magisch oder selten",
+    "hybrid": "Mehr Rarity, Chests Magic oder Rare",
+    "en": "More Rarity, Magic or Rare Chests"
+   },
+   "source": {
+    "kind": "poe2db",
+    "label": "PoE2DB",
+    "url": "https://poe2db.tw/us/Vaults_of_Kamasa"
+   },
+   "patch": "1.0.0c"
+  },
+  {
+   "id": "items-moment-of-zen",
+   "supply": "items",
+   "maps": [
+    "map.moment-of-zen"
+   ],
+   "text": {
+    "de": "Mit dem Atlas-Passiv „Größere Gaben“ bietet der Händler dieser Map 35 % mehr einzigartige Gegenstände an.",
+    "hybrid": "Mit dem Atlas Passive „Greater Gifts“ bietet der Nameless Seer dieser Map 35 % mehr Unique Items an.",
+    "en": "With the Atlas passive Greater Gifts: 35% increased Unique item options from the Nameless Seer of this map."
+   },
+   "tag": {
+    "de": "Größere Gaben: mehr Einzigartige beim Händler",
+    "hybrid": "Greater Gifts: mehr Uniques beim Nameless Seer",
+    "en": "Greater Gifts: more Uniques from the Nameless Seer"
+   },
+   "source": {
+    "kind": "poe2db",
+    "label": "PoE2DB",
+    "url": "https://poe2db.tw/us/Atlas_passive_skill"
+   },
+   "patch": "1.0.0c"
+  },
+  {
+   "id": "items-anomaly-divine-power",
+   "supply": "items",
+   "maps": [
+    "map.derelict-mansion",
+    "map.sacred-reservoir",
+    "map.sealed-vault",
+    "map.the-jade-isles"
+   ],
+   "text": {
+    "de": "Atlas-Passiv „Göttliche Macht“: Anomalie-Kartenbosse droppen mit 15 % Chance eine zusätzliche Abstammungs-Unterstützung aus einer anderen Anomalie-Map. Gilt ab Gebietsstufe 75.",
+    "hybrid": "Atlas Passive „Divine Power“: Anomaly Map Bosses droppen mit 15 % Chance einen zusätzlichen Lineage Support aus einer anderen Anomaly Map. Gilt ab Area Level 75.",
+    "en": "Atlas passive Divine Power: Anomaly Map Bosses have a 15% chance to drop an extra Lineage Support found in a different Anomaly Map. Applies to level 75+ areas."
+   },
+   "tag": {
+    "de": "Göttliche Macht: zusätzliche Abstammungs-Unterstützung",
+    "hybrid": "Divine Power: zusätzlicher Lineage Support",
+    "en": "Divine Power: extra Lineage Support"
+   },
+   "level": 75,
+   "source": {
+    "kind": "poe2db",
+    "label": "PoE2DB",
+    "url": "https://poe2db.tw/us/Atlas_passive_skill"
+   },
+   "patch": "1.0.0c"
+  },
+  {
+   "id": "items-forest-mastery",
+   "supply": "items",
+   "regions": [
+    "Forest"
+   ],
+   "maps": [
+    "map.archives",
+    "map.asylum",
+    "map.augury",
+    "map.azmerian-ranges",
+    "map.backwash",
+    "map.bastille",
+    "map.bloodwood",
+    "map.blooming-field",
+    "map.cabaret",
+    "map.catacombs",
+    "map.chateau",
+    "map.cloister",
+    "map.creek",
+    "map.decay",
+    "map.deforestation",
+    "map.derelict-mansion",
+    "map.domicile",
+    "map.epitaph",
+    "map.flotsam",
+    "map.forge",
+    "map.greenhouse",
+    "map.hidden-grotto",
+    "map.inferno",
+    "map.lost-towers",
+    "map.mire",
+    "map.necropolis",
+    "map.overgrown",
+    "map.ravine",
+    "map.reservoir",
+    "map.riverhold",
+    "map.riverside",
+    "map.seepage",
+    "map.slash",
+    "map.spider-woods",
+    "map.steaming-springs",
+    "map.trenches",
+    "map.vaal-city",
+    "map.willow",
+    "map.woodland"
+   ],
+   "text": {
+    "de": "Atlas-Passiv „Meisterschaft: Wald“ zur Wahl: 60 % erhöhte Chance auf Abstammungs-Unterstützungen oder auf ungeschnittene Gemmen. Gilt ab Gebietsstufe 75 nach dem Brennenden Monolithen.",
+    "hybrid": "Atlas Passive „Forest Mastery“ zur Wahl: 60 % erhöhte Chance auf Lineage Supports oder auf Uncut Gems. Gilt ab Area Level 75 nach The Burning Monolith.",
+    "en": "Atlas passive Forest Mastery, one choice: 60% increased chance to find Lineage Supports or Uncut Gems. Applies to level 75+ areas after the Burning Monolith."
+   },
+   "tag": {
+    "de": "Abstammung oder ungeschnittene Gemmen +60 %",
+    "hybrid": "Lineage oder Uncut Gems +60 %",
+    "en": "Lineage or Uncut Gems +60%"
+   },
+   "level": 75,
+   "group": "forest-mastery",
+   "source": {
+    "kind": "poe2db",
+    "label": "PoE2DB",
+    "url": "https://poe2db.tw/us/Atlas_passive_skill"
+   },
+   "patch": "1.0.0c"
+  }
+ ],
+ "maps": [
+  "map.academy",
+  "map.alpine-ridge",
+  "map.amphitheatre",
+  "map.archives",
+  "map.arid-plains",
+  "map.ashlands",
+  "map.asylum",
+  "map.augury",
+  "map.azmerian-ranges",
+  "map.backwash",
+  "map.bastille",
+  "map.bazaar",
+  "map.bloodwood",
+  "map.blooming-field",
+  "map.bluff",
+  "map.burial-bog",
+  "map.cabaret",
+  "map.caldera",
+  "map.canyon",
+  "map.castaway",
+  "map.catacombs",
+  "map.cenotes",
+  "map.channel",
+  "map.chasm",
+  "map.chateau",
+  "map.circuit",
+  "map.cliffside",
+  "map.cloister",
+  "map.colony",
+  "map.confluence",
+  "map.creek",
+  "map.crimson-shores",
+  "map.crossing",
+  "map.crypt",
+  "map.decay",
+  "map.deforestation",
+  "map.derelict-mansion",
+  "map.deserted",
+  "map.digsite",
+  "map.divine-heights",
+  "map.docks",
+  "map.domes",
+  "map.domicile",
+  "map.epitaph",
+  "map.flotsam",
+  "map.forge",
+  "map.fortress",
+  "map.frozen-falls",
+  "map.ghetto",
+  "map.greenhouse",
+  "map.grimhaven",
+  "map.guidance-on-the-peaks",
+  "map.headland",
+  "map.hidden-grotto",
+  "map.hildas-campsite",
+  "map.hive",
+  "map.hushed-sanctuary",
+  "map.ice-cave",
+  "map.inferno",
+  "map.jados-campsite",
+  "map.kingdoms-edge",
+  "map.lofty-summit",
+  "map.lost-towers",
+  "map.marooned",
+  "map.marrow",
+  "map.mausoleum",
+  "map.merchants-campsite",
+  "map.mesa",
+  "map.mezzanine",
+  "map.mineshaft",
+  "map.mire",
+  "map.molten-vault",
+  "map.moment-of-zen",
+  "map.mortuary",
+  "map.necropolis",
+  "map.oasis",
+  "map.orbalas-crossing",
+  "map.ornate-chambers",
+  "map.outlands",
+  "map.overgrown",
+  "map.overlook",
+  "map.penitentiary",
+  "map.pit",
+  "map.plantation",
+  "map.plaza",
+  "map.port",
+  "map.precipice",
+  "map.ravine",
+  "map.razed-fields",
+  "map.reservoir",
+  "map.riverhold",
+  "map.riverside",
+  "map.rockpools",
+  "map.rugosa",
+  "map.rupture",
+  "map.rustbowl",
+  "map.sacred-reservoir",
+  "map.sanctuary",
+  "map.sandspit",
+  "map.savannah",
+  "map.sealed-vault",
+  "map.seepage",
+  "map.septic",
+  "map.sinkhole",
+  "map.sinking-spire",
+  "map.sinter-rift",
+  "map.slash",
+  "map.slick",
+  "map.snowfall",
+  "map.spider-woods",
+  "map.spring",
+  "map.steaming-springs",
+  "map.steppe",
+  "map.stronghold",
+  "map.suburb",
+  "map.sulphuric-caverns",
+  "map.sump",
+  "map.sun-temple",
+  "map.swarm",
+  "map.the-assembly",
+  "map.the-copper-citadel",
+  "map.the-ezomyte-megaliths",
+  "map.the-fractured-lake",
+  "map.the-iron-citadel",
+  "map.the-jade-isles",
+  "map.the-monument",
+  "map.the-silent-cave",
+  "map.the-stone-citadel",
+  "map.the-viridian-wildwood",
+  "map.trail",
+  "map.trenches",
+  "map.untainted-paradise",
+  "map.urban-park",
+  "map.vaal-city",
+  "map.vaal-village",
+  "map.vaults-of-kamasa",
+  "map.wayward-isle",
+  "map.wetlands",
+  "map.wharf",
+  "map.willow",
+  "map.woodland"
+ ]
+}

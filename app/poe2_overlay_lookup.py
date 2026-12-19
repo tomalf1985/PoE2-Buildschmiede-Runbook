@@ -9,7 +9,7 @@ from urllib.parse import quote, unquote, urlencode
 from poe2_affix_catalog import AffixFilters, CATEGORIES as AFFIX_CATEGORIES, POOLS, profile_keys
 from poe2_language import CATALOG, LANGUAGES, boss_text, display_label, ui_text
 from poe2_build_editorial import BUILD_TOPICS, editorial_lines, plain_guide_text, stage_view
-from poe2_lexicon_explain import term_summary
+from poe2_lexicon_explain import template_texts, term_summary
 from poe2_lexicon import (AFFIX_SIDES, CURRENCY_FAMILIES, FEATURED_TRADE_ITEMS, GERMAN_ITEM_TYPES, GROUPS,
                           ITEM_KINDS, LINEAGE_GEM_LABELS, MECHANICS_LABELS, NODE_KINDS, TOPICS,
                           affix_applies, affix_rows, affix_weight_rule, bundled_lexicon, catalogue,
@@ -203,9 +203,8 @@ ATLAS_MECHANIC_LEAGUES = {
     "abyss": "abyss", "breach": "breach", "delirium": "delirium", "expedition": "expedition",
     "ritual": "ritual", "temple": "atziri",
 }
-FARM_GOAL_LEAGUES = {"site-omens": "ritual", "site-depths": "abyss", "site-breach": "breach"}
 ATLAS_LOOKUP_LEAGUES = {
-    "tablets": ATLAS_MECHANIC_LEAGUES | FARM_GOAL_LEAGUES,
+    "device": ATLAS_MECHANIC_LEAGUES,
     "crafting": {"desecrated": "abyss", "perfect-essences": "essence"},
 }
 LEAGUE_TERMS = {
@@ -337,6 +336,8 @@ def warm_search_catalogue(language, website):
     atlas_entries(language)
     editorial_entries(language)
     warm_asset_indexes()
+    # The first currency article otherwise builds the standard texts on the Tk thread: about 300 ms.
+    template_texts()
 
 
 _FEATURED_CURRENCY_RANKS = {
@@ -559,6 +560,31 @@ def _item_title_visibility():
         titles = visible if lexicon_item_available(row) else hidden
         titles.update(search_text(name) for name in (row["name"], row.get("de")) if name)
     return hidden - visible, visible
+
+
+def _atlas_key(value):
+    value = str(value or "").strip().casefold().replace("’", "'").removeprefix("the ")
+    return "".join(character for character in value if character.isalnum())
+
+
+def atlas_map_entry(website, zone, area_id=""):
+    """The lexicon id of the Atlas map an area is, by its name in the client's language. One German name can be two
+    maps (Klippe is Bluff and Cliffside): the client's area id (MapBluff) then tells which; without it, none.
+    A map that is not in the game yet leads to the map the game shows instead ("playsAs", patch 1.0.0c: the German
+    client still calls MapAcademy Akademie, the English one Epitaph)."""
+    wanted = _atlas_key(zone)
+    if not wanted:
+        return None
+    found = [entry for entry in website.values() if entry.get("section") == "maps" and entry.get("kind") != "boss"
+             and any(_atlas_key(name) == wanted
+                     for name in (*entry.get("title", {}).values(), *(entry.get("aliases") or ())) if name)]
+    if len(found) > 1:
+        own = _atlas_key(re.sub(r"^Map", "", area_id or ""))
+        found = [entry for entry in found if own and _atlas_key(entry["title"].get("en")) == own]
+    if len(found) != 1:
+        return None
+    shown = found[0].get("playsAs")
+    return shown if shown in website else found[0]["id"]
 
 
 def published_terms(language, website):
@@ -921,6 +947,13 @@ def lookup_entries(language, campaign, companion, hotkeys, mode, website=None, *
                    aliases=(build["author"], *(stage["label"] for stage in stages)), content=content)
 
 
+def tablet_bases():
+    """The tablet bases of the client as rows of the Atlas search: the English name, the German one as translation."""
+    from poe2_tablets import load_tablets
+    return tuple({"id": key, "label": base["en"], "aliases": (base["de"],)}
+                 for key, base in load_tablets()["bases"].items())
+
+
 @lru_cache(maxsize=3)
 def atlas_entries(language):
     atlas = read_json(BASE_DIR / "poe2_endgame_atlas.json")
@@ -935,11 +968,14 @@ def atlas_entries(language):
             ("progression", progression.get("stages", ())),
             ("crafting", (*crafting.get("slots", ()), *crafting.get("special_layers", ()))),
             ("affixes", crafting.get("affixes", ())),
-            ("tablets", (*tablets.get("types", ()), *tablets.get("presets", ()), *tablets.get("regexes", ())))):
+            # The Map Device holds the tablets since design D: the 1.0 bases and the strategies.
+            ("device", (*tablet_bases(), *tablets.get("presets", ())))):
         for row in rows:
             label = row["label"]
             title = translations.get(language, {}).get(label, label)
-            aliases = (table.get(label, label) for table in translations.values())
+            if tab == "device" and row.get("aliases") and language == "de":
+                title = row["aliases"][0]
+            aliases = (*(table.get(label, label) for table in translations.values()), *row.get("aliases", ()))
             target = {"tab": tab, "page_title": title}
             if row.get("experimental"):
                 target["experimental"] = True

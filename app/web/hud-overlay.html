@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <title>Buildschmiede Runbook · HUD für OBS</title>
   <!--
-    OBS-Browserquelle für das HUD, mit echter Transparenz.
+    OBS-Browserquelle für das HUD und die Fenster des Runbooks über dem Spiel (Preis-Check, Itemfilter,
+    Runenbuch, Stash-Wert …), mit echter Transparenz.
     Breite und Höhe der Quelle wie die Auflösung des Monitors, auf dem das Spiel läuft.
     Die Quelle liegt über der Spielaufnahme und wird wie sie skaliert.
   -->
@@ -18,33 +19,50 @@
   <script>
     const canvas = document.getElementById("hud");
     const context = canvas.getContext("2d");
+    const pictures = new Map();  // window -> {id, bitmap}: a window that only moves keeps its picture
     let shown = -1;
 
-    function numbers(text) {
-      return (text || "").split(",").map(Number);
+    async function load(shot) {
+      const known = pictures.get(shot.key);
+      if (known && known.id === shot.id) {
+        return known;
+      }
+      const reply = await fetch(`/api/hud-frame.png?window=${encodeURIComponent(shot.key)}&id=${shot.id}`,
+                                {cache: "no-store"});
+      if (reply.status !== 200) {
+        return known;  // closed meanwhile: the next frame no longer lists it
+      }
+      const picture = {id: Number(reply.headers.get("X-Frame-Id")),
+                       bitmap: await createImageBitmap(await reply.blob())};
+      if (known) {
+        known.bitmap.close();
+      }
+      pictures.set(shot.key, picture);
+      return picture;
     }
 
     async function draw(info) {
-      if (!info.visible) {
-        context.clearRect(0, 0, canvas.width, canvas.height);
-        shown = info.id;
-        return;
+      const windows = info.windows || [];
+      const loaded = await Promise.all(windows.map(load));
+      for (const [key, picture] of pictures) {
+        if (!windows.some(shot => shot.key === key)) {
+          picture.bitmap.close();
+          pictures.delete(key);
+        }
       }
-      const reply = await fetch(`/api/hud-frame.png?id=${info.id}`, {cache: "no-store"});
-      if (reply.status !== 200) {
-        return;
-      }
-      const [x, y] = numbers(reply.headers.get("X-Hud-Rect"));
-      const [width, height] = numbers(reply.headers.get("X-Hud-Screen"));
-      const picture = await createImageBitmap(await reply.blob());
+      const [width, height] = info.screen || [];
       if (width > 0 && height > 0 && (canvas.width !== width || canvas.height !== height)) {
         canvas.width = width;
         canvas.height = height;
       }
       context.clearRect(0, 0, canvas.width, canvas.height);
-      context.drawImage(picture, x, y);
-      picture.close();
-      shown = Number(reply.headers.get("X-Frame-Id"));
+      windows.forEach((shot, index) => {
+        if (loaded[index]) {
+          context.drawImage(loaded[index].bitmap, shot.rect[0], shot.rect[1]);
+        }
+      });
+      // A window that changed again while loading is drawn as it came and asked for once more.
+      shown = windows.every((shot, index) => loaded[index] && loaded[index].id === shot.id) ? info.id : -1;
     }
 
     async function tick() {

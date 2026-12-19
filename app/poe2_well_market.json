@@ -1,0 +1,252 @@
+{
+ "checked": "2026-12-19",
+ "exalted_per_divine": 280.0,
+ "chaos_per_divine": 19.78,
+ "method": "Nachtlauf tools/preis_rechenkern.py (Proben brunnen/*), Boden wie tools/preis_regeln.py; ausgewertet von tools/well_markt.py.",
+ "rules": [
+  {
+   "kind": "gain",
+   "category": "unique.Heart of the Well",
+   "unique": "Heart of the Well",
+   "have": 0,
+   "key": "brunnen/heart/gain-1",
+   "against": "brunnen/heart/alle",
+   "total": 100,
+   "floor": 1.0,
+   "floor_against": 0.7143,
+   "count": 10,
+   "count_against": 20,
+   "factor": 1.4,
+   "confidence": "hoch",
+   "checked": "2026-12-19"
+  },
+  {
+   "kind": "gain",
+   "category": "unique.Heart of the Well",
+   "unique": "Heart of the Well",
+   "have": 1,
+   "key": "brunnen/heart/gain-2",
+   "against": "brunnen/heart/gain-1",
+   "total": 100,
+   "floor": 1.0,
+   "floor_against": 1.0,
+   "count": 10,
+   "count_against": 10,
+   "factor": 1.0,
+   "confidence": "hoch",
+   "checked": "2026-12-19"
+  },
+  {
+   "kind": "offer",
+   "category": "armour.gloves",
+   "rarity": "rare",
+   "ilvl": 70,
+   "compare": "without",
+   "need": [
+    [
+     1,
+     {
+      "stat_3032590688": 8
+     }
+    ],
+    [
+     1,
+     {
+      "stat_1754445556": 20
+     }
+    ]
+   ],
+   "offer": [
+    1,
+    {
+     "stat_1573130764": 15
+    }
+   ],
+   "key": "brunnen/gloves/fabi-2+fire",
+   "against": "brunnen/gloves/fabi-2",
+   "total": 100,
+   "floor": 0.003571,
+   "floor_against": 0.003571,
+   "count": 10,
+   "count_against": 10,
+   "factor": 1.0,
+   "confidence": "hoch",
+   "checked": "2026-12-19"
+  },
+  {
+   "kind": "offer",
+   "category": "armour.gloves",
+   "rarity": "rare",
+   "ilvl": 70,
+   "compare": "without",
+   "need": [
+    [
+     1,
+     {
+      "stat_3032590688": 8
+     }
+    ],
+    [
+     1,
+     {
+      "stat_1754445556": 20
+     }
+    ]
+   ],
+   "offer": [
+    1,
+    {
+     "stat_124859000": 20
+    }
+   ],
+   "key": "brunnen/gloves/fabi-2+eva",
+   "against": "brunnen/gloves/fabi-2",
+   "total": 100,
+   "floor": 0.01071,
+   "floor_against": 0.003571,
+   "count": 9,
+   "count_against": 10,
+   "factor": 3.0,
+   "confidence": "hoch",
+   "checked": "2026-12-19"
+  },
+  {
+   "kind": "offer",
+   "category": "armour.gloves",
+   "rarity": "rare",
+   "ilvl": 70,
+   "compare": "without",
+   "need": [
+    [
+     1,
+     {
+      "stat_3032590688": 8
+     }
+    ],
+    [
+     1,
+     {
+      "stat_1754445556": 20
+     }
+    ]
+   ],
+   "offer": [
+    1,
+    {
+     "stat_1050105434": 15
+    }
+   ],
+   "key": "brunnen/gloves/fabi-2+mana",
+   "against": "brunnen/gloves/fabi-2",
+   "total": 100,
+   "floor": 0.003571,
+   "floor_against": 0.003571,
+   "count": 10,
+   "count_against": 10,
+   "factor": 1.0,
+   "confidence": "hoch",
+   "checked": "2026-12-19"
+  },
+  {
+   "kind": "offer",
+   "category": "unique.Heart of the Well",
+   "unique": "Heart of the Well",
+   "compare": "without",
+   "need": [],
+   "offer": [
+    1,
+    {
+     "stat_1978899297": null,
+     "stat_4095671657": null,
+     "stat_3676141501": null,
+     "stat_1011760251": null
+    }
+   ],
+   "key": "brunnen/heart/maxres",
+   "against": "brunnen/heart/alle",
+   "total": 100,
+   "floor": 1.0,
+   "floor_against": 0.7143,
+   "count": 10,
+   "count_against": 20,
+   "factor": 1.4,
+   "confidence": "hoch",
+   "checked": "2026-12-19"
+  },
+  {
+   "kind": "offer",
+   "category": "unique.Heart of the Well",
+   "unique": "Heart of the Well",
+   "compare": "without",
+   "need": [],
+   "offer": [
+    1,
+    {
+     "stat_970213192": 6
+    }
+   ],
+   "key": "brunnen/heart/skillspeed",
+   "against": "brunnen/heart/alle",
+   "total": 100,
+   "floor": 1.0,
+   "floor_against": 0.7143,
+   "count": 10,
+   "count_against": 20,
+   "factor": 1.4,
+   "confidence": "hoch",
+   "checked": "2026-12-19"
+  },
+  {
+   "kind": "offer",
+   "category": "unique.Heart of the Well",
+   "unique": "Heart of the Well",
+   "compare": "roll",
+   "need": [],
+   "offer": [
+    1,
+    {
+     "stat_3015669065": 13,
+     "stat_2505884597": 13,
+     "stat_3278136794": 13,
+     "stat_3398787959": 11
+    }
+   ],
+   "key": "brunnen/heart/gain-1-hoch",
+   "against": "brunnen/heart/gain-1",
+   "total": 100,
+   "floor": 2.0,
+   "floor_against": 1.0,
+   "count": 10,
+   "count_against": 10,
+   "factor": 2.0,
+   "confidence": "hoch",
+   "checked": "2026-12-19"
+  },
+  {
+   "kind": "offer",
+   "category": "unique.Heart of the Well",
+   "unique": "Heart of the Well",
+   "compare": "roll",
+   "need": [],
+   "offer": [
+    2,
+    {
+     "stat_3015669065": 13,
+     "stat_2505884597": 13,
+     "stat_3278136794": 13,
+     "stat_3398787959": 11
+    }
+   ],
+   "key": "brunnen/heart/gain-2-hoch",
+   "against": "brunnen/heart/gain-2",
+   "total": 100,
+   "floor": 2.0,
+   "floor_against": 1.0,
+   "count": 10,
+   "count_against": 10,
+   "factor": 2.0,
+   "confidence": "hoch",
+   "checked": "2026-12-19"
+  }
+ ]
+}

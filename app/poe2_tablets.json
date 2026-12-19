@@ -1,0 +1,1869 @@
+{
+ "version": "1.0.0.5.2",
+ "source": "Spielclient 1.0.0.5.2: BaseItemTypes, Mods (Domäne 36, nur rollbare), Texte aus tablet_stat_descriptions; Trade-IDs aus GGGs Trade-Statliste",
+ "uses": 10,
+ "bases": {
+  "breach": {
+   "en": "Breach Tablet",
+   "de": "Riss-Tafel",
+   "tree": "breach",
+   "art": "breach"
+  },
+  "expedition": {
+   "en": "Expedition Tablet",
+   "de": "Expedition-Tafel",
+   "tree": "expedition",
+   "art": "expedition"
+  },
+  "delirium": {
+   "en": "Delirium Tablet",
+   "de": "Delirium-Tafel",
+   "tree": "delirium",
+   "art": "delirium"
+  },
+  "ritual": {
+   "en": "Ritual Tablet",
+   "de": "Ritual-Tafel",
+   "tree": "ritual",
+   "art": "ritual"
+  },
+  "irradiated": {
+   "en": "Irradiated Tablet",
+   "de": "Bestrahlte Tafel",
+   "tree": null,
+   "art": "generic"
+  },
+  "overseer": {
+   "en": "Overseer Tablet",
+   "de": "Aufseher-Tafel",
+   "tree": null,
+   "art": "overseer"
+  },
+  "abyss": {
+   "en": "Abyss Tablet",
+   "de": "Abgrund-Tafel",
+   "tree": "abyss",
+   "art": "abyss"
+  },
+  "temple": {
+   "en": "Temple Tablet",
+   "de": "Tempel-Tafel",
+   "tree": "temple",
+   "art": "temple"
+  }
+ },
+ "mods": {
+  "TowerMonsterEffectiveness1": {
+   "pool": "all",
+   "side": "prefix",
+   "en": [
+    "Monsters have (10-15)% increased Effectiveness"
+   ],
+   "de": [
+    "Monster haben (10-15)% erhöhte Schlagkraft"
+   ],
+   "name": {
+    "en": "Challenger's",
+    "de": "Des Herausforderers"
+   },
+   "trade": "explicit.stat_2065500219"
+  },
+  "TowerDroppedItemRarityIncrease1": {
+   "pool": "all",
+   "side": "prefix",
+   "en": [
+    "(8-12)% increased Rarity of Items found in Map"
+   ],
+   "de": [
+    "(8-12)% erhöhte Seltenheit gefundener Gegenstände in der Karte"
+   ],
+   "name": {
+    "en": "Collector's",
+    "de": "Des Sammlers"
+   },
+   "trade": "explicit.stat_2306002879"
+  },
+  "TowerPackSizeIncrease1": {
+   "pool": "all",
+   "side": "prefix",
+   "en": [
+    "(5-7)% increased Pack Size in Map"
+   ],
+   "de": [
+    "(5-7)% erhöhte Gruppengröße in der Karte"
+   ],
+   "name": {
+    "en": "Breeding",
+    "de": "<if:MS>{Brütender}<elif:FS>{Brütende}<elif:NS>{Brütendes}<elif:MP>{Brütende}<elif:FP>{Brütende}<elif:NP>{Brütende}"
+   },
+   "trade": "explicit.stat_2017682521"
+  },
+  "TowerMagicPackIncrease1": {
+   "pool": "all",
+   "side": "prefix",
+   "en": [
+    "Map has (30-40)% increased Magic Monsters"
+   ],
+   "de": [
+    "Karte hat (30-40)% erhöhte magische Monster"
+   ],
+   "name": {
+    "en": "Teeming",
+    "de": "<if:MS>{Wimmelnder}<elif:FS>{Wimmelnde}<elif:NS>{Wimmelndes}<elif:MP>{Wimmelnde}<elif:FP>{Wimmelnde}<elif:NP>{Wimmelnde}"
+   },
+   "trade": "explicit.stat_3873704640"
+  },
+  "TowerRarePackIncrease1": {
+   "pool": "all",
+   "side": "prefix",
+   "en": [
+    "Map has (25-35)% increased number of Rare Monsters"
+   ],
+   "de": [
+    "Karte hat (25-35)% erhöhte Anzahl seltener Monster"
+   ],
+   "name": {
+    "en": "Brimming",
+    "de": "<if:MS>{Überquellender}<elif:FS>{Überquellende}<elif:NS>{Überquellendes}<elif:MP>{Überquellende}<elif:FP>{Überquellende}<elif:NP>{Überquellende}"
+   },
+   "trade": "explicit.stat_3793155082"
+  },
+  "TowerMonsterRarityIncrease1": {
+   "pool": "all",
+   "side": "prefix",
+   "en": [
+    "Map has (15-20)% increased Monster Rarity"
+   ],
+   "de": [
+    "Karte hat (15-20)% erhöhte Monsterseltenheit"
+   ],
+   "name": {
+    "en": "Abounding",
+    "de": "<if:MS>{Strotzender}<elif:FS>{Strotzende}<elif:NS>{Strotzendes}<elif:MP>{Strotzende}<elif:FP>{Strotzende}<elif:NP>{Strotzende}"
+   },
+   "trade": "explicit.stat_4142653832"
+  },
+  "TowerDroppedGoldIncrease1": {
+   "pool": "all",
+   "side": "prefix",
+   "en": [
+    "(25-35)% increased Gold found in Map"
+   ],
+   "de": [
+    "(25-35)% erhöhtes gefundenes Gold in der Karte"
+   ],
+   "name": {
+    "en": "Bountiful",
+    "de": "<if:MS>{Üppiger}<elif:FS>{Üppige}<elif:NS>{Üppiges}<elif:MP>{Üppige}<elif:FP>{Üppige}<elif:NP>{Üppige}"
+   },
+   "trade": "explicit.stat_1276056105"
+  },
+  "TowerExperienceGainIncrease1": {
+   "pool": "all",
+   "side": "prefix",
+   "en": [
+    "(12-18)% increased Experience gain in Map"
+   ],
+   "de": [
+    "(12-18)% erhöhter Erfahrungsgewinn in der Karte"
+   ],
+   "name": {
+    "en": "Elevated",
+    "de": "<if:MS>{Erhobener}<elif:FS>{Erhobene}<elif:NS>{Erhobenes}<elif:MP>{Erhobene}<elif:FP>{Erhobene}<elif:NP>{Erhobene}"
+   },
+   "trade": "explicit.stat_57434274"
+  },
+  "TowerRareChestCount1": {
+   "pool": "all",
+   "side": "prefix",
+   "en": [
+    "Map contains (2-3) additional Rare Chests"
+   ],
+   "de": [
+    "Karte enthält (2-3) zusätzliche seltene Truhen"
+   ],
+   "name": {
+    "en": "Treasurer's",
+    "de": "Des Anhäufers"
+   },
+   "trade": "explicit.stat_231864447"
+  },
+  "TowerMapDroppedMapsIncrease": {
+   "pool": "all",
+   "side": "suffix",
+   "en": [
+    "(30-40)% increased Quantity of Waystones found in Map"
+   ],
+   "de": [
+    "(30-40)% erhöhte Menge gefundener Wegsteine in der Karte"
+   ],
+   "name": {
+    "en": "of the Cartographer",
+    "de": "des Kartographen"
+   },
+   "trade": "explicit.stat_2777224821"
+  },
+  "TowerAdditionalShrineChance": {
+   "pool": "all",
+   "side": "suffix",
+   "en": [
+    "Map has (70-100)% increased chance to contain Shrines"
+   ],
+   "de": [
+    "Karte hat (70-100)% erhöhte Chance, Schreine zu enthalten"
+   ],
+   "name": {
+    "en": "of Shrines",
+    "de": "der Schreine"
+   },
+   "trade": "explicit.stat_689816330"
+  },
+  "TowerAdditionalShrine1": {
+   "pool": "all",
+   "side": "suffix",
+   "en": [
+    "Map contains an additional Shrine"
+   ],
+   "de": [
+    "Karte enthält einen zusätzlichen Schrein"
+   ],
+   "name": {
+    "en": "of the Devoted",
+    "de": "des Ergebenen"
+   },
+   "trade": "explicit.stat_1468737867",
+   "alt": [
+    "explicit.stat_1468737867",
+    "explicit.stat_3042527515"
+   ]
+  },
+  "TowerAdditionalStrongboxChance": {
+   "pool": "all",
+   "side": "suffix",
+   "en": [
+    "Map has (70-100)% increased chance to contain Strongboxes"
+   ],
+   "de": [
+    "Karte hat (70-100)% erhöhte Chance, Tresore zu enthalten"
+   ],
+   "name": {
+    "en": "of Strongboxes",
+    "de": "der Tresore"
+   },
+   "trade": "explicit.stat_4279535856"
+  },
+  "TowerAdditionalStrongbox1": {
+   "pool": "all",
+   "side": "suffix",
+   "en": [
+    "Map contains an additional Strongbox"
+   ],
+   "de": [
+    "Karte enthält einen zusätzlichen Tresor"
+   ],
+   "name": {
+    "en": "of the Antiquarian",
+    "de": "des Antiquars"
+   },
+   "trade": "explicit.stat_3040603554",
+   "alt": [
+    "explicit.stat_3040603554",
+    "explicit.stat_3240183538"
+   ]
+  },
+  "TowerAdditionalEssenceChance": {
+   "pool": "all",
+   "side": "suffix",
+   "en": [
+    "Map has (70-100)% increased chance to contain Essences"
+   ],
+   "de": [
+    "Karte hat (70-100)% erhöhte Chance, Essenzen zu enthalten"
+   ],
+   "name": {
+    "en": "of the Essence",
+    "de": "der Essenz"
+   },
+   "trade": "explicit.stat_1825943485"
+  },
+  "TowerAdditionalEssence1": {
+   "pool": "all",
+   "side": "prefix",
+   "en": [
+    "Map contains an additional Essence"
+   ],
+   "de": [
+    "Karte enthält eine zusätzliche Essenz"
+   ],
+   "name": {
+    "en": "Crystallised",
+    "de": "<if:MS>{Kristallisierter}<elif:FS>{Kristallisierte}<elif:NS>{Kristallisiertes}<elif:MP>{Kristallisierte}<elif:FP>{Kristallisierte}<elif:NP>{Kristallisierte}"
+   },
+   "trade": "explicit.stat_2162684861",
+   "alt": [
+    "explicit.stat_2162684861",
+    "explicit.stat_395808938"
+   ]
+  },
+  "TowerAdditionalSpiritChance": {
+   "pool": "all",
+   "side": "suffix",
+   "en": [
+    "Map has (70-100)% increased chance to contain Azmeri Spirits"
+   ],
+   "de": [
+    "Karte hat (70-100)% erhöhte Chance, Azmeri-Geister zu enthalten"
+   ],
+   "name": {
+    "en": "of Spirits",
+    "de": "der Geister"
+   },
+   "trade": "explicit.stat_3815617979"
+  },
+  "TowerAdditionalAzmeriWisp1": {
+   "pool": "all",
+   "side": "prefix",
+   "en": [
+    "Map contains 1 additional Azmeri Spirit"
+   ],
+   "de": [
+    "Karte enthält 1 zusätzlichen Azmeri-Geist"
+   ],
+   "name": {
+    "en": "Azmeri's",
+    "de": "Azmeris"
+   },
+   "trade": "explicit.stat_358129101",
+   "alt": [
+    "explicit.stat_358129101",
+    "explicit.stat_775597083"
+   ]
+  },
+  "TowerAdditionalExileChance": {
+   "pool": "all",
+   "side": "suffix",
+   "en": [
+    "Map has (70-100)% increased chance to contain Rogue Exiles"
+   ],
+   "de": [
+    "Karte hat (70-100)% erhöhte Chance, Abtrünnige Verbannte zu enthalten"
+   ],
+   "name": {
+    "en": "of the Exile",
+    "de": "der Verbannten"
+   },
+   "trade": "explicit.stat_1352729973"
+  },
+  "TowerAdditionalExile1": {
+   "pool": "all",
+   "side": "prefix",
+   "en": [
+    "Map is inhabited by 1 additional Rogue Exile"
+   ],
+   "de": [
+    "Karte ist von 1 zusätzlichen Abtrünnigen Verbannten besiedelt"
+   ],
+   "name": {
+    "en": "Exiled",
+    "de": "<if:MS>{Verbannter}<elif:FS>{Verbannte}<elif:NS>{Verbanntes}<elif:MP>{Verbannte}<elif:FP>{Verbannte}<elif:NP>{Verbannte}"
+   },
+   "trade": "explicit.stat_3550168289"
+  },
+  "TowerAdditionalStoneCircle": {
+   "pool": "all",
+   "side": "prefix",
+   "en": [
+    "Map contains an additional Summoning Circle"
+   ],
+   "de": [
+    "Karte enthält einen zusätzlichen Beschwörungskreis"
+   ],
+   "name": {
+    "en": "Summoner's",
+    "de": "Des Beschwörers"
+   },
+   "trade": "explicit.stat_2839545956"
+  },
+  "TowerStoneCircleChance": {
+   "pool": "all",
+   "side": "suffix",
+   "en": [
+    "Map has (70-100)% increased chance to contain a Summoning Circle"
+   ],
+   "de": [
+    "Karte hat (70-100)% erhöhte Chance, einen Beschwörungskreis zu enthalten"
+   ],
+   "name": {
+    "en": "of the Summoning",
+    "de": "der Beschwörung"
+   },
+   "trade": "explicit.stat_267210597"
+  },
+  "TowerMapAdditionalModifier": {
+   "pool": "all",
+   "side": "suffix",
+   "en": [
+    "Map has 1 additional random Modifier"
+   ],
+   "de": [
+    "Karte verfügt über 1 zufälligen zusätzlichen Modifikator"
+   ],
+   "name": {
+    "en": "of Undertaking",
+    "de": "der Unternehmung"
+   },
+   "trade": "explicit.stat_588512487"
+  },
+  "TowerMapAdditionalUniqueMonsterModifier": {
+   "pool": "all",
+   "side": "suffix",
+   "en": [
+    "Unique Monsters have 1 additional Rare Modifier"
+   ],
+   "de": [
+    "Einzigartige Monster haben 1 zusätzlichen Modifikator"
+   ],
+   "name": {
+    "en": "of Contest",
+    "de": "des Wettstreits"
+   },
+   "trade": "explicit.stat_3371085671"
+  },
+  "TowerBreachHivebloodQuantity": {
+   "pool": "breach",
+   "side": "suffix",
+   "en": [
+    "(30-60)% increased Quantity of Hiveblood found in Map"
+   ],
+   "de": [
+    "(30-60)% erhöhte Menge gefundenen Schwarmbluts in der Karte"
+   ],
+   "name": {
+    "en": "of the Flow",
+    "de": "des Flusses"
+   },
+   "trade": "explicit.stat_2778285247"
+  },
+  "TowerBreachWombgiftQuantity": {
+   "pool": "breach",
+   "side": "suffix",
+   "en": [
+    "(30-60)% increased Quantity of Wombgifts found in Map"
+   ],
+   "de": [
+    "(30-60)% erhöhte Menge gefundener Fruchtkeime in der Karte"
+   ],
+   "name": {
+    "en": "of the Form",
+    "de": "der Form"
+   },
+   "trade": "explicit.stat_472809816"
+  },
+  "TowerBreachWombgiftLevelChance": {
+   "pool": "breach",
+   "side": "suffix",
+   "en": [
+    "Wombgifts have (10-30)% chance to drop one Level higher in Map"
+   ],
+   "de": [
+    "Fruchtkeime in Karte haben (10-30)% Chance, eine Stufe höher fallen gelassen zu werden"
+   ],
+   "name": {
+    "en": "of the Flesh",
+    "de": "des Fleisches"
+   },
+   "trade": "explicit.stat_2889272422"
+  },
+  "TowerBreachBossChance": {
+   "pool": "breach",
+   "side": "suffix",
+   "en": [
+    "Unstable Breaches in Map have (20-50)% increased chance to contain Vruun, Marshal of Xesht"
+   ],
+   "de": [
+    "Instabile Risse in der Karte haben (20-50)% erhöhte Chance, Vruun, Marschall von Xesht zu enthalten"
+   ],
+   "name": {
+    "en": "of the Commander",
+    "de": "des Kommandanten"
+   },
+   "trade": "explicit.stat_2433436306"
+  },
+  "TowerBreachAdditionalRares": {
+   "pool": "breach",
+   "side": "suffix",
+   "en": [
+    "Unstable Breaches in Map spawn (1-2) additional Rare Monsters when Stabilised"
+   ],
+   "de": [
+    "Instabile Risse in Karten erzeugen (1-2) zusätzliche seltene Monster, wenn sie stabilisiert werden"
+   ],
+   "name": {
+    "en": "of the Invasion",
+    "de": "der Invasion"
+   },
+   "trade": "explicit.stat_3762913035"
+  },
+  "TowerBreachRareMonsterPotency": {
+   "pool": "breach",
+   "side": "suffix",
+   "en": [
+    "(5-20)% increased Effectiveness of Rare Breach Monsters in Map"
+   ],
+   "de": [
+    "(5-20)% erhöhte Schlagkraft von seltenen Riss-Monstern in Karten"
+   ],
+   "name": {
+    "en": "of the Hand",
+    "de": "der Hand"
+   },
+   "trade": "explicit.stat_2895378479"
+  },
+  "TowerBreachMonsterQuantity": {
+   "pool": "breach",
+   "side": "suffix",
+   "en": [
+    "Breaches in Map have (5-15)% increased Pack Size"
+   ],
+   "de": [
+    "Risse in der Karte haben (5-15)% erhöhte Gruppengröße"
+   ],
+   "name": {
+    "en": "of the Horde",
+    "de": "der Horde"
+   },
+   "trade": "explicit.stat_1210760818"
+  },
+  "TowerExpeditionExplosionRadius": {
+   "pool": "expedition",
+   "side": "suffix",
+   "en": [
+    "(5-10)% increased Expedition Explosive Area of Effect in Map"
+   ],
+   "de": [
+    "(5-10)% vergrößerter Wirkungsbereich von Expedition-Sprengstoffen in der Karte"
+   ],
+   "name": {
+    "en": "of the Demolition",
+    "de": "des Abrisses"
+   },
+   "trade": "explicit.stat_3039133122"
+  },
+  "TowerExpeditionLogbookIncrease": {
+   "pool": "expedition",
+   "side": "suffix",
+   "en": [
+    "(15-25)% increased Quantity of Expedition Logbooks dropped by Runic Monsters in Map"
+   ],
+   "de": [
+    "(15-25)% erhöhte Menge fallen gelassener Expedition-Logbücher von Runenmonstern in der Karte"
+   ],
+   "name": {
+    "en": "of Knowledge",
+    "de": "des Wissens"
+   },
+   "trade": "explicit.stat_1083387327"
+  },
+  "TowerExpeditionRunicMonsters": {
+   "pool": "expedition",
+   "side": "suffix",
+   "en": [
+    "Map contains (15-25)% increased number of Runic Monster Markers"
+   ],
+   "de": [
+    "Karte enthält (15-25)% erhöhte Anzahl von Markierungen für Runenmonster"
+   ],
+   "name": {
+    "en": "of Runes",
+    "de": "der Runen"
+   },
+   "trade": "explicit.stat_1640965354"
+  },
+  "TowerExpeditionIncreasedVerisium": {
+   "pool": "expedition",
+   "side": "suffix",
+   "en": [
+    "Monsters from Verisium Remnants drop (15-25)% increased Verisium"
+   ],
+   "de": [
+    "Monster von Verisium-Relikten lassen (15-25)% erhöhtes Verisium fallen"
+   ],
+   "name": {
+    "en": "of Verisium",
+    "de": "des Verisiums"
+   },
+   "trade": "explicit.stat_3520418269"
+  },
+  "TowerExpeditionUnearthedRares": {
+   "pool": "expedition",
+   "side": "suffix",
+   "en": [
+    "The first (1-2) unearthed Runic Monsters will be Rare Monsters in Map"
+   ],
+   "de": [
+    "Die ersten (1-2) freigelegten Runenmonster in der Karte werden seltene Monster sein"
+   ],
+   "name": {
+    "en": "of Ancient Evil",
+    "de": "des uralten Bösen"
+   },
+   "trade": "explicit.stat_3963944561"
+  },
+  "TowerExpeditionAdditionalSentinels": {
+   "pool": "expedition",
+   "side": "suffix",
+   "en": [
+    "Expeditions contain (1-2) Additional Verisium Sentries in Map"
+   ],
+   "de": [
+    "Expeditionen in der Karte enthalten (1-2) zusätzliche Verisium-Wächter"
+   ],
+   "name": {
+    "en": "of Sentinels",
+    "de": "der Wächter"
+   },
+   "trade": "explicit.stat_1109460697"
+  },
+  "TowerExpeditionIncreasedMonsterRarity": {
+   "pool": "expedition",
+   "side": "suffix",
+   "en": [
+    "(15-25)% increased Expedition Monster Rarity in Map"
+   ],
+   "de": [
+    "(15-25)% erhöhte Monsterseltenheit bei Expeditionen in der Karte"
+   ],
+   "name": {
+    "en": "of Power",
+    "de": "der Energie"
+   },
+   "trade": "explicit.stat_2905096233"
+  },
+  "TowerExpeditionFrozenBosses": {
+   "pool": "expedition",
+   "side": "suffix",
+   "en": [
+    "Expeditions contain 1 Additional Boss encased in ice in Map"
+   ],
+   "de": [
+    "Expeditionen in der Karte enthalten 1 zusätzlichen Boss, der in Eis eingeschlossen ist"
+   ],
+   "name": {
+    "en": "of Preservation",
+    "de": "der Erhaltung"
+   },
+   "trade": "explicit.stat_1183698646"
+  },
+  "TowerExpeditionBuriedStrongboxes": {
+   "pool": "expedition",
+   "side": "suffix",
+   "en": [
+    "Expeditions contain (1-2) buried Strongboxes in Map"
+   ],
+   "de": [
+    "Expeditionen in der Karte enthalten (1-2) vergrabene Tresore"
+   ],
+   "name": {
+    "en": "of Treasure",
+    "de": "des Schatzes"
+   },
+   "trade": "explicit.stat_181823691"
+  },
+  "TowerExpeditionVaalRemnants": {
+   "pool": "expedition",
+   "side": "suffix",
+   "en": [
+    "Expeditions contain (1-2) Vaal Relics in Map"
+   ],
+   "de": [
+    "Expeditionen in der Karte enthalten (1-2) Vaal-Relikte"
+   ],
+   "name": {
+    "en": "of the Past",
+    "de": "der Vergangenheit"
+   },
+   "trade": "explicit.stat_2852112245"
+  },
+  "TowerExpeditionChanceForVerisiumRemnant": {
+   "pool": "expedition",
+   "side": "suffix",
+   "en": [
+    "Expeditions have +(30-40)% Surpassing chance to contain an additional Verisium Remnant"
+   ],
+   "de": [
+    "Expeditionen in der Karte haben +(30-40)% übertreffende Chance, ein zusätzliches Verisium-Relikt zu enthalten"
+   ],
+   "name": {
+    "en": "of Remnants",
+    "de": "der Überbleibsel"
+   },
+   "trade": "explicit.stat_3653794255"
+  },
+  "TowerExpeditionChanceForTwinnedElites": {
+   "pool": "expedition",
+   "side": "suffix",
+   "en": [
+    "Expeditions have +(30-40)% Surpassing chance to Duplicate Runic Monsters in Map"
+   ],
+   "de": [
+    "Expeditionen in der Karte haben +(30-40)% übertreffende Chance, Runenmonster zu duplizieren"
+   ],
+   "name": {
+    "en": "of Twins",
+    "de": "der Zwillinge"
+   },
+   "trade": "explicit.stat_779964546"
+  },
+  "TowerExpedition2RunicModPassoverChance": {
+   "pool": "expedition",
+   "side": "suffix",
+   "en": [
+    "Verisium Remnants have +(25-35)% chance to add an additional Runic Modifier in Map"
+   ],
+   "de": [
+    "Verisium-Relikte in der Karte haben +(25-35)% Chance, einen zusätzlichen Runen-Modifikator hinzuzufügen"
+   ],
+   "name": {
+    "en": "of Ancient Fiends",
+    "de": "der uralten Monster"
+   },
+   "trade": "explicit.stat_3871299443"
+  },
+  "TowerDeliriumMonsterSplinterIncrease": {
+   "pool": "delirium",
+   "side": "suffix",
+   "en": [
+    "(15-30)% increased Stack size of Simulacrum Splinters found in Map"
+   ],
+   "de": [
+    "(15-30)% erhöhte Stapelgröße gefundener Simulacrum-Splitter in der Karte"
+   ],
+   "name": {
+    "en": "of the Simulacrum",
+    "de": "des Simulacrums"
+   },
+   "trade": "explicit.stat_3836551197"
+  },
+  "TowerDeliriumFogDissipationDelayNew": {
+   "pool": "delirium",
+   "side": "suffix",
+   "en": [
+    "Delirium Fog in Map lasts (6-12) additional seconds before dissipating"
+   ],
+   "de": [
+    "Delirium-Nebel in der Karte hält (6-12) zusätzliche Sekunden an, bevor er sich auflöst"
+   ],
+   "name": {
+    "en": "of Eternity",
+    "de": "der Ewigkeit"
+   },
+   "trade": "explicit.stat_1174954559",
+   "alt": [
+    "explicit.stat_1174954559",
+    "explicit.stat_3226351972"
+   ]
+  },
+  "TowerDeliriumFogPersistence": {
+   "pool": "delirium",
+   "side": "suffix",
+   "en": [
+    "Delirium Fog in Map dissipates (20-30)% slower"
+   ],
+   "de": [
+    "Delirium-Nebel in der Karte löst sich (20-30)% langsamer auf"
+   ],
+   "name": {
+    "en": "of the Unending",
+    "de": "des Unaufhörlichen"
+   },
+   "trade": "explicit.stat_3350944114"
+  },
+  "TowerDeliriumDifficultyIncrease": {
+   "pool": "delirium",
+   "side": "suffix",
+   "en": [
+    "Delirium Fog in Map applies (15-30)% increased Deliriousness to Players"
+   ],
+   "de": [
+    "Delirium-Nebel in der Karte wendet auf Spieler (15-30)% erhöhte Deliriösität an"
+   ],
+   "name": {
+    "en": "of Madness",
+    "de": "des Wahns"
+   },
+   "trade": "explicit.stat_1769611692"
+  },
+  "TowerDeliriumPackSizeIncrease": {
+   "pool": "delirium",
+   "side": "suffix",
+   "en": [
+    "Delirium Monsters in Map have (15-30)% increased Pack Size"
+   ],
+   "de": [
+    "Delirium-Monster in der Karte haben (15-30)% erhöhte Gruppengröße"
+   ],
+   "name": {
+    "en": "of Persecution",
+    "de": "der Verfolgung"
+   },
+   "trade": "explicit.stat_3465791711"
+  },
+  "TowerDeliriumDoodadsIncrease": {
+   "pool": "delirium",
+   "side": "suffix",
+   "en": [
+    "Delirium Fog in Map spawns (15-30)% increased Fracturing Mirrors"
+   ],
+   "de": [
+    "Delirium-Nebel in der Karte beschwört (15-30)% erhöhte zerbrechende Spiegel"
+   ],
+   "name": {
+    "en": "of Mirrors",
+    "de": "der Spiegel"
+   },
+   "trade": "explicit.stat_551040294"
+  },
+  "TowerDeliriumRareMonsterPause": {
+   "pool": "delirium",
+   "side": "suffix",
+   "en": [
+    "Slaying Rare Monsters in Map pauses the Delirium Mirror Timer for (3-5) seconds"
+   ],
+   "de": [
+    "Das Töten von seltenen Monstern in der Karte pausiert den Timer des Deliriumspiegels für (3-5) Sekunden"
+   ],
+   "name": {
+    "en": "of Freeze Time",
+    "de": "des Zeitstillstands"
+   },
+   "trade": "explicit.stat_2323782229"
+  },
+  "TowerDeliriumBossChance": {
+   "pool": "delirium",
+   "side": "suffix",
+   "en": [
+    "Delirium Encounters in Map are (15-30)% more likely to spawn Unique Bosses"
+   ],
+   "de": [
+    "Delirium-Begegnungen in der Karte beschwören mit (15-30)% größerer Wahrscheinlichkeit einzigartige Bosse"
+   ],
+   "name": {
+    "en": "of Phobia",
+    "de": "der Phobie"
+   },
+   "trade": "explicit.stat_3962960008"
+  },
+  "TowerDeliriumAdditionalShardsChance": {
+   "pool": "delirium",
+   "side": "suffix",
+   "en": [
+    "Delirium Fog in Map spawns (12-26)% increased Mirror Shards"
+   ],
+   "de": [
+    "Delirium-Nebel in Karte beschwört (12-26)% erhöhte Spiegel-Splitter"
+   ],
+   "name": {
+    "en": "of Shattering",
+    "de": "des Zeschmetterns"
+   },
+   "trade": "explicit.stat_900933517"
+  },
+  "TowerRitualTributeIncrease": {
+   "pool": "ritual",
+   "side": "suffix",
+   "en": [
+    "Monsters Sacrificed at Ritual Altars in Map grant (18-30)% increased Tribute"
+   ],
+   "de": [
+    "Bei Ritual-Altären geopferte Monster in der Karte gewähren (18-30)% erhöhten Tribut"
+   ],
+   "name": {
+    "en": "of Sacrifice",
+    "de": "der Aufopferung"
+   },
+   "trade": "explicit.stat_159726667"
+  },
+  "TowerRitualRerollCostIncrease": {
+   "pool": "ritual",
+   "side": "suffix",
+   "en": [
+    "Rerolling Favours at Ritual Altars in Map costs (20-30)% reduced Tribute"
+   ],
+   "de": [
+    "Das Würfeln von Gaben bei Ritual-Altären in der Karte kostet (20-30)% verringerten Tribut"
+   ],
+   "name": {
+    "en": "of the Dogma",
+    "de": "des Dogmas"
+   },
+   "trade": "explicit.stat_2282052746"
+  },
+  "TowerRitualDeferCostIncrease": {
+   "pool": "ritual",
+   "side": "suffix",
+   "en": [
+    "Deferring Favours at Ritual Altars in Map costs (20-30)% reduced Tribute"
+   ],
+   "de": [
+    "Das Aufbewahren von Gaben in Ritual-Altären in der Karte kostet (20-30)% verringerten Tribut"
+   ],
+   "name": {
+    "en": "of Devotion",
+    "de": "der Hingabe"
+   },
+   "trade": "explicit.stat_1345835998"
+  },
+  "TowerRitualDeferSpeed": {
+   "pool": "ritual",
+   "side": "suffix",
+   "en": [
+    "Favours Deferred at Ritual Altars in Map reappear (25-40)% sooner"
+   ],
+   "de": [
+    "Aufbewahrte Gaben in Ritual-Altären in der Karte erscheinen (25-40)% früher wieder"
+   ],
+   "name": {
+    "en": "of the Appeal",
+    "de": "des Appells"
+   },
+   "trade": "explicit.stat_28208665"
+  },
+  "TowerRitualAdditionalReroll": {
+   "pool": "ritual",
+   "side": "suffix",
+   "en": [
+    "Ritual Altars in Map allow rerolling Favours (1-3) additional times"
+   ],
+   "de": [
+    "Gaben von Ritual-Altäre in der Karte können (1-3) zusätzliche Male gewürfelt werden"
+   ],
+   "name": {
+    "en": "of Prayers",
+    "de": "der Gebete"
+   },
+   "trade": "explicit.stat_120737942"
+  },
+  "TowerRitualChanceForNoCost": {
+   "pool": "ritual",
+   "side": "suffix",
+   "en": [
+    "Favours Rerolled at Ritual Altars in Map have (3-6)% chance to cost no Tribute"
+   ],
+   "de": [
+    "Neu gewürfelte Gaben in Ritual-Altären in der Karte haben (3-6)% Chance, kein Tribut zu kosten"
+   ],
+   "name": {
+    "en": "of the Occult",
+    "de": "des Okkulten"
+   },
+   "trade": "explicit.stat_937291386"
+  },
+  "TowerRitualRareMonsters": {
+   "pool": "ritual",
+   "side": "suffix",
+   "en": [
+    "Revived Monsters from Ritual Altars in Map have (35-70)% increased chance to be Magic"
+   ],
+   "de": [
+    "Wiederbelebte Monster von Ritual-Altären in der Karte haben (35-70)% erhöhte Chance, magisch zu sein"
+   ],
+   "name": {
+    "en": "of the Foundling",
+    "de": "des Findlings"
+   },
+   "trade": "explicit.stat_1031644647"
+  },
+  "TowerRitualMagicMonsters": {
+   "pool": "ritual",
+   "side": "suffix",
+   "en": [
+    "Revived Monsters from Ritual Altars in Map have (25-40)% increased chance to be Rare"
+   ],
+   "de": [
+    "Wiederbelebte Monster von Ritual-Altären in der Karte haben (25-40)% erhöhte Chance, selten zu sein"
+   ],
+   "name": {
+    "en": "of the Cult",
+    "de": "des Kults"
+   },
+   "trade": "explicit.stat_3979184174"
+  },
+  "TowerRitualOmenChance": {
+   "pool": "ritual",
+   "side": "suffix",
+   "en": [
+    "Ritual Favours in Map have (35-70)% increased chance to be Omens"
+   ],
+   "de": [
+    "Ritualgaben in der Karte haben (35-70)% erhöhte Chance, Omen zu sein"
+   ],
+   "name": {
+    "en": "of Omens",
+    "de": "der Omen"
+   },
+   "trade": "explicit.stat_4219853180"
+  },
+  "TowerMapBossAdditionalStrongbox": {
+   "pool": "overseer",
+   "side": "suffix",
+   "en": [
+    "Map contains (1-2) additional Strongboxes"
+   ],
+   "de": [
+    "Karte enthält (1-2) zusätzliche Tresore"
+   ],
+   "name": {
+    "en": "of Compartments",
+    "de": "der Schatztruhen"
+   },
+   "trade": "explicit.stat_3040603554",
+   "alt": [
+    "explicit.stat_3040603554",
+    "explicit.stat_3240183538"
+   ]
+  },
+  "TowerMapBossAdditionalShrine": {
+   "pool": "overseer",
+   "side": "suffix",
+   "en": [
+    "Map contains (1-2) additional Shrines"
+   ],
+   "de": [
+    "Karte enthält (1-2) zusätzliche Schreine"
+   ],
+   "name": {
+    "en": "of Worship",
+    "de": "der Verehrung"
+   },
+   "trade": "explicit.stat_1468737867",
+   "alt": [
+    "explicit.stat_1468737867",
+    "explicit.stat_3042527515"
+   ]
+  },
+  "TowerMapBossAdditionalEssence": {
+   "pool": "overseer",
+   "side": "suffix",
+   "en": [
+    "Map contains (1-2) additional Essences"
+   ],
+   "de": [
+    "Karte enthält (1-2) zusätzliche Essenzen"
+   ],
+   "name": {
+    "en": "of Crystals",
+    "de": "der Kristalle"
+   },
+   "trade": "explicit.stat_2162684861",
+   "alt": [
+    "explicit.stat_2162684861",
+    "explicit.stat_395808938"
+   ]
+  },
+  "TowerMapBossAdditionalSpirit": {
+   "pool": "overseer",
+   "side": "suffix",
+   "en": [
+    "Map contains (1-2) additional Azmeri Spirits"
+   ],
+   "de": [
+    "Karte enthält (1-2) zusätzliche Azmeri-Geister"
+   ],
+   "name": {
+    "en": "of Wisps",
+    "de": "der Irrlichter"
+   },
+   "trade": "explicit.stat_358129101",
+   "alt": [
+    "explicit.stat_358129101",
+    "explicit.stat_775597083"
+   ]
+  },
+  "TowerMapBossWaystoneChance": {
+   "pool": "overseer",
+   "side": "suffix",
+   "en": [
+    "(18-30)% increased Quantity of Waystones dropped by Map Bosses"
+   ],
+   "de": [
+    "(18-30)% erhöhte Menge fallen gelassener Wegsteine von Kartenbossen"
+   ],
+   "name": {
+    "en": "of Pathways",
+    "de": "der Pfade"
+   },
+   "trade": "explicit.stat_1457896329"
+  },
+  "TowerMapBossExperience": {
+   "pool": "overseer",
+   "side": "suffix",
+   "en": [
+    "Map Bosses grant (40-80)% increased Experience"
+   ],
+   "de": [
+    "Kartenbosse gewähren (40-80)% erhöhte Erfahrung"
+   ],
+   "name": {
+    "en": "of Conquering",
+    "de": "der Eroberung"
+   },
+   "trade": "explicit.stat_3860150265"
+  },
+  "TowerMapBossRarity": {
+   "pool": "overseer",
+   "side": "suffix",
+   "en": [
+    "(35-60)% increased Rarity of Items dropped by Map Bosses"
+   ],
+   "de": [
+    "(35-60)% erhöhte Seltenheit fallen gelassener Gegenstände von Kartenbossen"
+   ],
+   "name": {
+    "en": "of Treasure",
+    "de": "des Schatzes"
+   },
+   "trade": "explicit.stat_4255069232"
+  },
+  "TowerMapBossQuantity": {
+   "pool": "overseer",
+   "side": "suffix",
+   "en": [
+    "(13-20)% increased Quantity of Items dropped by Map Bosses"
+   ],
+   "de": [
+    "(13-20)% erhöhte Menge fallen gelassener Gegenstände von Kartenbossen"
+   ],
+   "name": {
+    "en": "of Hoards",
+    "de": "der Horden"
+   },
+   "trade": "explicit.stat_3119172063"
+  },
+  "TowerAbyssMonsterIncrease": {
+   "pool": "abyss",
+   "side": "suffix",
+   "en": [
+    "Abysses in Map spawn (20-30)% increased Monsters"
+   ],
+   "de": [
+    "Abgründe in der Karte beschwören (20-30)% erhöhte Monster"
+   ],
+   "name": {
+    "en": "of the Horde",
+    "de": "der Horde"
+   },
+   "trade": "explicit.stat_944630113"
+  },
+  "TowerAbyssRareMonsterIncrease": {
+   "pool": "abyss",
+   "side": "suffix",
+   "en": [
+    "(2-3) additional Rare Monsters are spawned from Abysses in Map"
+   ],
+   "de": [
+    "(2-3) zusätzliche seltene Monster werden von Abgründen in der Karte beschworen"
+   ],
+   "name": {
+    "en": "of Champions",
+    "de": "der Champions"
+   },
+   "trade": "explicit.stat_243380454"
+  },
+  "TowerAbyssEffectivenessPerChasm": {
+   "pool": "abyss",
+   "side": "suffix",
+   "en": [
+    "Abyssal Monsters have (8-12)% increased Effectiveness for each closed Pit, up to 100%"
+   ],
+   "de": [
+    "Abgrund-Monster haben (8-12)% erhöhte Schlagkraft für jede geschlossene Grube, bis zu 100%"
+   ],
+   "name": {
+    "en": "of Escalation",
+    "de": "der Eskalation"
+   },
+   "trade": "explicit.stat_664606484"
+  },
+  "TowerAbyssDepthsChance": {
+   "pool": "abyss",
+   "side": "suffix",
+   "en": [
+    "Abysses in Map have (10-20)% increased chance to lead to an Abyssal Depths"
+   ],
+   "de": [
+    "Abgründe in der Karte haben (10-20)% erhöhte Chance, in Abgründige Tiefen zu führen"
+   ],
+   "name": {
+    "en": "of the Depths",
+    "de": "der Tiefen"
+   },
+   "trade": "explicit.stat_2722831300"
+  },
+  "TowerAbyssAdditionalChance": {
+   "pool": "abyss",
+   "side": "suffix",
+   "en": [
+    "Map contains an additional Abyss"
+   ],
+   "de": [
+    "Karte enthält einen zusätzlichen Abgrund"
+   ],
+   "name": {
+    "en": "of Hollows",
+    "de": "der Kuhlen"
+   },
+   "trade": "explicit.stat_1070816711",
+   "alt": [
+    "explicit.stat_1070816711",
+    "explicit.stat_3490187949"
+   ]
+  },
+  "TowerAbyssIncreasedRewards": {
+   "pool": "abyss",
+   "side": "suffix",
+   "en": [
+    "Abyss Pits in Map are twice as likely to have Rewards"
+   ],
+   "de": [
+    "Abgrund-Gruben in der Karte haben mit doppelter Wahrscheinlichkeit Belohnungen"
+   ],
+   "name": {
+    "en": "of Treasures",
+    "de": "der Schätze"
+   },
+   "trade": "explicit.stat_4256531808"
+  },
+  "TowerAbyss4AdditionalChance": {
+   "pool": "abyss",
+   "side": "suffix",
+   "en": [
+    "Map has (20-40)% chance to contain four additional Abysses"
+   ],
+   "de": [
+    "Karte hat (20-40)% Chance, vier zusätzliche Abgründe zu enthalten"
+   ],
+   "name": {
+    "en": "of Schisms",
+    "de": "der Schismen"
+   },
+   "trade": "explicit.stat_2890355696"
+  },
+  "TowerAbyssExtraModifiers": {
+   "pool": "abyss",
+   "side": "suffix",
+   "en": [
+    "(20-30)% increased chance for Abyssal monsters in Map to have Abyssal Modifiers"
+   ],
+   "de": [
+    "(20-30)% erhöhte Chance, dass Abgrund-Monster in der Karte Abgrund-Modifikatoren haben"
+   ],
+   "name": {
+    "en": "of Dark Power",
+    "de": "der dunklen Mächte"
+   },
+   "trade": "explicit.stat_2789248444"
+  },
+  "TowerAbyssExtraTickets": {
+   "pool": "abyss",
+   "side": "suffix",
+   "en": [
+    "(20-30)% increased chance for Desecrated Currency from Abysses in Map"
+   ],
+   "de": [
+    "(20-30)% erhöhte Chance auf entweihte Währung aus Abgründen in der Karte"
+   ],
+   "name": {
+    "en": "of Ossification",
+    "de": "der Verknöcherung"
+   },
+   "trade": "explicit.stat_1710200734"
+  },
+  "TowerIncursionPackSize": {
+   "pool": "temple",
+   "side": "suffix",
+   "en": [
+    "(10-30)% increased Pack Size for Monsters around Vaal Beacons in Map"
+   ],
+   "de": [
+    "(10-30)% erhöhte Gruppengröße von Monstern um Vaal-Leuchtfeuer in der Karte"
+   ],
+   "name": {
+    "en": "",
+    "de": ""
+   },
+   "trade": "explicit.stat_890040946"
+  },
+  "TowerIncursionExtraPacks": {
+   "pool": "temple",
+   "side": "suffix",
+   "en": [
+    "1 extra pack of Monsters around Vaal Beacons in Map"
+   ],
+   "de": [
+    "1 extra Gruppe von Monstern um Vaal-Leuchtfeuer in der Karte"
+   ],
+   "name": {
+    "en": "",
+    "de": ""
+   },
+   "trade": "explicit.stat_3294218801"
+  },
+  "TowerIncursionExtraPacksChance": {
+   "pool": "temple",
+   "side": "suffix",
+   "en": [
+    "(30-60)% chance for an extra packs of Monsters around Vaal Beacons in Map"
+   ],
+   "de": [
+    "(30-60)% Chance auf eine extra Gruppe von Monstern um Vaal-Leuchtfeuer in der Karte"
+   ],
+   "name": {
+    "en": "",
+    "de": ""
+   },
+   "trade": "explicit.stat_1359775981"
+  },
+  "TowerIncursionSecondaryEncounters": {
+   "pool": "temple",
+   "side": "suffix",
+   "en": [
+    "(25-50)% increased chance Vaal Beacons summon additional Monsters in Map"
+   ],
+   "de": [
+    "(25-50)% erhöhte Chance, dass Vaal-Leuchtfeuer in der Karte zusätzliche Monster beschwören"
+   ],
+   "name": {
+    "en": "",
+    "de": ""
+   },
+   "trade": "explicit.stat_632698321"
+  },
+  "TowerIncursionTokenChance": {
+   "pool": "temple",
+   "side": "suffix",
+   "en": [
+    "(5-10)% chance to gain an additional Crystal from Vaal Beacons in Map"
+   ],
+   "de": [
+    "(5-10)% Chance, einen zusätzlichen Kristall von Vaal-Leuchtfeuern in der Karte zu erhalten"
+   ],
+   "name": {
+    "en": "",
+    "de": ""
+   },
+   "trade": "explicit.stat_1940774881"
+  },
+  "TowerIncursionBossChance": {
+   "pool": "temple",
+   "side": "suffix",
+   "en": [
+    "(10-25)% chance to add a Vaal Beacon Unique Monster to the Map"
+   ],
+   "de": [
+    "(10-25)% Chance, der Karte ein einzigartiges Monster von Vaal-Leuchtfeuern hinzuzufügen"
+   ],
+   "name": {
+    "en": "",
+    "de": ""
+   },
+   "trade": "explicit.stat_3937291366"
+  },
+  "TowerIncursionRareChestChance": {
+   "pool": "temple",
+   "side": "suffix",
+   "en": [
+    "(30-60)% increased chance Vaal Beacon Chests are Rare in Map"
+   ],
+   "de": [
+    "(30-60)% erhöhte Chance, dass Vaal-Leuchtfeuer-Truhen in der Karte selten sind"
+   ],
+   "name": {
+    "en": "",
+    "de": ""
+   },
+   "trade": "explicit.stat_2514439422"
+  }
+ },
+ "market": {
+  "checked": "2026-12-18",
+  "league": "Conquerors of Wraeclast",
+  "unit": "Exalted Orb",
+  "method": "je Mod die 10 billigsten Sofortkauf-Tafeln (Trade-API), Median in Exalted",
+  "complete": true,
+  "mods_read": "86/86",
+  "base": {
+   "breach": {
+    "total": 10000,
+    "floor": 2.0,
+    "median": 3.0
+   },
+   "expedition": {
+    "total": 10000,
+    "floor": 3.0,
+    "median": 4.94
+   },
+   "delirium": {
+    "total": 10000,
+    "floor": 11.98,
+    "median": 11.98
+   },
+   "ritual": {
+    "total": 10000,
+    "floor": 11.98,
+    "median": 35.95
+   },
+   "irradiated": {
+    "total": 10000,
+    "floor": 3.0,
+    "median": 5.0
+   },
+   "overseer": {
+    "total": 10000,
+    "floor": 4.0,
+    "median": 5.0
+   },
+   "abyss": {
+    "total": 10000,
+    "floor": 17.0,
+    "median": 59.92
+   },
+   "temple": {
+    "total": 10000,
+    "floor": 11.98,
+    "median": 11.98
+   }
+  },
+  "mods": {
+   "TowerMonsterEffectiveness1": {
+    "total": 10000,
+    "floor": 4.0,
+    "median": 4.0
+   },
+   "TowerDroppedItemRarityIncrease1": {
+    "total": 10000,
+    "floor": 4.0,
+    "median": 4.0
+   },
+   "TowerPackSizeIncrease1": {
+    "total": 10000,
+    "floor": 4.0,
+    "median": 4.0
+   },
+   "TowerMagicPackIncrease1": {
+    "total": 10000,
+    "floor": 4.0,
+    "median": 4.0
+   },
+   "TowerRarePackIncrease1": {
+    "total": 10000,
+    "floor": 4.0,
+    "median": 5.0
+   },
+   "TowerMonsterRarityIncrease1": {
+    "total": 10000,
+    "floor": 4.0,
+    "median": 4.0
+   },
+   "TowerDroppedGoldIncrease1": {
+    "total": 10000,
+    "floor": 3.0,
+    "median": 4.0
+   },
+   "TowerExperienceGainIncrease1": {
+    "total": 10000,
+    "floor": 4.0,
+    "median": 5.0
+   },
+   "TowerRareChestCount1": {
+    "total": 10000,
+    "floor": 4.0,
+    "median": 4.0
+   },
+   "TowerMapDroppedMapsIncrease": {
+    "total": 10000,
+    "floor": 5.0,
+    "median": 5.0
+   },
+   "TowerAdditionalShrineChance": {
+    "total": 10000,
+    "floor": 3.0,
+    "median": 4.0
+   },
+   "TowerAdditionalShrine1": {
+    "total": 10000,
+    "floor": 3.0,
+    "median": 5.0
+   },
+   "TowerAdditionalStrongboxChance": {
+    "total": 10000,
+    "floor": 3.0,
+    "median": 5.0
+   },
+   "TowerAdditionalStrongbox1": {
+    "total": 10000,
+    "floor": 3.0,
+    "median": 5.0
+   },
+   "TowerAdditionalEssenceChance": {
+    "total": 10000,
+    "floor": 2.0,
+    "median": 5.0
+   },
+   "TowerAdditionalEssence1": {
+    "total": 10000,
+    "floor": 5.0,
+    "median": 5.0
+   },
+   "TowerAdditionalSpiritChance": {
+    "total": 10000,
+    "floor": 2.0,
+    "median": 5.0
+   },
+   "TowerAdditionalAzmeriWisp1": {
+    "total": 10000,
+    "floor": 5.0,
+    "median": 5.0
+   },
+   "TowerAdditionalExileChance": {
+    "total": 10000,
+    "floor": 4.0,
+    "median": 5.0
+   },
+   "TowerAdditionalExile1": {
+    "total": 5742,
+    "floor": 11.98,
+    "median": 35.95
+   },
+   "TowerAdditionalStoneCircle": {
+    "total": 10000,
+    "floor": 4.0,
+    "median": 4.0
+   },
+   "TowerStoneCircleChance": {
+    "total": 10000,
+    "floor": 4.0,
+    "median": 4.0
+   },
+   "TowerMapAdditionalModifier": {
+    "total": 6439,
+    "floor": 20.0,
+    "median": 35.95
+   },
+   "TowerMapAdditionalUniqueMonsterModifier": {
+    "total": 9714,
+    "floor": 47.94,
+    "median": 47.94
+   },
+   "TowerBreachHivebloodQuantity": {
+    "total": 10000,
+    "floor": 35.95,
+    "median": 35.95
+   },
+   "TowerBreachWombgiftQuantity": {
+    "total": 10000,
+    "floor": 23.97,
+    "median": 35.95
+   },
+   "TowerBreachWombgiftLevelChance": {
+    "total": 5228,
+    "floor": 23.97,
+    "median": 23.97
+   },
+   "TowerBreachBossChance": {
+    "total": 4936,
+    "floor": 23.97,
+    "median": 23.97
+   },
+   "TowerBreachAdditionalRares": {
+    "total": 10000,
+    "floor": 3.0,
+    "median": 4.0
+   },
+   "TowerBreachRareMonsterPotency": {
+    "total": 10000,
+    "floor": 11.98,
+    "median": 23.97
+   },
+   "TowerBreachMonsterQuantity": {
+    "total": 10000,
+    "floor": 3.0,
+    "median": 4.0
+   },
+   "TowerExpeditionExplosionRadius": {
+    "total": 10000,
+    "floor": 3.0,
+    "median": 4.0
+   },
+   "TowerExpeditionLogbookIncrease": {
+    "total": 10000,
+    "floor": 5.0,
+    "median": 5.0
+   },
+   "TowerExpeditionRunicMonsters": {
+    "total": 10000,
+    "floor": 3.0,
+    "median": 4.0
+   },
+   "TowerExpeditionIncreasedVerisium": {
+    "total": 10000,
+    "floor": 4.0,
+    "median": 4.0
+   },
+   "TowerExpeditionUnearthedRares": {
+    "total": 10000,
+    "floor": 5.0,
+    "median": 5.0
+   },
+   "TowerExpeditionAdditionalSentinels": {
+    "total": 4347,
+    "floor": 5.0,
+    "median": 5.0
+   },
+   "TowerExpeditionIncreasedMonsterRarity": {
+    "total": 10000,
+    "floor": 5.0,
+    "median": 5.0
+   },
+   "TowerExpeditionFrozenBosses": {
+    "total": 10000,
+    "floor": 5.0,
+    "median": 5.0
+   },
+   "TowerExpeditionBuriedStrongboxes": {
+    "total": 10000,
+    "floor": 4.0,
+    "median": 5.0
+   },
+   "TowerExpeditionVaalRemnants": {
+    "total": 10000,
+    "floor": 5.0,
+    "median": 5.0
+   },
+   "TowerExpeditionChanceForVerisiumRemnant": {
+    "total": 7587,
+    "floor": 95.87,
+    "median": 119.84
+   },
+   "TowerExpeditionChanceForTwinnedElites": {
+    "total": 10000,
+    "floor": 5.0,
+    "median": 5.0
+   },
+   "TowerExpedition2RunicModPassoverChance": {
+    "total": 4896,
+    "floor": 4.0,
+    "median": 5.0
+   },
+   "TowerDeliriumMonsterSplinterIncrease": {
+    "total": 5507,
+    "floor": 119.84,
+    "median": 137.82
+   },
+   "TowerDeliriumFogDissipationDelayNew": {
+    "total": 1727,
+    "floor": 107.86,
+    "median": 167.78
+   },
+   "TowerDeliriumFogPersistence": {
+    "total": 1730,
+    "floor": 100.0,
+    "median": 149.8
+   },
+   "TowerDeliriumDifficultyIncrease": {
+    "total": 6696,
+    "floor": 3.0,
+    "median": 11.98
+   },
+   "TowerDeliriumPackSizeIncrease": {
+    "total": 3719,
+    "floor": 119.84,
+    "median": 131.82
+   },
+   "TowerDeliriumDoodadsIncrease": {
+    "total": 2938,
+    "floor": 167.78,
+    "median": 179.76
+   },
+   "TowerDeliriumRareMonsterPause": {
+    "total": 1007,
+    "floor": 100.0,
+    "median": 143.81
+   },
+   "TowerDeliriumBossChance": {
+    "total": 3902,
+    "floor": 119.84,
+    "median": 161.78
+   },
+   "TowerDeliriumAdditionalShardsChance": {
+    "total": 1374,
+    "floor": 119.84,
+    "median": 215.71
+   },
+   "TowerRitualTributeIncrease": {
+    "total": 10000,
+    "floor": 35.95,
+    "median": 35.95
+   },
+   "TowerRitualRerollCostIncrease": {
+    "total": 10000,
+    "floor": 23.97,
+    "median": 23.97
+   },
+   "TowerRitualDeferCostIncrease": {
+    "total": 7317,
+    "floor": 23.97,
+    "median": 35.95
+   },
+   "TowerRitualDeferSpeed": {
+    "total": 7214,
+    "floor": 23.97,
+    "median": 23.97
+   },
+   "TowerRitualAdditionalReroll": {
+    "total": 1683,
+    "floor": 250.19,
+    "median": 500.38
+   },
+   "TowerRitualChanceForNoCost": {
+    "total": 4200,
+    "floor": 23.97,
+    "median": 29.96
+   },
+   "TowerRitualRareMonsters": {
+    "total": 6326,
+    "floor": 23.97,
+    "median": 23.97
+   },
+   "TowerRitualMagicMonsters": {
+    "total": 6814,
+    "floor": 23.97,
+    "median": 23.97
+   },
+   "TowerRitualOmenChance": {
+    "total": 10000,
+    "floor": 11.98,
+    "median": 65.91
+   },
+   "TowerMapBossAdditionalStrongbox": {
+    "total": 10000,
+    "floor": 5.0,
+    "median": 5.0
+   },
+   "TowerMapBossAdditionalShrine": {
+    "total": 10000,
+    "floor": 5.0,
+    "median": 5.0
+   },
+   "TowerMapBossAdditionalEssence": {
+    "total": 10000,
+    "floor": 4.0,
+    "median": 5.0
+   },
+   "TowerMapBossAdditionalSpirit": {
+    "total": 10000,
+    "floor": 2.0,
+    "median": 5.0
+   },
+   "TowerMapBossWaystoneChance": {
+    "total": 3569,
+    "floor": 11.98,
+    "median": 11.98
+   },
+   "TowerMapBossExperience": {
+    "total": 6308,
+    "floor": 11.98,
+    "median": 11.98
+   },
+   "TowerMapBossRarity": {
+    "total": 7196,
+    "floor": 11.98,
+    "median": 11.98
+   },
+   "TowerMapBossQuantity": {
+    "total": 6497,
+    "floor": 11.98,
+    "median": 11.98
+   },
+   "TowerAbyssMonsterIncrease": {
+    "total": 10000,
+    "floor": 47.94,
+    "median": 59.92
+   },
+   "TowerAbyssRareMonsterIncrease": {
+    "total": 10000,
+    "floor": 11.98,
+    "median": 59.92
+   },
+   "TowerAbyssEffectivenessPerChasm": {
+    "total": 6833,
+    "floor": 23.97,
+    "median": 59.92
+   },
+   "TowerAbyssDepthsChance": {
+    "total": 10000,
+    "floor": 23.97,
+    "median": 71.9
+   },
+   "TowerAbyssAdditionalChance": {
+    "total": 3955,
+    "floor": 59.92,
+    "median": 59.92
+   },
+   "TowerAbyssIncreasedRewards": {
+    "total": 9561,
+    "floor": 59.92,
+    "median": 59.92
+   },
+   "TowerAbyss4AdditionalChance": {
+    "total": 8724,
+    "floor": 59.92,
+    "median": 59.92
+   },
+   "TowerAbyssExtraModifiers": {
+    "total": 10000,
+    "floor": 47.94,
+    "median": 59.92
+   },
+   "TowerAbyssExtraTickets": {
+    "total": 10000,
+    "floor": 59.92,
+    "median": 59.92
+   },
+   "TowerIncursionPackSize": {
+    "total": 6702,
+    "floor": 11.98,
+    "median": 11.98
+   },
+   "TowerIncursionExtraPacks": {
+    "total": 2051,
+    "floor": 11.98,
+    "median": 11.98
+   },
+   "TowerIncursionExtraPacksChance": {
+    "total": 5327,
+    "floor": 11.98,
+    "median": 11.98
+   },
+   "TowerIncursionSecondaryEncounters": {
+    "total": 5511,
+    "floor": 11.98,
+    "median": 11.98
+   },
+   "TowerIncursionTokenChance": {
+    "total": 2488,
+    "floor": 119.84,
+    "median": 155.79
+   },
+   "TowerIncursionBossChance": {
+    "total": 3725,
+    "floor": 11.98,
+    "median": 11.98
+   },
+   "TowerIncursionRareChestChance": {
+    "total": 3454,
+    "floor": 11.98,
+    "median": 11.98
+   }
+  }
+ }
+}

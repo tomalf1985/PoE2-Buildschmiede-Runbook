@@ -3,34 +3,41 @@
 import math
 import tkinter as tk
 from collections import Counter
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
+from datetime import datetime, timezone
 from functools import lru_cache
 from queue import Empty, SimpleQueue
 from threading import Thread
+from time import monotonic
 from tkinter import ttk
 from types import SimpleNamespace
 import webbrowser
 
 from poe2_build_art import build_icon, socket_icon
-from poe2_build_import_interface_controls import (PlanLooks, PlanMenu, RoundCard, SteadyLayout, Switch, ground_of,
-                                                  photo, surface_grid)
+from poe2_build_import_interface_controls import (PlanLooks, PlanMenu, Pill, RoundCard, SteadyLayout, Switch,
+                                                  ground_of, photo, surface_grid)
 from poe2_build_import_interface_workspace import plan_palette
 from poe2_build_interchange import _pob_item
-from poe2_build_items import RARITY_HEADER, _display_line, item_card, rarity_color, render_item_card
+from poe2_build_items import BASE_DECORATIONS, RARITY_HEADER, _display_line, item_card, rarity_color, render_item_card
 from poe2_hud_icons import hud_icon
-from poe2_item_actions import (AFFIX_LIMITS, CORRUPTION_STATES, TradeFilter, TradeOfferError, crafter_url,
+from poe2_item_actions import (AFFIX_LIMITS, BASE_LEVEL_CLASSES, BASE_RARITIES, CORRUPTION_STATES, TradeFilter, TradeOfferError, crafter_url,
                                fetch_trade_offers, market_corruption_scope,
                                item_clipboard_text, listing_age, listing_time,
                                market_affix_choices, market_affix_details, market_affix_slots,
-                               market_default_filters, market_dps_covers, market_key_rows, market_preselected_totals, market_pseudo_totals, market_row_lines, market_search_payload,
+                               market_default_filters, market_dps_choice, market_dps_covers, market_key_rows, market_preselected_totals, market_pseudo_totals, market_row_lines, market_search_payload,
                                market_summed_parts, market_summed_slots, market_total_label, market_weapon_filters, market_map_filters,
+                               market_defence_filters, market_defence_covers,
                                market_trade_bases, market_trade_bounds, market_trade_filters, market_trade_unmatched,
                                market_level_bounds, market_runes, market_sockets, market_trade_url,
-                               item_levels, trade_item, trade_league_name, trade_leagues)
-from poe2_market import market_exchange_rates, market_unit_art
+                               item_levels, market_price_lookup, trade_item, trade_league_name, trade_leagues,
+                               trade_limit_state, trade_search_rules, warm_trade_tables, TradeOfferPage)
+from poe2_market import market_art, market_exchange_rates, market_item_key, market_quote, market_unit_art
+from poe2_price_summary import price_text, unit_label
 from poe2_overlay_controls import AutoHideScrollbar, FlowRow
 from poe2_overlay_theme_art import mix_color, theme_family
-from poe2_well_of_souls import reveal_outlook, tier_values, veiled_side, veiled_sides
+from poe2_well_of_souls import (in_well_of_souls, tier_color, tier_summary, tier_table, veiled_side, veiled_sides,
+                                well_pool)
 from plattform import place_window, window_origin
 
 SAMPLES = tuple((step + .5) / 4 for step in range(4))
@@ -86,14 +93,36 @@ class _LeagueMenu(PlanMenu):
         self.unpost()
 
 
+def at_the_well():
+    """True while the game's log puts the player in the Well of Souls."""
+    try:
+        import server
+        return in_well_of_souls(server.get_location_status())
+    except Exception:
+        return False
+
+
 def open_trade_dialog(parent, theme, language, px, app=None, *, listing=None, card=None, existing=None,
-                      item_text=None, gear=None, view=None, selection=None):
+                      item_text=None, gear=None, view=None, selection=None, handover=None):
     """Open the price check in the view chosen in the options. An item copied in game may open a small view
     (quick look, sidebar, notice); a check without one, or of an item from a card, opens a full window.
-    `selection` carries the checked modifiers over from a small view to the full one."""
+    `selection` carries the checked modifiers over from a small view to the full one, `handover` its listings."""
     from poe2_price_views import view_class
 
-    kind = view_class(app, view, small=bool(item_text))
+    # An item that still hides a desecrated modifier opens the detailed window, whatever view the options name for
+    # other checks: its Well of Souls pool is where the search is put together, and it does not start by itself
+    # (`search_on_open`). The next item opens in the chosen view again.
+    veiled = bool(item_text) and any(veiled_side(line) for line in item_text.splitlines())
+    copied = TradeDialog._copied_gear(item_text) if item_text and not listing else None
+    found = trade_item(copied) if copied else None
+    # An item the market prices know opens in the market view, unless a view was asked for by name ("Detailed").
+    market = view is None and not veiled and market_item(app, found, item_text)
+    kind = view_class(app, view, small=bool(item_text) and not veiled, veiled=veiled, market=market)
+    if veiled and view is None and found is not None and at_the_well():
+        # At the Well of Souls the item gets the helper made for it: the three offers first (Fabi, 18.12.2026).
+        from poe2_well_view import WellView
+
+        kind = WellView
     guide = getattr(app, "current", None)
     if getattr(guide, "window", None) is not parent.winfo_toplevel():
         guide = None
@@ -109,16 +138,25 @@ def open_trade_dialog(parent, theme, language, px, app=None, *, listing=None, ca
             return active
         # The view changed in the options since this window opened: the next item opens in the new one.
         active.destroy()
-    if item_text and not listing and (copied := TradeDialog._copied_gear(item_text)) and (found := trade_item(copied)):
+    if found:
         # The copied item is laid out before the window shows: it opens complete instead of filling in on screen.
         dialog = kind(parent, found, theme, language, px, app, item_card(copied, language), guide=guide,
                       gear=copied, checked=True, raw=item_text, selection=selection)
-        dialog.search_button.invoke()
+        dialog.search_on_open(handover)
         return dialog.window
     dialog = kind(parent, listing, theme, language, px, app, card, guide=guide, gear=gear)
     if item_text:
         dialog.load_item_text(item_text)
     return dialog.window
+
+
+def market_item(app, listing, raw):
+    """True for an item the market prices may know by its name (currency, runes, essences, omens …), as long as
+    the Runbook may load them: the price check shows their price instead of searching the Trade."""
+    if getattr(app, "market", None) is None or not getattr(app, "website_enabled", True):
+        return False
+    lookup = market_price_lookup(listing, raw)
+    return bool(lookup) and market_item_key(*lookup[:2]) is not None
 
 
 # A rare weapon with prefixes, suffixes and damage lines: checking it reads every table "Item prüfen" needs.
@@ -138,23 +176,57 @@ Item Level: 79
 Adds 22 to 43 Lightning Damage
 +24% to Cold Resistance
 +60 to maximum Life"""
+# The game copies in its own language: a German item reads the German stat names and GGG's English stat patterns,
+# and its hidden suffix the pool of the Well of Souls (each 0.1 to 0.2 s the first time, 18.12.2026).
+WARM_GERMAN_ITEM = """Gegenstandsklasse: Handschuhe
+Seltenheit: Selten
+Rachefäustlinge
+Gebundene Armschienen
+--------
+Gegenstandsstufe: 24
+--------
+Fügt Angriffen 6 bis 9 Kälteschaden hinzu
+Erhaltet 15 Leben pro getötetem Gegner
+Entweihtes Suffix"""
+# A unique: its rolls read the catalogue's ranges against GGG's stat texts.
+WARM_UNIQUE = """Item Class: Rings
+Rarity: Unique
+Death Rush
+Emerald Ring
+--------
+Item Level: 79
+--------
++123 to Accuracy Rating (implicit)
+--------
++90 to Accuracy Rating
++125 to Evasion Rating
+Leech 5% of Physical Attack Damage as Life
+You gain Onslaught for 4 seconds on Kill"""
 
 
 def warm_item_check(language):
     """Read the lexicon, the affix database and the trade tables ahead of the first item check, so the first
     copied item opens as fast as the ones after it. Touches no widget: it may run off the Tk thread."""
-    gear = TradeDialog._copied_gear(WARM_ITEM)
-    listing = trade_item(gear) if gear else None
-    if not listing:
-        return
-    item_card(gear, language)
-    market_trade_bases(listing, language)
-    market_default_filters(listing)
-    market_key_rows(listing)
-    market_pseudo_totals(listing)
-    for side in ("Prefix", "Suffix"):
-        market_affix_slots(listing, side)
-        market_affix_choices(listing, side, language)
+    from poe2_price_verdict import unique_rolls
+
+    for raw in (WARM_ITEM, WARM_GERMAN_ITEM, WARM_UNIQUE):
+        gear = TradeDialog._copied_gear(raw)
+        listing = trade_item(gear) if gear else None
+        if not listing:
+            continue
+        item_card(gear, language)
+        market_trade_bases(listing, language)
+        market_default_filters(listing)
+        market_key_rows(listing)
+        market_pseudo_totals(listing)
+        for side in ("Prefix", "Suffix"):
+            market_affix_slots(listing, side)
+            market_affix_choices(listing, side, language)
+        for side in veiled_sides(listing):
+            well_pool(listing, side, language)
+        if listing.rarity == "unique":
+            unique_rolls(listing)
+    warm_trade_tables()
 
 
 def render_item_actions(parent, gear, theme, language, px, app=None, *, card=None, footer=False):
@@ -252,7 +324,238 @@ class _ModifierControls:
     total: object = None
     bounds: object = None
     tile: object = None
+    caption: object = None
     chips: list = field(default_factory=list)
+    # "in Σ enthalten" below a line a checked total counts (_mark_covered).
+    covered_tag: object = None
+
+
+def _limit_duration(seconds, language):
+    """"8 s", "4:12 Min." / "4:12 min" for a countdown."""
+    seconds = max(0, math.ceil(seconds))
+    if seconds < 60:
+        return f"{seconds} s"
+    return f"{seconds // 60}:{seconds % 60:02d} " + ("min" if language == "en" else "Min.")
+
+
+def _limit_window(seconds, language):
+    """A window of GGG's limits: "10 s", "5 Min.", "6 Std." / "10 s", "5 min", "6 h"."""
+    english = language == "en"
+    if seconds % 3600 == 0:
+        return f"{seconds // 3600} " + ("h" if english else "Std.")
+    if seconds % 60 == 0:
+        return f"{seconds // 60} " + ("min" if english else "Min.")
+    return f"{seconds} s"
+
+
+def _sentence(text):
+    """Ends the text with a full stop, unless an abbreviation ("5 Min.") already does."""
+    return text if text.endswith(".") else text + "."
+
+
+def _limit_kind(state, language):
+    if state.kind == "fetch":
+        return "listing fetches" if language == "en" else "Angebotsabrufen"
+    return "searches" if language == "en" else "Suchen"
+
+
+def _limit_usage(state, language):
+    """"3 von 4 Suchen in 10 s" as the Runbook counts them, GGG's hits from other tools included."""
+    used, window = min(state.used, state.allowed), _limit_window(state.seconds, language)
+    if language == "en":
+        return f"{used} of {state.allowed} {_limit_kind(state, language)} in {window}"
+    return f"{used} von {state.allowed} {_limit_kind(state, language)} in {window}"
+
+
+class TradeLimitPopup(tk.Toplevel):
+    """GGG's trade limit was reached: how long the lock lasts, why, and how to stay clear of it next time. In the
+    look of the Runbook's prompts, but neither modal nor taking the keyboard from the game unless the check had it.
+    One at a time: a further lockout updates the open one."""
+    WIDTH = 470
+    current = None
+
+    @classmethod
+    def show(cls, dialog, wait=None):
+        popup = cls.current
+        try:
+            alive = popup is not None and popup.winfo_exists()
+        except tk.TclError:
+            # Its Tk is gone (the Runbook restarted its interface).
+            alive = False
+        if alive:
+            popup.extend(wait)
+            popup.lift()
+            return popup
+        cls.current = popup = cls(dialog, wait)
+        return popup
+
+    def __init__(self, dialog, wait=None):
+        # Beside the HUD, not the check: a notice that closes by itself does not take the explanation with it.
+        super().__init__(dialog.parent)
+        self.withdraw()
+        self.language, self.px, self.job = dialog.language, dialog.px, None
+        colors = self.colors = dialog.colors
+        looks = self.looks = PlanLooks.of(self, colors, dialog.family, max(1.0, dialog.px(100) / 100),
+                                          heading_family=dialog.heading_family,
+                                          native=getattr(dialog.app, "native", None))
+        self.deadline = monotonic() + (wait or 0)
+        title = self.text("Trade-Limit erreicht", "Trade limit reached")
+        self.title(title)
+        self.configure(bg=colors.shell)
+        self.resizable(False, False)
+        px, family, heading = self.px, dialog.family, dialog.heading_family
+        wrap = px(self.WIDTH - 44)
+        bar = tk.Frame(self, bg=colors.bar, padx=px(18), pady=px(12))
+        bar.pack(side="bottom", fill="x")
+        tk.Frame(self, bg=looks.edge_soft(colors.bar), height=1).pack(side="bottom", fill="x")
+        body = self.body = tk.Frame(self, bg=colors.shell, padx=px(22), pady=px(18))
+        body.pack(fill="both", expand=True)
+
+        def label(text, *, color=colors.text, font=(family, 10), pady=(px(4), 0)):
+            widget = tk.Label(body, text=text, bg=colors.shell, fg=color, anchor="w", justify="left",
+                              wraplength=wrap, font=font)
+            widget.pack(fill="x", pady=pady)
+            return widget
+
+        label(title, color=colors.accent, font=(heading, 13, "bold"), pady=0)
+        self.countdown = label("", font=(heading, 20, "bold"), pady=(px(8), 0))
+        self.detail = label("", color=colors.muted, font=(family, 9), pady=(px(2), 0))
+        label(self.text("WARUM?", "WHY?"), color=colors.muted, font=(family, 8, "bold"), pady=(px(14), 0))
+        rules = trade_search_rules()
+        label(self.text(
+            "Das Limit setzt die Trade-API von GGG, nicht das Runbook. GGG zählt alle Suchen deiner "
+            "Internetverbindung, auch die der Trade-Seite im Browser und anderer Preistools, und sperrt bei zu "
+            f"vielen schnellen Suchen überall gleich. {_sentence('GGG erlaubt gerade ' + self._rules(rules))} "
+            "Das Runbook nutzt dieses Limit wie andere Preistools voll und wartet, sobald GGG ein Zeitfenster "
+            "voll zählt, damit keine längere Sperre folgt.",
+            "The limit comes from GGG's Trade API, not from the Runbook. GGG counts every search from your "
+            "connection, including the trade site in your browser and other price tools, and locks all of them "
+            f"alike when searches come too fast. {_sentence('GGG currently allows ' + self._rules(rules))} "
+            "Like other price tools, the Runbook uses that limit in full and waits as soon as GGG counts a window "
+            "full, so no longer lockout follows."))
+        label(self.text("SO VERMEIDEST DU ES", "HOW TO AVOID IT"), color=colors.muted, font=(family, 8, "bold"),
+              pady=(px(14), 0))
+        for tip in (
+                self.text("Items nicht schnell hintereinander prüfen: Zwischen zwei Suchen ein paar Sekunden lassen.",
+                          "Don't check items in quick succession: leave a few seconds between two searches."),
+                self.terms("Währung, Runen, Essenzen, Omen und Co. brauchen keine Trade-Suche. Der Preis-Check "
+                           "zeigt für sie den Marktpreis.",
+                           "Currency, Runes, Essences, Omens und Co. brauchen keine Trade-Suche. Der Preis-Check "
+                           "zeigt für sie den Marktpreis.",
+                           "Currency, runes, essences, omens and the like need no trade search: the price check "
+                           "shows their market price."),
+                self.text("Bei Ritual-Belohnungen erst die Marktpreise ansehen und nur die aussichtsreichen Items "
+                          "per Trade prüfen.",
+                          "For Ritual rewards, look at the market prices first and check only the promising items "
+                          "on trade.")):
+            label(f"•  {tip}", pady=(px(4), 0))
+        Pill(bar, self.text("Verstanden", "Got it"), self.close, looks=looks, tone="primary", size=10,
+             padx=14).pack(side="right")
+        self.protocol("WM_DELETE_WINDOW", self.close)
+        self.bind("<Escape>", lambda _event: self.close())
+        self.bind("<Return>", lambda _event: self.close())
+        # Gone with its HUD window as well: the next lockout opens a new one.
+        self.bind("<Destroy>", self._destroyed, add="+")
+        self._tick()
+        self.update_idletasks()
+        width, height = max(px(self.WIDTH), self.winfo_reqwidth()), self.winfo_reqheight()
+        anchor = dialog.window if dialog.window.winfo_exists() and dialog.window.winfo_viewable() else None
+        if anchor is not None:
+            x = anchor.winfo_rootx() + (anchor.winfo_width() - width) // 2
+            y = anchor.winfo_rooty() + max(0, (anchor.winfo_height() - height) // 3)
+        else:
+            x, y = (self.winfo_screenwidth() - width) // 2, (self.winfo_screenheight() - height) // 2
+        self.geometry(f"{width}x{height}+{max(0, x)}+{max(0, y)}")
+        # In front of the check and the game, however their windows lie.
+        self.attributes("-topmost", True)
+        self.deiconify()
+        self.lift()
+        looks.dress(self)
+        if dialog.TAKES_FOCUS:
+            self.focus_set()
+
+    def text(self, de, en):
+        return en if self.language == "en" else de
+
+    def terms(self, de, hybrid, en):
+        """German, hybrid (German sentences, English game names) or English."""
+        return en if self.language == "en" else hybrid if self.language == "hybrid" else de
+
+    def _rules(self, rules):
+        """"5 Suchen in 10 s, 15 in 1 Min. und 30 in 5 Min." from GGG's search limits."""
+        what = self.text(" Suchen", " searches")
+        parts = [f"{hits}{what if not index else ''} in {_limit_window(seconds, self.language)}"
+                 for index, (hits, seconds) in enumerate(rules)]
+        if len(parts) > 1:
+            return ", ".join(parts[:-1]) + self.text(" und ", " and ") + parts[-1]
+        return "".join(parts)
+
+    def _lock_sentence(self, state):
+        """What locks: searching or loading listings, and the rule GGG locked or counted full."""
+        fetch = state.kind == "fetch"
+        what = self.text("das Laden der Angebote", "loading listings") if fetch else self.text("die Suche",
+                                                                                               "searching")
+        kind, number, seconds = (*state.cause, "", 0, 0)[:3]
+        noun = self.text("Abrufe", "fetches") if fetch else self.text("Suchen", "searches")
+        rule = f"{number} {noun} in {_limit_window(seconds, self.language)}" if number and seconds else ""
+        if kind == "restricted" and rule:
+            return _sentence(self.text(f"GGG hat {what} gesperrt, Regel: {rule}",
+                                       f"GGG has locked {what}, rule: {rule}"))
+        if kind == "full" and rule:
+            return _sentence(self.text(f"GGG hat die Regel {rule} voll gezählt. Das Runbook wartet, bis sie wieder "
+                                       "frei ist", f"GGG counted the rule {rule} full. The Runbook waits until it "
+                                       "clears"))
+        if kind == "status":
+            return self.text(f"GGG hat {what} abgewiesen (HTTP {number}).", f"GGG refused {what} (HTTP {number}).")
+        return self.text(f"GGG hat {what} gesperrt.", f"GGG has locked {what}.")
+
+    def extend(self, wait):
+        """A further lockout while the popup is open: count down to whichever ends later."""
+        self.deadline = max(self.deadline, monotonic() + (wait or 0))
+        if self.job is not None:
+            self.after_cancel(self.job)
+        self._tick()
+
+    def left(self):
+        """Seconds until the next search may go: the lockout GGG named or what the limits count now."""
+        state = trade_limit_state()
+        return max(0.0, self.deadline - monotonic(), state.wait if state else 0.0)
+
+    def _tick(self):
+        self.job = None
+        left = self.left()
+        state = trade_limit_state()
+        detail = []
+        if state and state.blocked >= 1:
+            detail.append(self._lock_sentence(state))
+        if state and state.allowed:
+            usage = _limit_usage(state, self.language)
+            detail.append(_sentence(self.text(f"Gezählt: {usage}", f"Counted: {usage}")))
+        if state and state.others:
+            # GGG counts per connection: then the Runbook was not alone (Fabi, 18.12.2026).
+            noun = self.text("Abrufe", "fetches") if state.kind == "fetch" else self.text("Suchen", "searches")
+            detail.append(self.text(f"GGG hat auch {noun} anderer Programme oder des Browsers auf deiner Verbindung "
+                                    "mitgezählt.", f"GGG also counted {noun} of other programs or the browser on your "
+                                    "connection."))
+        self.detail.configure(text=" ".join(detail))
+        if left >= 1:
+            duration = _limit_duration(left, self.language)
+            self.countdown.configure(text=self.text(f"Nächste Suche in {duration}", f"Next search in {duration}"),
+                                     fg=self.colors.text)
+            self.job = self.after(500, self._tick)
+        else:
+            self.countdown.configure(text=self.text("Du kannst wieder suchen.", "You can search again."),
+                                     fg=self.colors.accent)
+
+    def close(self):
+        if self.job is not None:
+            self.after_cancel(self.job)
+            self.job = None
+        self.destroy()
+
+    def _destroyed(self, event):
+        if event.widget is self and TradeLimitPopup.current is self:
+            TradeLimitPopup.current = None
 
 
 class TradeDialog:
@@ -260,9 +563,28 @@ class TradeDialog:
     poe2_price_views builds the other views on the same search state."""
     VIEW = "classic"
     WIDTH = 710
+    # Rune sockets and quality beside the item's name.
+    SOCKET_ICON, TRAIT_POINTS = 26, 9
+    # The socket's ring and its art as parts of SOCKET_ICON.
+    SOCKET_RIM, SOCKET_ART = .1, .72
+    # The footer's buttons and the count of chosen modifiers.
+    FOOTER_POINTS = 10
     MIN_VIEWPORT_HEIGHT = 520
     # A small notice over the game takes no keyboard focus away from it.
     TAKES_FOCUS = True
+    # Escape and × close the window. A click beside it, back into the game, closes it only with the option "Beim
+    # Klick daneben schließen" turned on (off by default since Fabi's wish of 18.12.2026; the option is saved only
+    # when switched, so whoever never switched it gets the new default). Only another program taking the focus
+    # counts: the Runbook's own dropdowns, menus and windows do not. LEAVE_DELAY lets the focus settle first; for
+    # BROWSER_GRACE seconds after "Trade ↗" the window stays.
+    CLOSE_ON_LEAVE = True
+    LEAVE_DELAY = 200
+    # How far the window's content lies inside the frame geometry() places: Windows' border and title bar (8 and 31
+    # pixels at 100 %), KWin's title bar. Measured on each shown window, so a new one opens in the middle at once.
+    frame_insets = (0, 0)
+    BROWSER_GRACE = 4
+    # A line above the check while GGG's trade limit is nearly or fully used; the one-line notice has no room.
+    LIMIT_NOTE = True
     # "Show more listings" below the list; a small view shows only the cheapest few.
     SHOW_MORE = True
     # Section captions above the modifier rows; a compact view sets it False in _filters.
@@ -293,10 +615,13 @@ class TradeDialog:
     # Waystone properties, weapon DPS and pseudo totals come first, as in Exiled Exchange 2: each can stand in for
     # several lines below.
     SECTIONS = (("map", "Wegstein", "Waystone"), ("weapon", "Waffen-DPS", "Weapon DPS"),
+                ("defence", "Verteidigung gesamt", "Total defences"),
                 ("pseudo", "Summen (Pseudo)", "Totals (pseudo)"),
                 ("implicit", "Implizit", "Implicit"), ("Prefix", "Präfixe", "Prefixes"),
                 ("Suffix", "Suffixe", "Suffixes"), ("rune", "Runen", "Runes"),
                 ("other", "Weitere Mods", "Other modifiers"))
+    # Groups the item check computes from several lines; the others list the item's own lines.
+    COMPUTED = ("map", "weapon", "defence", "pseudo")
     # Rune sockets and quality of the item; each range filters once it is turned on or edited.
     TRAITS = (("sockets", "Sockel", "Sockets"), ("quality", "Qualität", "Quality"))
     # Item states as the game prints them; each narrows the search to listings in the same state.
@@ -308,6 +633,21 @@ class TradeDialog:
     # Tier column for rows the affix database does not rank.
     TIERS = {"implicit": ("Impl.", "Impl."), "corrupted": ("Verd.", "Corr."), "sanctified": ("Heil.", "Sanct."),
              "pseudo": ("Σ", "Σ")}
+    # How long a market price may take to load, and how often the check looks, in ms; then the Trade search runs.
+    MARKET_WAIT = 6000
+    MARKET_POLL = 150
+    # A view whose content stands only once its first answer is there (the market view: price and history) keeps
+    # its window hidden until then, SHOW_WAIT ms at most: it opens once, complete, instead of changing size on screen
+    # several times (Fabi, 18.12.2026: "flackert richtig beim Aufmachen").
+    SHOW_WHEN_READY = False
+    SHOW_WAIT = 400
+    show_job = None
+    shown = False
+    open_width = None
+    focus_on_show = None
+    # _fit_to_content waits while a block changes several parts (_one_fit) and fits the window once at its end.
+    fit_paused = 0
+    fit_pending = False
 
     def __init__(self, parent, listing, theme, language, px, app, card, *, guide=None, gear=None, checked=False,
                  raw=None, selection=None):
@@ -315,6 +655,8 @@ class TradeDialog:
         # The copied item text, for a view that hands the item on, and modifiers checked in a previous view.
         self.raw = raw
         self.selection = selection or {}
+        # A unique's rolled lines {filter id: Roll} and its search (poe2_price_verdict.unique_selection), None else.
+        self.rolls, self.unique_choice = {}, None
         self.parent, self.guide = parent, guide
         # The item as imported; the website's crafting workbench takes its text.
         self.gear = gear
@@ -330,9 +672,12 @@ class TradeDialog:
         # The first league of GGG's list when the league was saved; a new season puts its own league first.
         self.previous_season = trade_league_name(prefs.get("item_trade_season"))
         self.league_job = None
+        # The search a copied item starts by itself waits for GGG's league list (`search_on_open`).
+        self.open_search_waits = False
         self.request_job = None
         self.fit_job = None
         self.centered_at = None
+        self.placed_with, self.frame_fixed = TradeDialog.frame_insets, False
         self.generation = 0
         self.league_touched = False
         self.next_cursor = None
@@ -346,6 +691,22 @@ class TradeDialog:
         self.affix_sections = None
         self.offers = []
         self.offer_rates = None
+        # (MarketQuote, stack size) of an item the market prices know: shown instead of a search of its own.
+        self.market_quote = None
+        self.market_job = None
+        # The parts of the view that set up a Trade search (_filter_part), and those a market price standing alone
+        # put aside: (widget, how it was placed, its neighbours then).
+        self.filter_parts = []
+        self.hidden_parts = []
+        self.trade_searched = False
+        # (league, query) of the listings shown, once their search answered; a view opened for the same item takes
+        # them over instead of searching again (Fabi, 18.12.2026: one search per check).
+        self.found_with = None
+        self.limit_box = None
+        self.limit_job = None
+        self.leave_job = None
+        self.had_focus = False
+        self.browser_opened = None
 
         owner = parent.winfo_toplevel()
         window = self.window = tk.Toplevel(parent)
@@ -360,6 +721,8 @@ class TradeDialog:
         window.bind("<Escape>", lambda _: self.close())
         window.protocol("WM_DELETE_WINDOW", self.close)
         window.bind("<Destroy>", self._on_destroy, add="+")
+        window.bind("<FocusIn>", self._focus_entered, add="+")
+        window.bind("<FocusOut>", self._focus_left, add="+")
         window.configure(bg=colors.shell)
         self.looks = PlanLooks.of(window, colors, self.family, max(1.0, px(100) / 100),
                                   heading_family=self.heading_family, native=getattr(app, "native", None))
@@ -422,16 +785,66 @@ class TradeDialog:
         self._show(owner)
         if guide:
             guide.track_lookup_dialog(window, keep_hud_for_item_check=True)
-            if self.TAKES_FOCUS:
-                focus.focus_force()
-        elif self.TAKES_FOCUS:
-            focus.focus_set()
+        if self.TAKES_FOCUS:
+            # A window not on screen yet takes the focus once it shows (_reveal).
+            self.focus_on_show = (focus, bool(guide))
+            if self.shown:
+                self._take_focus()
         track = getattr(app, "track_price_window", None)
         if callable(track):
             track(window)
+        self._limit_tick()
 
     def text(self, de, en):
         return en if self.language == "en" else de
+
+    def terms(self, de, hybrid, en):
+        """German, hybrid (German sentences, the game's English names) or English."""
+        return en if self.language == "en" else hybrid if self.language == "hybrid" else de
+
+    # ---- GGG's trade limit
+
+    def _limit_tick(self):
+        """Shows, once a second, how near GGG's trade limit is: from a fifth of the allowed searches left, and
+        when none is left until the next one may go. Hidden again once the limit has room."""
+        self.limit_job = None
+        if not self.LIMIT_NOTE or not self.window.winfo_exists():
+            return
+        state = trade_limit_state()
+        if state and state.wait >= 1:
+            duration = _limit_duration(state.wait, self.language)
+            text = _sentence(self.text(f"Trade-Limit erreicht: Nächste Suche in {duration}",
+                                       f"Trade limit reached: next search in {duration}"))
+            tone = "danger"
+        elif state and state.near:
+            usage, free = _limit_usage(state, self.language), _limit_duration(state.free_in, self.language)
+            text = _sentence(self.text(f"Trade-Limit fast erreicht: {usage} genutzt, ganz frei in {free}",
+                                       f"Trade limit almost reached: {usage} used, fully clear in {free}"))
+            tone = "warning"
+        else:
+            if self.limit_box is not None and self.limit_box.winfo_exists():
+                self.limit_box.pack_forget()
+            return
+        self._show_limit(text, tone)
+        self.limit_job = self.window.after(1000, self._limit_tick)
+
+    def _show_limit(self, text, tone):
+        px, colors = self.px, self.colors
+        if self.limit_box is None or not self.limit_box.winfo_exists():
+            box = self.limit_box = RoundCard(self.body, self.looks, fill=colors.card, ground=colors.shell, padx=14,
+                                             pady=9)
+            self.limit_mark = tk.Frame(box.body, width=px(3), bg=colors.accent)
+            self.limit_mark.pack(side="left", fill="y", padx=(0, px(10)))
+            self.limit_why = self._button(box.body, self.text("Warum?", "Why?"),
+                                          lambda: TradeLimitPopup.show(self))
+            self.limit_why.pack(side="right", padx=(px(8), 0))
+            self.limit_label = self._label(box.body, "", points=9)
+            self.limit_label.pack(side="left", fill="x", expand=True)
+            self._wrap(self.limit_label)
+        self.limit_mark.configure(bg=colors.tones[tone][1])
+        self.limit_label.configure(text=text)
+        if not self.limit_box.winfo_manager():
+            self.limit_box.pack(fill="x", before=self.form, pady=(0, px(10)))
 
     def close(self):
         """Escape, the close button or B on a controller. A window that held the keyboard tells the Runbook, which
@@ -449,11 +862,56 @@ class TradeDialog:
         if held and callable(closed):
             closed()
 
+    # ---- closing on a click beside the window
+
+    def closes_on_leave(self):
+        prefs = getattr(self.app, "prefs", None) or {}
+        return self.CLOSE_ON_LEAVE and self.TAKES_FOCUS and prefs.get("item_check_close_on_leave", False) is True
+
+    def _focus_entered(self, _event=None):
+        self.had_focus = True
+        if self.leave_job is not None:
+            self.window.after_cancel(self.leave_job)
+            self.leave_job = None
+
+    def _focus_left(self, _event=None):
+        # A window that never had the keyboard (opened behind the game) is not left by a click into the game.
+        if not self.had_focus or not self.closes_on_leave() or not self.window.winfo_exists():
+            return
+        if self.leave_job is not None:
+            self.window.after_cancel(self.leave_job)
+        self.leave_job = self.window.after(self.LEAVE_DELAY, self._left)
+
+    def _left(self):
+        self.leave_job = None
+        window = self.window
+        if not window.winfo_exists() or self._runbook_focused():
+            return
+        if self.browser_opened is not None and monotonic() - self.browser_opened < self.BROWSER_GRACE:
+            return
+        if self.importbox.winfo_manager():
+            # Waiting for an item: the player is copying one in game.
+            return
+        window.destroy()
+
+    def _runbook_focused(self):
+        """True while one of the Runbook's windows has the keyboard: a dropdown, a menu, the HUD, another dialog."""
+        try:
+            return bool(self.window.tk.call("focus"))
+        except tk.TclError:
+            return True
+
     def _styles(self):
         """Footer buttons under their own names; everything else takes the planner's styles."""
-        bar = self.colors.bar
-        self._alias("Primary.Trade.TButton", self.looks.button("primary", bar, size=10))
-        self._alias("Outline.Trade.TButton", self.looks.button("manage", bar, size=10))
+        bar, size = self.colors.bar, self.FOOTER_POINTS
+        self._alias("Primary.Trade.TButton", self.looks.button("primary", bar, size=size))
+        self._alias("Outline.Trade.TButton", self.looks.button("manage", bar, size=size))
+        # "Neu suchen" in the Buildschmiede blue with light writing, a little lighter under the pointer (Fabi,
+        # 18.12.2026: blue instead of white).
+        theme = self.theme
+        fill = getattr(theme, "button", "") or getattr(theme, "active", "") or theme.control
+        self.looks.palette.tones["trade-search"] = (fill, fill, theme.text, mix_color(fill, theme.text, .1))
+        self._alias("Search.Trade.TButton", self.looks.button("trade-search", bar, size=size))
         self.styles = self.looks.__dict__.setdefault("_trade_styles", {})
 
     def _alias(self, alias, source):
@@ -659,8 +1117,17 @@ class TradeDialog:
 
     def _league_changed(self):
         self.league_touched = True
+        self._remember_league(self.league.get())
         if self.listing and getattr(self, "results", None) is not None:
             self._invalidate_results()
+            if self.market_quote is not None:
+                # The price of the other league, or none: then the search button finds listings.
+                self._cancel_market()
+                self.market_quote = None
+                if not self._check_market():
+                    self._draw_market()
+                    self._market_alone(False)
+                    self._offers_changed()
 
     def _item_import(self):
         px, colors = self.px, self.colors
@@ -717,6 +1184,8 @@ class TradeDialog:
             self.import_message.configure(text=self.text("Itemtext nicht erkannt. Kopiere das vollständige Item im Spiel.",
                                                            "Item text not recognized. Copy the full item in game."))
             return
+        if self._elsewhere(raw, listing):
+            return
         self._item_changed()
         self.listing, self.gear, self.raw = listing, gear, raw
         self.selection = {}
@@ -730,6 +1199,12 @@ class TradeDialog:
     def _item_changed(self):
         """A view notes the item it showed before the next one replaces it."""
 
+    def _elsewhere(self, raw, listing):
+        """True once the item went on to the view made for it: one that still hides a desecrated modifier to the
+        detailed view, where its Well of Souls pool shows, one the market prices know to the market view. The
+        detailed view keeps every item."""
+        return False
+
     def load_item_text(self, raw):
         """Take an item the game just copied, as if it had been pasted, and search its price right away."""
         if not self.importbox.winfo_manager():
@@ -737,8 +1212,297 @@ class TradeDialog:
         self.paste.delete("1.0", "end")
         self.paste.insert("1.0", raw)
         self._accept_item(None)
-        if not self.importbox.winfo_manager():
-            self.search_button.invoke()
+        if self.window.winfo_exists() and not self.importbox.winfo_manager():
+            self.search_on_open()
+
+    def search_on_open(self, handover=None):
+        """The search a copied item starts by itself. An item the market prices know (currency, runes, essences …)
+        shows that price and spends no trade request. An item that still hides a desecrated modifier waits: hardly
+        anyone sells one like that, and the search would spend a trade request. The Well of Souls pool shows what the
+        item can get, the button searches. `handover` (from `handover()` of the view this one replaces) brings the
+        listings of the same search along: then nothing is asked at GGG."""
+        if self._take_over(handover):
+            return
+        if self._league_unsettled():
+            # GGG's league list is on its way and may still replace the league (a saved league that ended with the
+            # season). Searched before, the request went to the old league, was rejected (HTTP 400) and then
+            # dropped by the switch, after every start of the Runbook (Fabi, 18.12.2026).
+            self.open_search_waits = True
+            self._status(self.text("Liga wird geprüft …", "Checking the league …"))
+            return
+        if not self._check_market():
+            self._search_on_open()
+
+    def _league_unsettled(self):
+        """Whether GGG's league list, still loading, may yet choose the league: no league named by the item or
+        picked by the player."""
+        return (self.league_job is not None and not self.league_touched
+                and not (self.listing is not None and self.listing.league))
+
+    def _adopt_bounds(self, query):
+        """Write a search's bounds into the checked rows it names; returns what they held, to undo it."""
+        values = {record.get("id"): record.get("value") or {} for group in query.get("query", {}).get("stats", ())
+                  for record in group.get("filters", ()) if isinstance(record, dict)}
+        saved = []
+        for controls in self.filter_rows:
+            value = values.get(controls.modifier.id)
+            if not isinstance(value, dict) or not controls.checked.get():
+                continue
+            saved.append((controls, controls.minimum.get(), controls.maximum.get(), controls.manual_bounds))
+            self._write_bounds(controls, self._number(value.get("min")), self._number(value.get("max")))
+            controls.manual_bounds = True
+        return saved
+
+    def handover(self):
+        """The listings shown with the search that found them, for a view of the same item; None without."""
+        if self.found_with is None or self.request_job is not None:
+            return None
+        return SimpleNamespace(criteria=self.found_with, offers=tuple(offer for offer, _, _ in self.offers),
+                               rates=self.offer_rates, cursor=self.next_cursor)
+
+    def _take_over(self, handover):
+        """Show the listings another view found, if this view sends the very same search once it takes over that
+        search's bounds (a bound the other view's tolerance or padlock set)."""
+        if handover is None or not trade_league_name(self.league.get()):
+            return False
+        saved = self._adopt_bounds(handover.criteria[1])
+        try:
+            criteria = self._criteria()
+        except ValueError:
+            criteria = None
+        if criteria != handover.criteria:
+            for controls, lower, upper, manual in saved:
+                self._write_bounds(controls, lower, upper)
+                controls.manual_bounds = manual
+            return False
+        league, query = criteria
+        self.trade_searched = True
+        self._market_alone(False)
+        self._query_changed()
+        self.offer_rates = handover.rates
+        self._publish_offers(TradeOfferPage(handover.offers, None), self._offer_levels(query),
+                             query["query"].get("status", {}).get("option", ""))
+        self.found_with = criteria
+        self.next_cursor = handover.cursor
+        if self.next_cursor and self.SHOW_MORE:
+            self.more.pack(fill="x", pady=(self.px(5), 0))
+        self._status("" if self.offers else self.text("Keine Angebote für diese Filter.",
+                                                      "No listings match these filters."))
+        return True
+
+    def _search_on_open(self):
+        if self.listing is not None and veiled_sides(self.listing):
+            self._status(self.terms(
+                "Das Item hat noch einen verborgenen entweihten Mod. Die Suche startet deshalb nicht von selbst: "
+                "Wähle im Brunnen der Seelen die Mods, die es bekommen kann, und starte dann die Suche.",
+                "Das Item hat noch einen verborgenen Desecrated Modifier. Die Suche startet deshalb nicht von selbst: "
+                "Wähle im Well of Souls die Mods, die es bekommen kann, und starte dann die Suche.",
+                "The item still hides a desecrated modifier, so the search does not start by itself: pick the "
+                "modifiers it can get in the Well of Souls, then start the search."))
+            return
+        if str(self.search_button.cget("state")) != "disabled":
+            self._search_offers(reason="Prüfung geöffnet")
+
+    # ---- market prices
+
+    def _check_market(self, tries=0):
+        """Shows the market price of an item the market prices list by its name; False if there is none, so the
+        Trade search runs as before. While the prices of the league still load, it waits up to MARKET_WAIT."""
+        market = getattr(self.app, "market", None)
+        lookup = market_price_lookup(self.listing, self.raw)
+        key = market_item_key(*lookup[:2]) if lookup else None
+        league = trade_league_name(self.league.get())
+        if market is None or key is None or not league or not getattr(self.app, "website_enabled", True):
+            return False
+        try:
+            # Chaos Orbs need the league's currency prices beside the category's own.
+            state = market.get(key[0], online=True, league=league, unit="Chaos Orb")
+        except ValueError:
+            return False
+        if quote := market_quote(state.snapshot, *key):
+            # The snapshot finds the price history of the quote's category (MarketView).
+            self.market_snapshot = state.snapshot
+            self._show_market_quote(quote, lookup[2])
+            return True
+        if state.status == "loading" and tries < self.MARKET_WAIT // self.MARKET_POLL:
+            self._status(self.text("Marktpreis wird geladen …", "Loading the market price …"))
+            self.market_job = self.window.after(self.MARKET_POLL, lambda: self._retry_market(tries + 1))
+            return True
+        return False
+
+    def _retry_market(self, tries):
+        self.market_job = None
+        if not self._check_market(tries):
+            self._search_on_open()
+
+    def _cancel_market(self):
+        if self.market_job is not None:
+            self.window.after_cancel(self.market_job)
+            self.market_job = None
+
+    def _show_market_quote(self, quote, stack):
+        self.market_quote = (quote, stack)
+        self._draw_market()
+        self._market_alone(not self.trade_searched)
+        self._offers_changed()
+        self._status(self.text("Preis aus den Marktpreisen von poe.ninja. Angebote bei GGG sucht der Knopf unten.",
+                               "Price from poe.ninja's market prices. The button below searches GGG's listings."))
+        self._market_shown()
+
+    def _market_shown(self):
+        """A view reacts to a market price that came instead of listings (the notice counts down)."""
+
+    @contextmanager
+    def _filter_part(self, parent):
+        """Notes what the block adds to `parent` as part of the search set-up: modifiers, filters, tolerance."""
+        before = set(parent.winfo_children())
+        yield
+        self.filter_parts.extend(child for child in parent.winfo_children() if child not in before)
+
+    def _market_alone(self, alone):
+        """While the market price stands alone, the modifiers and filters step aside and the window takes the
+        height of what is left: no one needs them for a price the market lists. A Trade search brings them back."""
+        if alone and not self.hidden_parts:
+            shown = [part for part in self.filter_parts if part.winfo_exists() and part.winfo_manager()]
+            # Each part's neighbours as they stood before any of them stepped aside.
+            neighbours = {part: part.nametowidget(part.winfo_parent()).pack_slaves() for part in shown
+                          if part.winfo_manager() == "pack"}
+            for part in shown:
+                if part in neighbours:
+                    self.hidden_parts.append((part, part.pack_info(), neighbours[part]))
+                    part.pack_forget()
+                else:
+                    self.hidden_parts.append((part, None, ()))
+                    part.grid_remove()
+            if self.hidden_parts:
+                self._fit_to_content()
+        elif not alone and self.hidden_parts:
+            hidden, self.hidden_parts = self.hidden_parts, []
+            for part, info, neighbours in hidden:
+                if not part.winfo_exists():
+                    continue
+                if info is None:
+                    part.grid()
+                    continue
+                info = {key: value for key, value in info.items() if key != "in"}
+                # Back in its place: after the nearest neighbour above that shows, else before the one below.
+                index = neighbours.index(part)
+                above = [item for item in neighbours[:index] if item.winfo_exists() and item.winfo_manager() == "pack"]
+                below = [item for item in neighbours[index + 1:]
+                         if item.winfo_exists() and item.winfo_manager() == "pack"]
+                if above:
+                    part.pack(after=above[-1], **info)
+                elif below:
+                    part.pack(before=below[0], **info)
+                else:
+                    part.pack(**info)
+
+    @contextmanager
+    def _one_fit(self):
+        """One fit of the window for everything the block changes: no size in between shows on screen."""
+        self.fit_paused += 1
+        try:
+            yield
+        finally:
+            self.fit_paused -= 1
+            if not self.fit_paused and self.fit_pending:
+                self.fit_pending = False
+                if self.window.winfo_exists():
+                    self._fit_to_content()
+
+    def _fit_to_content(self):
+        """Shrinks the window to its content, where `_fit_height` only grows it; a window the player has not moved
+        stays in the middle."""
+        if self.fit_paused:
+            self.fit_pending = True
+            return
+        # The window's own growth (_fit_height, queued by each Configure of the content) waits while the content is
+        # measured here: the idle tasks below would run it, and the window would grow in steps past its size before
+        # this sets it once (brunnen-herz found it in the Well's window, round 2 of the night run 19.12.2026).
+        fitting, self.fitting = self.fitting, True
+        try:
+            self._fit_now()
+        finally:
+            self.fitting = fitting
+
+    def _fit_now(self):
+        window, px = self.window, self.px
+        window.update_idletasks()
+        self.canvas.configure(height=max(1, self.body.winfo_reqheight()))
+        window.update_idletasks()
+        _, top, _, bottom = self._work_area(window)
+        # A window not on screen yet opens at the height _show would give it (a view may ask for more).
+        content = self.content.winfo_reqheight()
+        height = min(content if self.shown else self._opening_height(content), max(1, bottom - top - px(52)))
+        # A window not on screen yet has no size to read: the width _show gave it (its content may have narrowed
+        # since, beside a scrollbar it no longer needs).
+        width = window.winfo_width() if window.winfo_ismapped() else self.open_width or int(float(
+            self.canvas.itemcget(self.contents, "width"))) + 2
+        window.minsize(min(px(420), width), min(px(305), height))
+        if self.centered_at is not None:
+            x, y = self.centered_at[0], self._centered_top(top, bottom, height)
+            self.centered_at = (x, y)
+            self._place_content(x, y, width, height)
+        elif window.winfo_ismapped():
+            place_window(window, *window_origin(window), width, height)
+        else:
+            window.geometry(f"{width}x{height}")
+
+    # Whether the note names poe.ninja and the age of every price; False names only a price older than
+    # MARKET_STALE (the market view, Fabi 18.12.2026: poe.ninja's prices are about an hour old anyway).
+    MARKET_SOURCE = True
+    MARKET_STALE = 3 * 3600
+
+    def _market_note(self, *, short=False):
+        """"Göttliche · poe.ninja · vor 12 Min." and, for a stack, its value: "3 Stück: 3,6"."""
+        quote, stack = self.market_quote
+        unit = unit_label(quote.unit, self.language)
+        if short:
+            return f"{unit} · " + self.text("Marktpreis", "market price")
+        parts = [unit, "poe.ninja"] if self.MARKET_SOURCE else [unit]
+        old = datetime.now(timezone.utc).timestamp() - quote.timestamp > self.MARKET_STALE
+        if (self.MARKET_SOURCE or old) and (age := listing_age(
+                datetime.fromtimestamp(quote.timestamp, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), self.language)):
+            parts.append(age)
+        if quote.row.historical:
+            parts.append(self.text("zuletzt gehandelt", "last traded"))
+        if stack > 1:
+            total = price_text(quote.value * stack, self.language)
+            parts.append(self.text(f"{stack} Stück: {total}", f"{stack} in stack: {total}"))
+        if 0 < quote.value < 1:
+            # Worth less than one orb: how many of it one orb buys reads better than 0.013.
+            count = round(1 / quote.value)
+            parts.append(self.text(f"{count} Stück je {unit}", f"{count} per {unit}"))
+        return " · ".join(parts)
+
+    def _draw_market(self):
+        """The market price above the listings, in a view without a price line of its own."""
+        box = getattr(self, "market_box", None)
+        if box is None or not box.winfo_exists():
+            return
+        for child in box.winfo_children():
+            child.destroy()
+        if self.market_quote is None or getattr(self, "price_big", None) is not None:
+            box.pack_forget()
+            return
+        px, quote = self.px, self.market_quote[0]
+        row = tk.Frame(box, bg=self.panel)
+        row.pack(fill="x")
+        row.columnconfigure(1, weight=1)
+        if art := build_icon(row, market_art(quote.row), px(30)):
+            picture = tk.Label(row, image=art, bg=self.panel, bd=0)
+            picture.image = art
+            picture.grid(row=0, column=0, rowspan=2, padx=(0, px(9)))
+        self._label(row, self.text("Marktpreis", "Market price"), bold=True).grid(row=0, column=1, sticky="w")
+        note = self.market_note = self._label(row, self._market_note(), color=self.colors.muted, points=9)
+        note.grid(row=1, column=1, sticky="ew")
+        self._wrap(note)
+        price = self.market_price = self._label(row, price_text(quote.value, self.language), bold=True, points=13)
+        if unit := build_icon(row, market_unit_art(quote.unit), px(22)):
+            price.configure(image=unit, compound="right", padx=px(4))
+            price.image = unit
+        price.grid(row=0, column=2, rowspan=2, sticky="e", padx=(px(8), 0))
+        box.pack(fill="x", before=self.results, pady=(0, px(8)))
 
     @staticmethod
     def _copied_gear(raw):
@@ -750,6 +1514,11 @@ class TradeDialog:
     def _render_item(self):
         self.change_item.pack(side="right")
         self.generation += 1
+        self._cancel_market()
+        self.market_quote = None
+        self.filter_parts = []
+        self.hidden_parts = []
+        self.trade_searched = False
         self._close_preview()
         for child in self.form.winfo_children():
             child.destroy()
@@ -794,12 +1563,18 @@ class TradeDialog:
         """The detailed view: item and modifiers, the folded further filters, then the listings."""
         item = self._card(self.form)
         self._item_header(item.body)
-        self._filters(item.body)
-        self._more_filters(self._card(self.form).body)
+        with self._filter_part(item.body):
+            self._filters(item.body)
+        more = self._card(self.form)
+        self.filter_parts.append(more)
+        self._more_filters(more.body)
         self._offer_panel(self._card(self.form, pady=(0, 0)).body)
         self._footer()
 
     def _choice_label(self, choice):
+        # Rarities are the game's names: Hybrid writes them in English, "Beliebig" stays a German word (19.12.2026).
+        if choice in self.RARITIES and choice[0] != "nonunique":
+            return self.terms(choice[1], choice[2], choice[2])
         return self.text(choice[1], choice[2])
 
     def _choice_key(self, choices, variable):
@@ -834,11 +1609,11 @@ class TradeDialog:
         upper.pack(fill="x")
         upper.columnconfigure(1, weight=1)
         card = self.card
-        if card and card.icon and (art := build_icon(upper, card.icon, px(icon))):
-            picture = tk.Label(upper, bg=self.field, image=art, bd=0, padx=px(3), pady=px(3),
-                               highlightbackground=self.looks.edge_soft(self.field), highlightthickness=1)
+        if card and card.icon and (art := build_icon(upper, card.icon, px(icon), limit=160)):
+            # The item stands free on the card, without a frame (Fabi, 18.12.2026).
+            picture = tk.Label(upper, bg=upper.cget("bg"), image=art, bd=0, padx=0, pady=0, highlightthickness=0)
             picture.image = art
-            picture.grid(row=0, column=0, rowspan=2, padx=(0, px(9)))
+            picture.grid(row=0, column=0, rowspan=2, padx=(0, px(12)))
         heading = self.title_label = self._label(upper, self._item_title(), points=points)
         heading.configure(fg=self._title_color(), font=(self.heading_family, points, "bold"))
         heading.grid(row=0, column=1, sticky="ew")
@@ -850,6 +1625,7 @@ class TradeDialog:
             cell = tk.Frame(upper, bg=self.panel)
             cell.grid(row=0, column=2, sticky="e", padx=(px(12), 0))
             self._field(self.text("Toleranz ± %", "Tolerance ± %"), self._entry(cell, self.tolerance, width=6))
+            self.filter_parts.append(cell)
         return hero
 
     def _item_traits(self, parent):
@@ -863,7 +1639,9 @@ class TradeDialog:
         strip.grid(row=1, column=1, sticky="w", pady=(px(4), 0))
         ring = mix_color(self.theme.accent, self.colors.muted, .45)
         for art in sockets:
-            image = socket_icon(strip, art, px(26), ring=ring, hollow=mix_color(self.field, "#000000", .55))
+            image = socket_icon(strip, art, px(self.SOCKET_ICON), ring=ring,
+                                hollow=mix_color(self.field, "#000000", .55), rim=self.SOCKET_RIM,
+                                art=self.SOCKET_ART)
             if image is None:
                 continue
             picture = tk.Label(strip, image=image, bg=self.panel, bd=0, padx=0, pady=0, cursor="hand2")
@@ -878,7 +1656,7 @@ class TradeDialog:
                                    + (f", {filled} filled" if filled else "")))
         if quality:
             parts.append(self.text(f"Qualität +{quality} %", f"Quality +{quality}%"))
-        self.traits_label = self._label(strip, " · ".join(parts), color=self.colors.muted, points=9)
+        self.traits_label = self._label(strip, " · ".join(parts), color=self.colors.muted, points=self.TRAIT_POINTS)
         self.traits_label.configure(cursor="hand2")
         self.traits_label.pack(side="left", padx=(px(4) if self.socket_images else 0, 0))
         # A click opens the socket and quality filters below.
@@ -912,8 +1690,15 @@ class TradeDialog:
         detected = {"item_level": self.listing.item_level, "required_level": self.listing.required_level}
         # Comparable listings: at least this item level, equippable no later than this item.
         self.level_filters = self._range_vars(self.LEVELS, detected, lower=("item_level",))
+        if self.listing.rarity in BASE_RARITIES and self.listing.item_level and \
+                (self.listing.category or "").startswith(BASE_LEVEL_CLASSES):
+            # A base sells by base and item level: lower ones fetch less and stay out of the comparison.
+            self.level_filters["item_level"][0].set(True)
         detected = {"sockets": self.listing.sockets, "quality": self.listing.quality}
         self.trait_filters = self._range_vars(self.TRAITS, detected, lower=("sockets", "quality"))
+        if self.listing.sockets and self._sockets_price():
+            # At least as many sockets: fewer fetch less and stay out of the comparison.
+            self.trait_filters["sockets"][0].set(True)
         # Sanctified or fractured, only when the item says so; checked, the search keeps to that state.
         self.state_filters = {key: tk.BooleanVar(self.window, value=True) for key, _, _ in self.STATES
                               if key in self.listing.states and key not in CORRUPTION_STATES}
@@ -924,6 +1709,19 @@ class TradeDialog:
         self.more_shown = False
         self.more_box = None
 
+    def _sockets_price(self):
+        """Whether the sockets make the price: a base (normal or magic gear) sells by its sockets, and an Exceptional
+        item by the sockets it has beyond its base's. Fabi (18.12.2026): an Exceptional Trarthan Cannon with three
+        sockets came out at 1 Exalted without the filter, at 18-20 with "Sockel (3)" checked."""
+        if self.listing.unique:
+            return False
+        if self.listing.rarity in BASE_RARITIES and (self.listing.category or "").startswith(BASE_LEVEL_CLASSES):
+            return True
+        # "Exceptional <base>" (ClientStrings ExceptionalItem): the name or base line above the first separator.
+        head = (self.raw or "").split("--------", 1)[0].splitlines()
+        return any(BASE_DECORATIONS[0].match(line.strip()) for line in head
+                   if not line.startswith(("Item Class:", "Gegenstandsklasse:", "Rarity:", "Seltenheit:")))
+
     def _base_value(self):
         labels = [label for _, label in self.base_values]
         index = labels.index(self.base_choice.get()) if self.base_choice.get() in labels else 0
@@ -932,10 +1730,10 @@ class TradeDialog:
     def _corruption_check(self, parent):
         """"Auch verderbte" for an uncorrupted item, "Auch unverderbte" for a corrupted one; it stays in sight, as it
         decides which listings the price compares with."""
-        label = (("Auch unverderbte", "Also uncorrupted") if self.corrupted_item else
-                 ("Auch verderbte", "Also corrupted"))
+        label = (("Auch unverderbte", "Auch nicht Corrupted", "Also uncorrupted") if self.corrupted_item else
+                 ("Auch verderbte", "Auch Corrupted", "Also corrupted"))
         color = self.CORRUPTED if self.corrupted_item else self.colors.muted
-        self.corruption_toggle = ttk.Checkbutton(parent, text=self.text(*label), variable=self.both_corruptions,
+        self.corruption_toggle = ttk.Checkbutton(parent, text=self.terms(*label), variable=self.both_corruptions,
                                                  command=self._query_changed,
                                                  style=self._check(self.panel, color, points=9,
                                                                    bold=self.corrupted_item),
@@ -950,6 +1748,13 @@ class TradeDialog:
         if self.both_corruptions.get():
             return self.text("verderbt und unverderbt", "corrupted or not")
         return self.text("verderbt", "corrupted") if self.corrupted_item else self.text("unverderbt", "uncorrupted")
+
+    def _corruption_note(self):
+        """The scope where it is not the default: an uncorrupted item compares with uncorrupted listings without
+        saying so; "verderbt" or both are said (Fabi, 18.12.2026). The further filters still set it."""
+        if not self.corrupted_item and not self.both_corruptions.get():
+            return ""
+        return self._corruption_scope()
 
     def _item_states(self, parent):
         """Sanctified or fractured, only when the item says so; checked, the search keeps to the same state. The
@@ -967,7 +1772,7 @@ class TradeDialog:
                 continue
             color = (theme.accent if key == "sanctified" else self.FRACTURED if key == "fractured_item" else
                      self.CORRUPTED)
-            ttk.Checkbutton(badges, text=self.text(german, english), variable=self.state_filters[key],
+            ttk.Checkbutton(badges, text=self.terms(german, english, english), variable=self.state_filters[key],
                             command=self._query_changed,
                             style=self._check(self.panel, color, points=9, bold=True), cursor="hand2",
                             takefocus=False).pack(side="left", padx=(0, px(14)))
@@ -1059,7 +1864,7 @@ class TradeDialog:
                 if checked.get():
                     bounds = f"{lower.get().strip() or '…'}–{upper.get().strip() or '…'}"
                     parts.append(f"{self.text(german, english)} {bounds}")
-        parts.extend(self.text(german, english) for key, german, english in self.STATES
+        parts.extend(self.terms(german, english, english) for key, german, english in self.STATES
                      if key in self.state_filters and self.state_filters[key].get())
         return parts
 
@@ -1184,6 +1989,9 @@ class TradeDialog:
             self.league.set(season_league or self.available[0])
             if self.listing:
                 self._invalidate_results()
+        if self.open_search_waits:
+            self.open_search_waits = False
+            self.search_on_open()
 
 
     def _build_controls(self):
@@ -1201,21 +2009,49 @@ class TradeDialog:
         preset = market_preselected_totals(self.listing)
         for row in market_map_filters(self.listing):
             self._new_controls(replace(row, selected=row.id in preset), side="map", tier="")
+        # The DPS the weapon is compared by (physical, elemental or total) stands in for its damage lines.
+        compared = market_dps_choice(self.listing)
         for row in market_weapon_filters(self.listing):
-            covers = market_dps_covers(self.listing) if row.id == "dps" else ()
+            covers = market_dps_covers(self.listing) if row.id == compared else ()
             controls = self._new_controls(replace(row, selected=row.id in preset), side="weapon", tier="",
                                           covers=covers)
             if controls.checked.get():
                 self._stand_in(controls)
+        # The armour piece's total Armour, Evasion or Energy Shield, whichever lines give it: checked, it takes the
+        # place of those lines in the search.
+        for row in market_defence_filters(self.listing):
+            self._new_controls(replace(row, selected=row.id in preset), side="defence", tier="",
+                               covers=market_defence_covers(self.listing, row.id))
         for total in market_pseudo_totals(self.listing):
             controls = self._new_controls(replace(total.row, selected=total.row.id in preset), side="pseudo",
                                           tier="pseudo", total=total)
             if controls.checked.get():
                 self._stand_in(controls)
+        self._check_rolls()
         # Opened from a smaller view: the modifiers stay as they were chosen there.
         for controls in self.filter_rows:
             if controls.modifier.id in self.selection:
                 controls.checked.set(self.selection[controls.modifier.id])
+
+    def _check_rolls(self):
+        """A unique compares by its rolls in every view (Fabi, 18.12.2026): each line that rolls within a range is
+        checked and searched from the own roll less the tolerance of its range, a top roll at exactly its value; a
+        corrupted implicit is checked as well. Still one search: the lines are filters of it."""
+        self.rolls, self.unique_choice = {}, None
+        if not self.listing.unique:
+            return
+        from poe2_price_verdict import Selection, unique_search
+
+        rolls, corrupted = unique_search(self.listing)
+        if not rolls and not corrupted:
+            return
+        self.rolls, self.unique_choice = rolls, Selection(frozenset(rolls) | corrupted, frozenset(), {})
+        for controls in self.filter_rows:
+            if controls.modifier.id in self.unique_choice.checked:
+                controls.checked.set(True)
+            if (roll := rolls.get(controls.modifier.id)) is not None:
+                controls.roll = roll.value
+                self._set_bounds(controls)
 
     def selected_modifiers(self):
         return {controls.modifier.id: controls.checked.get() for controls in self.filter_rows}
@@ -1236,21 +2072,31 @@ class TradeDialog:
         self.mod_box = tk.Frame(parent, bg=self.panel)
         self.mod_box.pack(fill="x", pady=(0 if compact else px(3), 0))
         self.affix_sections = {}
+        self.item_caption = None
+        if compact:
+            # Below the totals, one caption over the item's own modifiers.
+            self.item_caption = self._compact_caption(self.mod_box, self.text("Mods des Items", "Item modifiers"))
         for key, german, english in self.SECTIONS:
             section = tk.Frame(self.mod_box, bg=self.panel)
-            # Each group opens with a labelled divider; the implicit only below DPS or totals (_arrange_sections).
-            section.heading = tk.Frame(section, bg=self.panel)
-            self._rule(section.heading, pady=(px(7), px(5)))
-            self._label(section.heading, self.text(german, english).upper(), bold=True, points=8,
-                        color=self.colors.muted).pack(anchor="w", pady=(0, px(2)))
-            if key != "implicit" and not compact:
-                section.heading.pack(fill="x")
+            if compact:
+                # A small caption without divider names each computed group; the item's lines share one caption.
+                section.heading = self._compact_caption(section, self.text(german, english))
+                if key in self.COMPUTED:
+                    section.heading.pack(fill="x")
+            else:
+                # Each group opens with a labelled divider; the implicit only below DPS or totals (_arrange_sections).
+                section.heading = tk.Frame(section, bg=self.panel)
+                self._rule(section.heading, pady=(px(7), px(5)))
+                self._label(section.heading, self.text(german, english).upper(), bold=True, points=8,
+                            color=self.colors.muted).pack(anchor="w", pady=(0, px(2)))
+                if key != "implicit":
+                    section.heading.pack(fill="x")
             section.rows = tk.Frame(section, bg=self.panel)
             section.rows.pack(fill="x")
             section.empty = tk.Frame(section, bg=self.panel)
             section.empty.pack(fill="x")
             self.affix_sections[key] = section
-        computed = ("map", "weapon", "pseudo")
+        computed = self.COMPUTED
         for controls in self.filter_rows:
             if controls.side not in computed:
                 self._draw_row(controls, self.affix_sections[controls.side].rows)
@@ -1286,13 +2132,54 @@ class TradeDialog:
     def _section_of(self, row):
         return self.affix_details.get(row.id, ("other", ""))[0]
 
+    def _compact_caption(self, parent, title):
+        """A small caption of a compact view's group: "SUMMEN (PSEUDO)", "MODS DES ITEMS"."""
+        caption = tk.Frame(parent, bg=self.panel)
+        self._label(caption, title.upper(), bold=True, points=8, color=self.colors.muted).pack(
+            side="left", pady=(self.px(6), self.px(2)))
+        return caption
+
+    def _covered_rows(self):
+        """The item's unchecked lines that a checked total, DPS or defence stands in for, in the order of the rows."""
+        covered = {ident for controls in self.filter_rows if controls.checked.get() for ident in controls.covers}
+        return tuple(controls for controls in self.filter_rows
+                     if controls.side not in self.COMPUTED and not controls.added and not controls.checked.get()
+                     and controls.modifier.id in covered)
+
+    def _mark_covered(self):
+        """The lines a checked total, DPS or defence counts stay in the list, muted, with a small "in Σ enthalten"
+        below their text: the search leaves them to the total. Checking one drops the total instead
+        (_checked_changed), so nothing filters twice (Fabi, 18.12.2026; before, a compact view folded them away)."""
+        if not self.affix_sections:
+            return
+        covered = {id(controls) for controls in self._covered_rows()}
+        px = self.px
+        for controls in self.filter_rows:
+            caption = controls.caption
+            if caption is None or not caption.winfo_exists() or controls.side in self.COMPUTED:
+                continue
+            inside = id(controls) in covered
+            caption.configure(fg=self.colors.muted if inside else self.theme.text)
+            tag = controls.covered_tag
+            if inside and (tag is None or not tag.winfo_exists()):
+                tag = controls.covered_tag = tk.Label(
+                    controls.tile, text=self.text("in Σ enthalten", "counted in Σ"),
+                    bg=mix_color(self.colors.muted, self.panel, .78), fg=self.colors.muted, bd=0, padx=px(5),
+                    pady=0, font=(self.family, 7, "bold"), cursor="hand2")
+                tag.bind("<Button-1>", lambda _, controls=controls: self._flip(controls))
+            if tag is not None and tag.winfo_exists():
+                if inside:
+                    tag.grid(row=2, column=2, sticky="w", pady=(px(1), px(1)))
+                else:
+                    tag.grid_remove()
+
     def _tier_text(self, tier):
         muted = self.colors.muted
         if type(tier) is int:
             return f"T{tier}", self.theme.text
         if tier in self.TIERS:
             color = self.CORRUPTED if tier == "corrupted" else self.theme.accent if tier == "sanctified" else muted
-            return self.text(*self.TIERS[tier]), color
+            return self.terms(*self.TIERS[tier], self.TIERS[tier][1]), color
         return ("–" if tier is None else ""), muted
 
     def _row_start(self, tile, checked, tier, art=None, *, fractured=False):
@@ -1316,19 +2203,36 @@ class TradeDialog:
         return toggle
 
     def _arrange_sections(self):
-        above = False
+        above = computed = False
+        caption = self.item_caption
+        if caption is not None:
+            caption.pack_forget()
+        shown = [key for key, _, _ in self.SECTIONS
+                 if self.affix_sections[key].rows.winfo_children() or self.affix_sections[key].empty.winfo_children()]
+        # A compact view names its groups only where totals and the item's own lines meet.
+        both = any(key in self.COMPUTED for key in shown) and any(key not in self.COMPUTED for key in shown)
         for key, _, _ in self.SECTIONS:
             section = self.affix_sections[key]
             section.pack_forget()
-            if section.rows.winfo_children() or section.empty.winfo_children():
+            if key in shown:
                 if key == "implicit" and self.section_headings:
                     # Right below the heading the implicit needs no caption; below DPS or totals it does.
                     if above:
                         section.heading.pack(fill="x", before=section.rows)
                     else:
                         section.heading.pack_forget()
+                if caption is not None:
+                    if key in self.COMPUTED:
+                        if both:
+                            section.heading.pack(fill="x", before=section.rows)
+                        else:
+                            section.heading.pack_forget()
+                    elif computed and both:
+                        caption.pack(fill="x")
+                        computed = False
                 section.pack(fill="x")
                 above = True
+                computed = computed or key in self.COMPUTED
 
     def _toggle_empty(self):
         self._render_empty_slots()
@@ -1416,7 +2320,9 @@ class TradeDialog:
                                  padx=px(7), pady=px(3), font=(self.family, 10), cursor="hand2")
                 label.pack(fill="x")
                 label.bind("<Button-1>", lambda _, row=row: choose(row))
-                label.bind("<Enter>", lambda _, position=position: mark(position))
+                # Only a moving mouse marks a suggestion: the list opening under a resting pointer sends <Enter>
+                # too, and Enter then took that row instead of the first (VM, 18.12.2026).
+                label.bind("<Motion>", lambda _, position=position: mark(position))
             mark(0)
             hints.grid(row=1, column=3, columnspan=3, sticky="ew", pady=(px(2), 0))
 
@@ -1475,14 +2381,14 @@ class TradeDialog:
         typing a word of an offer, and + takes a modifier over as a trade filter.
         """
         px, muted = self.px, self.colors.muted
-        outlook = reveal_outlook(self.listing, side, self.language)
+        outlook = well_pool(self.listing, side, self.language)
         holder = tk.Frame(parent, bg=self.panel)
         holder.pack(fill="x")
         tile = tk.Frame(holder, bg=self.panel)
         tile.pack(fill="x", pady=px(1))
         self._row_start(tile, None, "")
-        caption = (self.text("Entweihtes Präfix", "Desecrated prefix") if side == "prefix"
-                   else self.text("Entweihtes Suffix", "Desecrated suffix"))
+        caption = (self.terms("Entweihtes Präfix", "Desecrated Prefix", "Desecrated prefix") if side == "prefix"
+                   else self.terms("Entweihtes Suffix", "Desecrated Suffix", "Desecrated suffix"))
         self._label(tile, caption).grid(row=0, column=2, sticky="w")
         pool = tk.Frame(holder, bg=self.panel)
         self.veiled_pools[side] = state = SimpleNamespace(outlook=outlook, pool=pool, rows=[],
@@ -1498,18 +2404,22 @@ class TradeDialog:
             else:
                 pool.pack(fill="x", pady=(px(2), px(6)))
 
-        state.toggle = self._button(tile, self.text(f"Brunnen der Seelen ({len(outlook)})",
-                                                    f"Well of Souls ({len(outlook)})"), toggle)
+        state.toggle = self._button(tile, self.terms(f"Brunnen der Seelen ({len(outlook)})",
+                                                     f"Well of Souls ({len(outlook)})",
+                                                     f"Well of Souls ({len(outlook)})"), toggle)
         state.toggle.configure(image=self._caret(), compound="right", padding=(px(8), px(2)))
         state.toggle.grid(row=0, column=3, sticky="e", padx=(px(6), 0))
         pool.pack(fill="x", pady=(px(2), px(6)))
-        hint = self._label(pool, self.text(
+        hint = self._label(pool, self.terms(
             "Der Brunnen bietet 3 dieser Mods an. % ist die Chance, unter den 3 Angeboten zu sein "
-            "(normaler Knochen, ohne Omen). „Begehrt“ heißt: Käufer dieser Itemklasse suchen danach. "
-            "+ übernimmt den Mod als Handelsfilter.",
+            "(normaler Knochen, ohne Omen). „Wichtig“: steht in der Runbook-Liste wichtiger Mods dieser "
+            "Itemklasse, eine Faustregel ohne Marktprüfung. + übernimmt den Mod als Handelsfilter.",
+            "Der Well of Souls bietet 3 dieser Mods an. % ist die Chance, unter den 3 Angeboten zu sein "
+            "(normaler Knochen, ohne Omen). „Wichtig“: steht in der Runbook-Liste wichtiger Mods dieser "
+            "Itemklasse, eine Faustregel ohne Marktprüfung. + übernimmt den Mod als Handelsfilter.",
             "The well offers 3 of these modifiers. % is the chance to be among the 3 offers "
-            "(ordinary bone, no omen). “Sought after”: buyers of this item class look for it. "
-            "+ adds the modifier as a trade filter."), color=muted, points=9)
+            "(ordinary bone, no omen). “Key”: on the Runbook's list of key modifiers of this item class, a rule of "
+            "thumb not checked on the market. + adds the modifier as a trade filter."), color=muted, points=9)
         hint.pack(fill="x")
         self._wrap(hint)
         search = tk.Frame(pool, bg=self.panel)
@@ -1531,16 +2441,7 @@ class TradeDialog:
             title = self._label(line, entry["label"], color=self.theme.accent if entry.get("desirable") else None)
             title.grid(row=0, column=1, sticky="ew", padx=(px(4), 0))
             self._wrap(title)
-            details = " · ".join(f"T{tier['t']} {tier_values(tier['lines'])}".rstrip() for tier in entry["tiers"])
-            if entry.get("desirable"):
-                details = self.text("Begehrt", "Sought after") + " · " + details
-            if entry["desecrated"]:
-                details = self.text("Entweiht", "Desecrated") + " · " + details
-            if chance is None:
-                details += " · " + self.text("Gewicht unbekannt", "weight unknown")
-            note = self._label(line, details, color=muted, points=9)
-            note.grid(row=1, column=1, sticky="ew", padx=(px(4), 0))
-            self._wrap(note)
+            self._tier_rows(line, entry)
             if entry["trade"]:
                 add = self._button(line, "+", lambda row=entry["trade"]: self._add_affix(side.capitalize(), row))
                 add.configure(width=0, padding=(px(8), px(2)))
@@ -1554,11 +2455,120 @@ class TradeDialog:
             for line, _ in state.rows:
                 line.pack_forget()
             for line, entry in state.rows:
-                found = entry["search"] + (" begehrt sought after desirable" if entry.get("desirable") else "")
+                found = entry["search"] + (" wichtig key begehrt desirable" if entry.get("desirable") else "")
                 if all(word in found for word in words):
                     line.pack(fill="x", pady=(px(3), 0))
 
         state.query.trace_add("write", narrow)
+
+    def _tier_rows(self, line, entry):
+        """The tiers of one offer: folded, the best reachable tier in its colour; a click opens the table of tier,
+        value, item level and share, with the tiers the item level does not reach struck through (choice A)."""
+        px, muted = self.px, self.colors.muted
+        best, value, count, weakest = tier_summary(entry)
+        folded = tk.Frame(line, bg=self.panel, cursor="hand2")
+        folded.grid(row=1, column=1, sticky="ew", padx=(px(4), 0))
+        parts = [("▸", muted, False)]
+        if entry["desecrated"]:
+            parts.append((self.terms("Entweiht ·", "Desecrated ·", "Desecrated ·"), muted, False))
+        if entry.get("desirable"):
+            # A rule of thumb, no claim about buyers: nobody checked that on the market (Fabi, 19.12.2026).
+            parts.append((self.text("Wichtig ·", "Key ·"), self.theme.accent, False))
+        parts += [(self.text("beste Stufe", "best tier"), muted, False),
+                  (f"{best} {value}".rstrip(), tier_color(entry["tiers"][0]["t"]), True)]
+        if count > 1:
+            parts.append((self.text(f"· {count} Stufen bis {weakest}", f"· {count} tiers down to {weakest}"),
+                          muted, False))
+        if entry["chance"] is None:
+            parts.append((self.text("· Gewicht unbekannt", "· weight unknown"), muted, False))
+        labels = []
+        for text, color, bold in parts:
+            label = self._label(folded, text, color=color, points=9, bold=bold)
+            label.configure(cursor="hand2")
+            label.pack(side="left", padx=(0, px(4)))
+            labels.append(label)
+        table = tk.Frame(line, bg=self.panel)
+        table.columnconfigure(4, weight=1)
+        state = SimpleNamespace(every=False, folded=folded, table=table, caret=labels[0], cells=[])
+        line.tiers = state
+
+        def draw():
+            # As in the draft Fabi picked (17.12.2026): a ruled table with the tier's colour as a strip before each
+            # row, the share as a short bar, and the tiers above the item level dimmed and struck through.
+            for child in table.winfo_children():
+                child.destroy()
+            text = self.theme.text
+            rule, head_rule = mix_color(self.panel, text, .08), mix_color(self.panel, text, .16)
+            dim, dim_strip = mix_color(self.panel, text, .34), mix_color(self.panel, text, .2)
+            pad = (px(6), px(10))
+            heads = (self.text("Stufe", "Tier"), self.text("Wert", "Value"),
+                     self.text("ab Item-Stufe", "From item level"), self.text("Anteil", "Share"))
+            state.cells = [[]]
+            for column, head in enumerate(heads, start=1):
+                label = self._label(table, head, color=muted, points=8, bold=True)
+                label.grid(row=0, column=column, sticky="w", padx=pad, pady=(0, px(3)))
+                state.cells[0].append(label)
+            tk.Frame(table, bg=head_rule, height=1).grid(row=1, column=0, columnspan=5, sticky="ew")
+            for number, row in enumerate(tier_table(entry, every=state.every)):
+                at, locked = 2 + number * 2, row["locked"]
+                color = tier_color(row["t"])
+                strip = tk.Frame(table, bg=dim_strip if locked else color, width=px(3))
+                strip.grid(row=at, column=0, sticky="ns")
+                share = ("–" if row["share"] is None and locked else "?" if row["share"] is None
+                         else self._share(row["share"]))
+                level = f"{row['ilvl']} · {self.text('zu hoch', 'too high')}" if locked else row["ilvl"]
+                cells = [self._label(table, row["label"], color=dim if locked else color, points=9, bold=not locked),
+                         self._label(table, row["value"], color=dim if locked else None, points=9),
+                         self._label(table, level, color=dim if locked else None, points=9)]
+                holder = tk.Frame(table, bg=self.panel)
+                if row["share"] is not None and not locked:
+                    # The bar grows with the share: 12 % a short stub, all of it about four times as long.
+                    height = px(6)
+                    width = max(height, round(px(8) + px(72) * row["share"]))
+                    bar = tk.Canvas(holder, width=width, height=height, bg=self.panel, bd=0, highlightthickness=0)
+                    bar.create_line(height / 2, height / 2, width - height / 2, height / 2, width=height,
+                                    capstyle="round", fill=mix_color(self.panel, color, .82))
+                    bar.pack(side="left", padx=(0, px(5)))
+                percent = self._label(holder, share, color=dim if locked else muted, points=9)
+                percent.pack(side="left")
+                cells.append(percent)
+                for column, cell in enumerate(cells[:3], start=1):
+                    cell.grid(row=at, column=column, sticky="w", padx=pad, pady=px(3))
+                holder.grid(row=at, column=4, sticky="w", padx=pad, pady=px(3))
+                if locked:
+                    for cell in cells:
+                        cell.configure(font=(self.family, 9, "overstrike"))
+                tk.Frame(table, bg=rule, height=1).grid(row=at + 1, column=0, columnspan=5, sticky="ew")
+                state.cells.append(cells)
+                if len(row["tiers"]) > 1 and not locked:
+                    # The weak tiers share a row; a click lists each.
+                    for widget in (strip, holder, *holder.winfo_children(), *cells):
+                        widget.configure(cursor="hand2")
+                        widget.bind("<Button-1>", lambda _: expand())
+
+        def expand():
+            state.every = True
+            draw()
+
+        def toggle(_=None):
+            if table.winfo_manager():
+                table.grid_forget()
+                state.caret.configure(text="▸")
+            else:
+                draw()
+                table.grid(row=2, column=1, sticky="ew", padx=(px(4), 0), pady=(px(4), px(4)))
+                state.caret.configure(text="▾")
+
+        state.toggle = toggle
+        # The whole row opens the tiers, not only the small folded line (Fabi, 18.12.2026); + keeps its own click.
+        rows = [widget for widget in line.grid_slaves(row=0) if isinstance(widget, tk.Label)]
+        for widget in (line, folded, *labels, *rows):
+            widget.configure(cursor="hand2")
+            widget.bind("<Button-1>", toggle)
+
+    def _share(self, share):
+        number = "<1" if share < .005 else f"{share * 100:.0f}"
+        return number + (" %" if self.language != "en" else "%")
 
     def _add_affix(self, side, row):
         known = next((controls for controls in self.filter_rows if controls.modifier.id == row.id), None)
@@ -1604,11 +2614,18 @@ class TradeDialog:
         return controls
 
     def _checked_changed(self, controls):
-        """A row's box was clicked: a total stands in for its lines, any other row just changes the search."""
+        """A row's box was clicked: a total stands in for its lines. A line a checked total counts takes its place:
+        the total goes, so the stat is not filtered twice, and gives back its other lines. Any other row just
+        changes the search."""
         if controls.covers:
             self._total_toggled(controls)
-        else:
-            self._query_changed()
+            return
+        if controls.checked.get():
+            for total in [other for other in self.filter_rows if other is not controls and other.checked.get()
+                          and controls.modifier.id in other.covers]:
+                total.checked.set(False)
+                self._release(total, chosen=controls)
+        self._query_changed()
 
     def _flip(self, controls):
         """Toggle a modifier from a chip or a table heading."""
@@ -1616,7 +2633,7 @@ class TradeDialog:
         self._checked_changed(controls)
 
     def _row_text(self, row):
-        return (market_total_label(row, self.language) if row.group in ("pseudo", "weapon", "map")
+        return (market_total_label(row, self.language) if row.group in ("pseudo", "weapon", "defence", "map")
                 else _display_line(row.text, self.language))
 
     def _draw_row(self, controls, parent):
@@ -1634,7 +2651,7 @@ class TradeDialog:
         shown = self._row_text(row)
         key = row.id in self.key_rows
         cell = tk.Frame(tile, bg=self.panel) if key else tile
-        caption = self._label(cell, shown)
+        caption = controls.caption = self._label(cell, shown)
         caption.configure(cursor="hand2")
         caption.bind("<Button-1>", lambda _: toggle.invoke())
         if key:
@@ -1724,7 +2741,8 @@ class TradeDialog:
                 "implicit": self.text("Impl.", "Impl.")}.get(section, "")
 
     def _part_tier(self, tier):
-        return f"T{tier}" if type(tier) is int else self.text(*self.TIERS[tier]) if tier in self.TIERS else ""
+        return (f"T{tier}" if type(tier) is int else self.terms(*self.TIERS[tier], self.TIERS[tier][1])
+                if tier in self.TIERS else "")
 
     def _total_toggled(self, controls):
         """Checked, a pseudo total stands in for the lines it sums; unchecked, the lines it unchecked come back
@@ -1732,13 +2750,17 @@ class TradeDialog:
         if controls.checked.get():
             self._stand_in(controls)
         else:
-            kept = {ident for other in self.filter_rows if other is not controls and other.checked.get()
-                    for ident in other.covers}
-            for other in controls.replaced:
-                if other in self.filter_rows and other.modifier.id not in kept:
-                    other.checked.set(True)
-            controls.replaced = ()
+            self._release(controls)
         self._query_changed()
+
+    def _release(self, controls, chosen=None):
+        """An unchecked total gives back the lines it unchecked, unless another checked total still counts them."""
+        kept = {ident for other in self.filter_rows if other is not controls and other.checked.get()
+                for ident in other.covers}
+        for other in controls.replaced:
+            if other in self.filter_rows and other is not chosen and other.modifier.id not in kept:
+                other.checked.set(True)
+        controls.replaced = ()
 
     def _stand_in(self, controls):
         """A checked total unchecks the checked lines it stands in for and remembers them."""
@@ -1780,6 +2802,12 @@ class TradeDialog:
 
     def _set_bounds(self, controls):
         percent = controls.tolerance.get().strip() or self.tolerance.get()
+        if (roll := self.rolls.get(controls.modifier.id)) is not None:
+            from poe2_price_verdict import roll_bounds
+
+            lower, upper = roll_bounds(roll, percent)
+            self._write_bounds(controls, self._number(lower), "" if upper is None else self._number(upper))
+            return True
         try:
             lower, upper = market_trade_bounds(controls.modifier, percent)
         except ValueError:
@@ -1852,13 +2880,21 @@ class TradeDialog:
             selected = sum(controls.checked.get() for controls in self.filter_rows)
             count = f"{selected} / {len(self.filter_rows)}"
             self.count.configure(text=f"{count} " + self.text("Mods gewählt", "mods selected"))
+        self._mark_covered()
         self._filters_refreshed()
 
     def _filters_refreshed(self):
         """A view updates what names the chosen modifiers: chips, fold summaries, table headings."""
 
+    def _chosen_colors(self):
+        """Fill and line of what is chosen: the theme's dark blue, in the Buildschmiede colours #213245 with the line
+        #354a60 (Fabi, 18.12.2026: gold never as a fill, edge or ring)."""
+        theme = self.theme
+        active = getattr(theme, "active", "") or theme.control
+        return active, getattr(theme, "selection", "") or mix_color(active, theme.text, .14)
+
     def _chip(self, parent, controls, text=None):
-        """A modifier as a small toggle: gold when it is part of the search."""
+        """A modifier as a small toggle: blue when it is part of the search."""
         px = self.px
         chip = tk.Label(parent, text=text or self._row_text(controls.modifier), bd=0, padx=px(8), pady=px(2),
                         font=(self.family, 9), cursor="hand2", highlightthickness=1)
@@ -1871,10 +2907,9 @@ class TradeDialog:
         if not chip.winfo_exists():
             return
         colors = self.colors
-        ground = ground_of(chip.master)
         if checked:
-            chip.configure(bg=mix_color(colors.accent, ground, .78), fg=colors.text,
-                           highlightbackground=colors.accent, highlightcolor=colors.accent)
+            fill, line = self._chosen_colors()
+            chip.configure(bg=fill, fg=colors.text, highlightbackground=line, highlightcolor=line)
         else:
             chip.configure(bg=colors.field, fg=colors.muted, highlightbackground=self.looks.edge_soft(colors.field),
                            highlightcolor=self.looks.edge_soft(colors.field))
@@ -1892,6 +2927,8 @@ class TradeDialog:
             self._price_controls(parent)
         status_area = self.status_area = tk.Frame(parent, bg=self.panel)
         status_area.pack(fill="x", pady=(px(10) if title or prices else 0, 0))
+        # The market price of a currency item, above any listings a search adds (_draw_market).
+        self.market_box = tk.Frame(status_area, bg=self.panel)
         self.results = tk.Frame(status_area, bg=self.panel)
         self.results.pack(fill="x")
         self.message = self._label(status_area, self._initial_message(), color=self.colors.muted)
@@ -1913,7 +2950,8 @@ class TradeDialog:
         kinds = (("", "", ""), *self.CURRENCIES)
         for position, (ident, unit, german) in enumerate(kinds):
             art = build_icon(units, market_unit_art(unit), px(22)) if ident else None
-            title = self.text(german, unit) if ident else self.text("Alle", "All")
+            # The game's names of the orbs: in English in Hybrid as well (19.12.2026).
+            title = self.terms(german, unit, unit) if ident else self.text("Alle", "All")
             segment = "start" if position == 0 else "end" if position == len(kinds) - 1 else "middle"
             button = ttk.Button(units, text=title, image=art or "", compound="image" if art else "text",
                                 command=lambda ident=ident: self._pick_currency(ident), cursor="hand2",
@@ -1971,7 +3009,7 @@ class TradeDialog:
         footer = self._footer_bar()
         padding = (px(14), px(5))
         self.search_button = ttk.Button(footer, text=search or self.text("Angebote suchen", "Search listings"),
-                                        command=self._search_offers, style="Primary.Trade.TButton", cursor="hand2",
+                                        command=self._search_offers, style="Search.Trade.TButton", cursor="hand2",
                                         padding=padding)
         self.search_button.pack(side="right")
         if self.request_job is not None:
@@ -1985,7 +3023,7 @@ class TradeDialog:
                                              padding=padding)
             self.crafter_button.pack(side="right", padx=(0, px(8)))
         if count:
-            self.count = self._label(footer, color=self.colors.muted)
+            self.count = self._label(footer, color=self.colors.muted, points=self.FOOTER_POINTS)
             self.count.pack(side="left")
         return footer
 
@@ -1996,6 +3034,7 @@ class TradeDialog:
 
     def _invalidate_results(self):
         self.generation += 1
+        self.found_with = None
         self.next_cursor = None
         self.seen_offers.clear()
         self.offers.clear()
@@ -2067,14 +3106,22 @@ class TradeDialog:
             return
         if not self._open_browser(uri):
             return
+        self._remember_league(league)
+
+    def _remember_league(self, league):
+        """Keep the league for the next checks until the player picks another one. Only the trade button saved it,
+        so a league picked in the title fell back on every check (Terence, 19.12.2026: Hardcore each time)."""
+        league = trade_league_name(league)
         season = self.available[0] if trade_leagues.live and self.available else self.previous_season
-        if hasattr(self.app, "save_preferences") and (self.previous_league, self.previous_season) != (league, season):
-            try:
-                self.app.save_preferences(item_trade_league=league, **({"item_trade_season": season} if season else {}))
-            except OSError:
-                self._status(self.text("Die Liga konnte nicht gespeichert werden.", "Could not save the league."))
-            else:
-                self.previous_league, self.previous_season = league, season
+        if not league or not hasattr(self.app, "save_preferences") \
+                or (self.previous_league, self.previous_season) == (league, season):
+            return
+        try:
+            self.app.save_preferences(item_trade_league=league, **({"item_trade_season": season} if season else {}))
+        except OSError:
+            self._status(self.text("Die Liga konnte nicht gespeichert werden.", "Could not save the league."))
+        else:
+            self.previous_league, self.previous_season = league, season
 
     def _open_crafter(self):
         """The item in the crafting workbench on buildschmiede.de, as pasted there."""
@@ -2082,6 +3129,8 @@ class TradeDialog:
             self._open_browser(uri)
 
     def _open_browser(self, uri):
+        # The browser takes the focus: the window stays for the player to come back to.
+        self.browser_opened = monotonic()
         try:
             opened = webbrowser.open(uri)
         except webbrowser.Error:
@@ -2091,9 +3140,15 @@ class TradeDialog:
         return opened
 
 
-    def _search_offers(self, cursor=None):
+    def _search_offers(self, cursor=None, reason=None):
+        """One search at GGG, or with `cursor` the next listings of it. `reason` names it in the log."""
         if self.request_job is not None:
             return
+        # Started by hand while the search of the copied item waits for the league list: that one is this one.
+        self.open_search_waits = False
+        reason = reason or ("Mehr laden" if cursor else "Suchen-Knopf")
+        self.trade_searched = True
+        self._market_alone(False)
         if not getattr(self.app, "website_enabled", True):
             self._status(self.text("Website-Inhalte sind in den Optionen ausgeschaltet.",
                                    "Website content is turned off in settings."))
@@ -2120,7 +3175,7 @@ class TradeDialog:
         def load():
             # GGG's Trade API, asked from this computer; the website gives only the exchange rates.
             try:
-                outcome.put((fetch_trade_offers(league, query, cursor=cursor, rates=rates), None))
+                outcome.put((fetch_trade_offers(league, query, cursor=cursor, rates=rates, reason=reason), None))
             except TradeOfferError as error:
                 outcome.put((None, error))
             except (OSError, ValueError):
@@ -2136,13 +3191,19 @@ class TradeDialog:
             self.search_button.configure(state="normal")
             self.more.configure(state="normal")
             if generation != self.generation:
+                # Dropped by a change of league or filters on its way: the views show what that change left, not
+                # the search still running.
+                self._offers_changed()
                 return
+            if self.limit_job is None:
+                self._limit_tick()
             if error:
                 self._offer_error(error.code, error.retry_after)
                 return
             page = result
             outside = self._publish_offers(page, self._offer_levels(query),
                                            query["query"].get("status", {}).get("option", ""))
+            self.found_with = (league, query)
             self.next_cursor = page.next_cursor if page.next_cursor != cursor else None
             if self.next_cursor and self.SHOW_MORE:
                 self.more.pack(fill="x", pady=(self.px(5), 0))
@@ -2179,6 +3240,8 @@ class TradeDialog:
         if code == "expired":
             self.next_cursor = None
             self.more.pack_forget()
+        if code == "busy":
+            TradeLimitPopup.show(self, wait)
         if code == "busy" and wait:
             busy = self.text(f"GGG lässt gerade keine weitere Suche zu. Versuche es in {wait} s erneut.",
                              f"GGG allows no further search right now. Try again in {wait} s.")
@@ -2236,7 +3299,7 @@ class TradeDialog:
             details.append("Online" if offer.online else "Offline")
         return " · ".join(details)
 
-    def _price_label(self, parent, offer, *, points=10, icon=19):
+    def _price_label(self, parent, offer, *, points=10, icon=23):
         amount = self._label(parent, self._number(offer.amount), bold=True, points=points)
         if art := build_icon(parent, market_unit_art(offer.currency), self.px(icon)):
             amount.configure(image=art, compound="right", padx=self.px(4))
@@ -2341,6 +3404,9 @@ class TradeDialog:
             return
         self._close_preview()
         popup = self.preview = tk.Toplevel(self.window)
+        # Shown once at its size and place: mapped by the idle tasks below, it showed at its first measure (416x296)
+        # and jumped twice (round 2 of the night run 19.12.2026).
+        popup.withdraw()
         self.preview_card, self.preview_pinned = card, pinned
         popup.transient(self.window)
         if not pinned:
@@ -2381,6 +3447,24 @@ class TradeDialog:
         if (needed := popup.winfo_reqheight()) > height:
             top = min(row.winfo_rooty(), popup.winfo_screenheight() - needed - self.px(42))
             popup.geometry(f"{width}x{needed}{left:+d}{max(0, top):+d}")
+        settled = []
+
+        def on_screen(event):
+            # The card's header draws at its real width only (poe2_item_frame.ItemHeader), which Tk lays out once the
+            # window is mapped: a name on two lines took 4 pixels more on screen and cut the card's last line. Laid
+            # out then, the card grows to fit, in place.
+            if event.widget is not popup or settled:
+                return
+            settled.append(True)
+            popup.update_idletasks()
+            shown = popup.winfo_height()
+            if popup.winfo_exists() and (more := popup.winfo_reqheight()) > shown > 1:
+                top = min(row.winfo_rooty(), popup.winfo_screenheight() - more - self.px(42)) if row.winfo_exists() \
+                    else popup.winfo_rooty()
+                popup.geometry(f"{width}x{more}{left:+d}{max(0, top):+d}")
+
+        popup.bind("<Map>", on_screen, add="+")
+        popup.deiconify()
         if pinned:
             self.looks.dress(popup, caption=self.colors.bar)
 
@@ -2412,9 +3496,24 @@ class TradeDialog:
         if self.fit_job is None and self.window.winfo_ismapped():
             self.fit_job = self.window.after_idle(self._fit_height)
 
+    # True while _fit_to_content measures the content and sizes the window itself.
+    fitting = False
+
     def _fit_height(self):
         self.fit_job = None
+        if self.fitting:
+            return
         window, px = self.window, self.px
+        extra = self.body.winfo_reqheight() - self.canvas.winfo_height()
+        if extra <= 0:
+            # A window the player made smaller keeps its size: its content did not grow.
+            return
+        # The packer arranges in idle tasks of its own: read at once, the content's height fell short of its final
+        # one and the window grew twice (detailed view 784, 934, 1148 px; round 2 of the night run 19.12.2026).
+        # Settled first, one growth; a growth the settling queues waits meanwhile.
+        self._settle()
+        if not window.winfo_exists():
+            return
         extra = self.body.winfo_reqheight() - self.canvas.winfo_height()
         if extra <= 0:
             return
@@ -2427,13 +3526,54 @@ class TradeDialog:
                 # A window the player has not moved stays in the middle of the screen as it grows.
                 x, y = self.centered_at[0], self._centered_top(top, bottom, fitted)
                 self.centered_at = (x, y)
+                self._place_content(x, y, width, fitted)
             else:
                 y = max(top, min(y, bottom - fitted - px(40)))
-            place_window(window, x, y, width, fitted)
+                place_window(window, x, y, width, fitted)
+
+    def _opening_height(self, height):
+        """The height the window opens at, given its content's; a view may ask for more."""
+        return height
+
+    def _opening_left(self, left, right, width):
+        """Where the content opens: in the middle of the screen the HUD is on, wherever the HUD itself sits."""
+        return left + max(0, right - left - width) // 2
 
     def _centered_top(self, top, bottom, height):
-        # Centred, but never closer to the bottom than the actions need to stay clear of the taskbar.
-        return max(top, min(top + (bottom - top - height) // 2, bottom - height - self.px(40)))
+        """The top of the content: the window with its title bar centred, the title bar never above the screen and the
+        actions never closer to the bottom than they need to stay clear of the taskbar."""
+        title = self._frame_insets()[1]
+        frame = max(top, min(top + (bottom - top - height - title) // 2, bottom - height - title - self.px(40)))
+        return frame + title
+
+    def _frame_insets(self):
+        window = self.window
+        if window.winfo_ismapped():
+            origin = window_origin(window)
+            insets = (window.winfo_rootx() - origin[0], window.winfo_rooty() - origin[1])
+            # A window still on its way to the screen reports nonsense, a frame is never that wide; and before KWin
+            # has framed it, it reads as having none: a frame once seen stays.
+            if all(0 <= inset <= self.px(80) for inset in insets) and any(insets):
+                TradeDialog.frame_insets = insets
+        return TradeDialog.frame_insets
+
+    def _place_content(self, x, y, width, height):
+        """Puts the window's content at (x, y): geometry() places the frame around it."""
+        left, top = self._frame_insets()
+        place_window(self.window, x - left, y - top, width, height)
+
+    def _frame_settled(self, event=None):
+        """The first window of a session learns its frame only once it shows (KWin frames it a moment after it is
+        mapped, its Configure says so): it moves by that much, once."""
+        if (event is not None and event.widget is not self.window) or self.frame_fixed:
+            return
+        if self.centered_at is not None and (insets := self._frame_insets()) != self.placed_with:
+            # Once only: each move answers with a Configure of its own.
+            self.placed_with, self.frame_fixed = insets, True
+            _, top, _, bottom = self._work_area(self.window)
+            height = self.window.winfo_height()
+            self.centered_at = (self.centered_at[0], self._centered_top(top, bottom, height))
+            self._place_content(*self.centered_at, self.window.winfo_width(), height)
 
     def _moved_by_hand(self, event):
         # Moving or resizing happens with a mouse button held; from then on the window stays where it was put.
@@ -2443,7 +3583,8 @@ class TradeDialog:
     def _on_destroy(self, event):
         if event.widget is not self.window:
             return
-        for job in (self.league_job, self.request_job, self.fit_job):
+        for job in (self.league_job, self.request_job, self.fit_job, self.market_job, self.limit_job, self.leave_job,
+                    self.show_job):
             if job is not None:
                 self.window.after_cancel(job)
 
@@ -2463,16 +3604,64 @@ class TradeDialog:
         left, top, right, bottom = self._work_area(owner)
         width = min(px(self.WIDTH), max(1, right - left - px(20)))
         self.canvas.itemconfigure(self.contents, width=max(1, width - 2))
+        self.open_width = width
         window.update_idletasks()
         self.canvas.configure(height=max(px(self.MIN_VIEWPORT_HEIGHT), self.body.winfo_reqheight()))
         window.update_idletasks()
         # The content is placed, so the window takes its height from it rather than from Tk's request.
-        height = min(self.content.winfo_reqheight(), max(1, bottom - top - px(52)))
-        # Always in the middle of the screen the HUD is on, wherever the HUD itself sits.
-        x = left + max(0, right - left - width) // 2
+        height = min(self._opening_height(self.content.winfo_reqheight()), max(1, bottom - top - px(52)))
+        x = self._opening_left(left, right, width)
         y = self._centered_top(top, bottom, height)
         self.centered_at = (x, y)
-        window.geometry(f"{width}x{height}+{x}+{y}")
+        self.placed_with = left_in, top_in = self._frame_insets()
+        window.geometry(f"{width}x{height}+{x - left_in}+{y - top_in}")
         window.minsize(min(px(420), width), min(px(305), height))
+        window.bind("<Map>", self._frame_settled, add="+")
+        window.bind("<Configure>", self._frame_settled, add="+")
+        if self.SHOW_WHEN_READY:
+            self.show_job = window.after(self.SHOW_WAIT, self._reveal)
+            return
+        # Shown once what the opening starts right after this stands: the search a copied item starts by itself
+        # (search_on_open) puts its state into the window, in the Verdict a line and a price more, and the window
+        # grew by them on screen right after it showed (round 2 of the night run 19.12.2026).
+        self.show_job = window.after_idle(self._reveal_fitted)
+
+    def _reveal_fitted(self):
+        self.show_job = None
+        if not self.shown and self.window.winfo_exists():
+            # Only ever larger: an empty check keeps the room _show gives it (MIN_VIEWPORT_HEIGHT).
+            self._settle()
+            if self.window.winfo_exists() and self.body.winfo_reqheight() > float(self.canvas.cget("height")):
+                self._fit_to_content()
+        self._reveal()
+
+    def _settle(self):
+        """Lays the content out now; the window's own growth it queues waits meanwhile (_fit_height)."""
+        fitting, self.fitting = self.fitting, True
+        try:
+            self.window.update_idletasks()
+        finally:
+            self.fitting = fitting
+
+    def _reveal(self):
+        """Puts the window on screen, once: at once, or for SHOW_WHEN_READY once its content stands."""
+        if self.show_job is not None:
+            self.window.after_cancel(self.show_job)
+            self.show_job = None
+        window = self.window
+        if self.shown or not window.winfo_exists():
+            return
+        self.shown = True
         window.deiconify()
         self.looks.dress(window, caption=self.colors.bar)
+        if self.focus_on_show is not None:
+            self._take_focus()
+
+    def _take_focus(self):
+        focus, forced = self.focus_on_show
+        self.focus_on_show = None
+        if focus is not None and focus.winfo_exists():
+            if forced:
+                focus.focus_force()
+            else:
+                focus.focus_set()

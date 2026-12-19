@@ -39,10 +39,11 @@ class Tablet:
 class RitualSetup:
     waystone_mods: int = 6
     city: bool = False
-    industrial: bool = False
+    # History of the Precursors (1.0.0c): on City maps the choice "An additional Tablet may be used", with 25%
+    # reduced effect of explicit modifiers on tablets.
+    precursor: bool = False
     rite: bool = False
     tablets: tuple[Tablet, ...] = (Tablet(), Tablet(), Tablet(), Tablet())
-    area_level: int = 75
 
 
 @dataclass(frozen=True)
@@ -75,10 +76,10 @@ PRESETS = {
 
 
 def slot_count(setup):
-    """Regular slots come from the Waystone. Eligible City maps can add one."""
+    """Regular slots come from the Waystone. City maps add one with the History of the Precursors choice."""
     mods = setup.waystone_mods
     regular_slots = sum(mods >= threshold for threshold in (1, 3, 6))
-    city_slot = setup.industrial and setup.city and setup.area_level >= 75
+    city_slot = setup.precursor and setup.city
     return regular_slots + city_slot
 
 
@@ -315,11 +316,17 @@ def evaluate(setup, goal=None, atlas_data=None):
             "Gesperrte Slots zählen nicht. Prüfe die Waystone-Mods und die Map-Optionen.",
             "Locked slots do not apply. Check the Waystone modifiers and map options.",
         ))
-    if setup.industrial and (not setup.city or setup.area_level < 75):
+    if setup.precursor and not setup.city:
         notes.append((
-            "Industrielle Fortschritte gibt nur auf Stadtkarten ab Gebietsstufe 75 einen zusätzlichen Tafelplatz.",
-            "Industrial Improvements gibt nur auf City Maps ab Area Level 75 einen zusätzlichen Tablet-Slot.",
-            "Industrial Improvements adds a slot only on City maps at area level 75 or higher.",
+            "Die zusätzliche Tafel von „Geschichte der Wegbereiter“ gibt es nur auf Stadtkarten.",
+            "Das zusätzliche Tablet von History of the Precursors gibt es nur auf City Maps.",
+            "The extra tablet of History of the Precursors works on City maps only.",
+        ))
+    elif setup.precursor and available > 3:
+        notes.append((
+            "Mit der vierten Tafel wirken die expliziten Mods aller Tafeln 25 % schwächer.",
+            "Mit dem vierten Tablet wirken die Explicit Mods aller Tablets 25 % schwächer.",
+            "With the fourth tablet, explicit modifiers on all tablets have 25% reduced effect.",
         ))
     if ritual:
         notes.extend(_investment_notes(goal, tribute, cheaper, extra_rerolls, omen_chance, deferrals,

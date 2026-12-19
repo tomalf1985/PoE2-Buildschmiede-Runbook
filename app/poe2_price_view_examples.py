@@ -102,7 +102,7 @@ class _Example:
     on_detailed = None
     fitted = None
 
-    def _search_offers(self, cursor=None):
+    def _search_offers(self, cursor=None, reason=None):
         self.searched = True
         if getattr(self, "auto_job", None) is not None:
             self.window.after_cancel(self.auto_job)

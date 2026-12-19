@@ -44,7 +44,10 @@ MARKET_TYPES = {
     "PrecursorTablets": ("Vorläufertafeln", "Precursor Tablets", "Precursor Tablets"),
     "UniqueTablets": ("Einzigartige Tafeln", "Unique Tablets", "Unique Tablets"),
 }
-MARKET_START_TYPES = ("Currency", "Ritual", "Fragments", "LineageSupportGems", "Runes")
+# Nine categories and "Alle Kategorien" fill two rows of five on the start card (Fabi, 18.12.2026: four more, so
+# the second row is worth its room).
+MARKET_START_TYPES = ("Currency", "Ritual", "Fragments", "LineageSupportGems", "Runes",
+                      "Essences", "SoulCores", "PrecursorTablets", "Verisium")
 TABLET_TYPES = {"PrecursorTablets", "UniqueTablets"}
 MARKET_ICONS = {
     "Currency": "market_currency", "Ritual": "market_ritual",
@@ -102,10 +105,7 @@ FEATURED = {
     ),
     "Idols": ("Idol of the Martyr", "Idol of the Pharisee", "Idol of the Sycophant", "Idol of Ralakesh",
               "Idol of Oak", "Idol of Maxarius", "Wolf Idol", "Stag Idol", "Ox Idol"),
-    "Expedition": (
-        "Expedition Logbook", "Olroth's Crest of the Sun", "Vorana's Crest of the Scythe",
-        "Uhtred's Crest of the Chalice", "Medved's Crest of the Circle", "The Triskelion Reforged",
-    ),
+    "Expedition": ("Expedition Logbook", "The Triskelion Reforged", "Shattered Triskelion"),
     "Delirium": (
         "Ancient Concentrated Liquid Fear", "Ancient Concentrated Liquid Isolation",
         "Ancient Concentrated Liquid Suffering", "Ancient Potent Liquid Contempt",
@@ -117,9 +117,12 @@ FEATURED = {
         "Refined Neural Catalyst", "Refined Xoph's Catalyst", "Refined Tul's Catalyst",
         "Refined Esh's Catalyst", "Refined Uul-Netol's Catalyst", "Adaptive Catalyst",
     ),
+    # The rewards of the Runeshape Tome first: the Thaumaturgic Flux of the two top levels and Verisium.
     "Verisium": (
-        "Exceptional Verisium", "Liquid Verisium", "Verisium", "Revered Starlit Ore", "Venerable Starlit Ore",
-        "Transcendent Alloy", "The Runefather's Alloy", "The Runebinder's Alloy", "Perfect Flux",
+        "Thaumaturgic Flux (Level 20)", "Thaumaturgic Flux (Level 19)", "Perfect Flux", "Exceptional Verisium",
+        "Liquid Verisium", "Verisium", "Revered Starlit Ore", "Venerable Starlit Ore", "Transcendent Alloy",
+        "The Runefather's Alloy", "The Runebinder's Alloy", "Olroth's Crest of the Sun", "Vorana's Crest of the Scythe",
+        "Uhtred's Crest of the Chalice", "Medved's Crest of the Circle",
     ),
     "PrecursorTablets": (),
     "UniqueTablets": (),
@@ -133,6 +136,11 @@ MARKET_UNITS = {
 }
 EXTRA_MARKET_UNITS = ("Chaos Orb", "Orb of Annulment")
 REFRESH_SECONDS = 3600
+# How far apart the price stands of two markets of one league may be for one to borrow rows of the other
+# (BORROWED_ROWS): the website renews its categories at different times, and on 18.12.2026 Fabi's Omens stood 74
+# minutes behind his Expedition prices, so the Runeshape book had no price for Olroth's Saga. Each borrowed row keeps
+# its own market's price, converted with that market's rates.
+BORROW_SECONDS = 6 * 3600
 # Without any saved prices: five minutes between tries, spread by up to a minute per Runbook, so that many
 # Runbooks on a new league do not ask the website together while it has no data yet.
 EMPTY_RETRY_SECONDS = 300 + random.randrange(60)
@@ -395,15 +403,23 @@ def validate_leagues(data):
     return tuple(result.values())
 
 
+# "Stufe 19", "Lvl 19" and "Lv 19" find "(Level 19)" and the German "(Stufe 19)" alike.
+_LEVEL_WORD = re.compile(r"\b(?:stufe|lvl|lv)\b")
+
+
+def _level_words(text):
+    return _LEVEL_WORD.sub("level", text)
+
+
 def matching_rows(rows, query):
     if not query.strip():
         return rows
-    query = search_text(query)
+    query = _level_words(search_text(query))
     if not query:
         return ()
     matches = []
     for row in rows:
-        names = (search_text(row.label("en")), search_text(row.label("de")), search_text(row.id))
+        names = tuple(_level_words(search_text(name)) for name in (row.label("en"), row.label("de"), row.id))
         if any(query in name or all(term in name for term in query.split()) for name in names):
             matches.append((query not in names, row))
     return tuple(row for _, row in sorted(matches, key=lambda match: match[0]))
@@ -434,24 +450,60 @@ def _abyss_omen(name):
     return name.startswith("omen of ") and _market_catalogue().get(name, {}).get("currencyFamily") == "Abyss"
 
 
-def _with_abyss_omens(abyss, omens):
-    if abyss is None or omens is None or abyss.league_id != omens.league_id:
-        return abyss
-    if abs(abyss.timestamp - omens.timestamp) > REFRESH_SECONDS:
-        return abyss
-    names = {search_text(row.name) for row in abyss.rows}
+# Words of the Expedition items the Verisium market lists: Verisium, alloys, Starlit Ores, every flux (the Runeshape
+# Tome's Thaumaturgic Flux among them) and the Kalguuran crests.
+VERISIUM_WORDS = ("verisium", "alloy", "flux", "ore", "crest")
+
+
+def _verisium_item(name, family="Expedition"):
+    """Whether an item (by search_text name) belongs to the Verisium market. The Thaumaturgic Flux of levels 1 to 4
+    stands in another catalogue family, but is the same item."""
+    if family != "Expedition" and not name.startswith("thaumaturgic flux"):
+        return False
+    return any(term in name.split() for term in VERISIUM_WORDS)
+
+
+def _saga(name):
+    """Whether an item (by search_text name) is an Expedition Saga, such as Vorana's Saga."""
+    return name.endswith(" saga") and _market_catalogue().get(name, {}).get("currencyFamily") == "Expedition"
+
+
+# Markets that also list items poe.ninja files under another one: the Abyss market the Abyss Omens of the Omen market,
+# the Verisium market the fluxes of the Expedition market (the Thaumaturgic Flux the Runeshape Tome offers among them),
+# the Expedition market the Sagas poe.ninja lists among the Omens (17.12.2026; the Runeshape Tome offers them too).
+BORROWED_ROWS = {"Abyss": ("Ritual", _abyss_omen), "Verisium": ("Expedition", _verisium_item),
+                 "Expedition": ("Ritual", _saga)}
+
+
+def _with_borrowed_rows(market, source, belongs):
+    """`market` with the rows of `source` that `belongs` gives to it and it lacks itself, priced in its unit. Only from
+    the same league and a price stand at most BORROW_SECONDS apart."""
+    if market is None or source is None or market.league_id != source.league_id:
+        return market
+    if abs(market.timestamp - source.timestamp) > BORROW_SECONDS:
+        return market
+    names = {search_text(row.name) for row in market.rows}
     additions = []
-    for row in omens.rows:
+    for row in source.rows:
         name = search_text(row.name)
-        if name in names or not _abyss_omen(name):
+        if name in names or not belongs(name):
             continue
-        price = omens.quote(row, abyss.unit)
-        if price is None and (rate := abyss.rate(omens.unit)) is not None:
+        price = source.quote(row, market.unit)
+        if price is None and (rate := market.rate(source.unit)) is not None:
             price = row.value * rate if row.value is not None else None
         if price is not None:
             additions.append(replace(row, value=price))
             names.add(name)
-    return replace(abyss, rows=(*abyss.rows, *additions)) if additions else abyss
+    return replace(market, rows=(*market.rows, *additions)) if additions else market
+
+
+def with_borrowed_rows(category, snapshot, snapshots):
+    """The snapshot of `category` with the rows it borrows from another market (BORROWED_ROWS); `snapshots` holds the
+    loaded snapshots by category."""
+    if category not in BORROWED_ROWS:
+        return snapshot
+    source, belongs = BORROWED_ROWS[category]
+    return _with_borrowed_rows(snapshot, snapshots.get(source), belongs)
 
 
 def _offline_rows(category, highlights):
@@ -459,7 +511,7 @@ def _offline_rows(category, highlights):
         if item.get("kind") == "tablet" and category != "PrecursorTablets":
             continue
         family = item.get("currencyFamily")
-        is_verisium = family == "Expedition" and any(term in name.split() for term in ("verisium", "alloy", "flux", "ore"))
+        is_verisium = _verisium_item(name, family)
         include = (
             name in highlights
             or (category == "Ritual" and name.startswith("omen of "))
@@ -492,6 +544,100 @@ def market_category_for(name):
     return _market_category_index().get(search_text(name or ""), "")
 
 
+# The units a price check names a price in by itself, as players price. In 1.0 the Exalted Orb lost its worth (19.12.:
+# 1 Chaos Orb ≈ 14 Exalted Orbs, 1 Divine Orb ≈ 19 Chaos Orbs), so Fabi wants Chaos Orbs before large Exalted
+# amounts (19.12.2026): "bevor er 300 oder 5000 X nimmt, dann soll er in Chaos umwandeln", but never "0,01 Chaos".
+QUOTE_UNITS = ("Divine Orb", "Chaos Orb", "Exalted Orb")
+CHAOS, EXALTED = "Chaos Orb", "Exalted Orb"
+
+
+def readable_unit(values):
+    """The unit of `values` ({unit: price}) a price reads best in, the one rule of every price the price check
+    converts (Fabi, 19.12.2026): of QUOTE_UNITS the most valuable one the item is worth at least one of. Today's
+    rates make that Divine Orbs from one on, below that Chaos Orbs from one on ("21 Chaos", not "300 Ex"), below
+    that Exalted Orbs ("5 Ex", never "0,36 Chaos"). An item worth less than one of each reads in the unit that leaves
+    the largest number, 0.5 Exalted Orbs instead of 0.0001 Divine Orbs. Only the Exalted Orb itself, which no price
+    names in Exalted Orbs, can read below one Chaos Orb."""
+    usual = [(unit, values[unit]) for unit in QUOTE_UNITS if unit in values] or list(values.items())
+    whole = [pair for pair in usual if pair[1] >= 1]
+    return (min(whole, key=lambda pair: pair[1]) if whole else max(usual, key=lambda pair: pair[1]))[0]
+
+
+def readable_price(value, unit, rates):
+    """(value, unit) of a price in Exalted or Chaos Orbs as readable_unit writes it: 300 Exalted Orbs as 21 Chaos
+    Orbs, 0.5 Chaos Orbs as 7 Exalted Orbs. Any other currency stays as it is (a Divine price stays in Divine Orbs,
+    a Regal one in Regal Orbs), and so does every price without both rates. `rates` holds each currency's value in
+    any one unit, as market_exchange_rates gives it."""
+    pair = (EXALTED, CHAOS)
+    rates = rates or {}
+    if unit not in pair or not all(_number(rates.get(name), 1e-12) for name in pair):
+        return value, unit
+    values = {name: value if name == unit else value * rates[unit] / rates[name] for name in pair}
+    unit = readable_unit(values)
+    return values[unit], unit
+
+
+def readable_divines(divines, per_divine):
+    """(value, unit) of a price in Divine Orbs as readable_unit writes it; `per_divine` {unit: how many of it one
+    Divine Orb buys}, e.g. {"Exalted Orb": 271, "Chaos Orb": 19.2}. A unit without its rate is left out, so without
+    the Chaos rate the price reads in Divine or Exalted Orbs as before."""
+    values = {"Divine Orb": divines,
+              **{unit: divines * rate for unit, rate in (per_divine or {}).items() if _number(rate, 1e-12)}}
+    unit = readable_unit(values)
+    return values[unit], unit
+
+
+@dataclass(frozen=True)
+class MarketQuote:
+    """One item's price from the market prices, as the price check shows it instead of searching the Trade.
+    `values` holds its price in each unit of MARKET_UNITS the prices have a rate for, the item itself left out."""
+    category: str
+    row: MarketRow
+    value: float
+    unit: str
+    timestamp: int
+    values: tuple = ()
+
+    @property
+    def auto_unit(self):
+        return readable_unit(dict(self.values)) if self.values else self.unit
+
+    def priced_in(self, unit=None):
+        """The same price in `unit`; without one, or in a unit it has no rate for, in the one it reads best in."""
+        values = dict(self.values)
+        unit = unit if unit in values else self.auto_unit
+        return replace(self, unit=unit, value=values.get(unit, self.value))
+
+
+def market_item_key(name, level=None):
+    """(category, search key) of an item the market prices list by its name; an uncut gem by name and level
+    ("Uncut Skill Gem (Level 20)"). None for items the market does not price by name, such as tablets with their
+    modifiers."""
+    if level is not None and (category := market_category_for(f"{name} (Level {level})")):
+        return category, search_text(f"{name} (Level {level})")
+    category = market_category_for(name)
+    if not category or category in TABLET_TYPES:
+        return None
+    return category, search_text(name)
+
+
+def market_quote(snapshot, category, key):
+    """The price of the item `key` in the snapshot, in the unit it reads best in (readable_unit): a Divine Orb in
+    Chaos Orbs, a rune worth 0.12 Divine Orbs in Chaos Orbs, a scroll in Exalted Orbs. None while the snapshot lacks
+    the item."""
+    if snapshot is None:
+        return None
+    row = next((row for row in snapshot.rows if not row.variant and search_text(row.name) == key), None)
+    if row is None or not _number(row.value, 1e-12):
+        return None
+    values = {unit: value for unit in MARKET_UNITS
+              if search_text(unit) != key and (value := snapshot.quote(row, unit)) is not None}
+    if not any(unit in values for unit in QUOTE_UNITS):
+        return None
+    unit = readable_unit(values)
+    return MarketQuote(category, row, values[unit], unit, snapshot.timestamp, tuple(values.items()))
+
+
 def market_rows(category, snapshot, query, *, show_all=False):
     priority = {search_text(name): rank for rank, name in enumerate(FEATURED[category])}
     known = {(row.id if category in TABLET_TYPES else search_text(row.name)): row
@@ -504,6 +650,9 @@ def market_rows(category, snapshot, query, *, show_all=False):
                 known.setdefault(name, row)
     if category == "Ritual":
         known = {name: row for name, row in known.items() if name.startswith("omen of ")}
+    elif category == "Expedition":
+        # poe.ninja lists the fluxes under Expedition; they have their place in the Verisium market.
+        known = {name: row for name, row in known.items() if not _verisium_item(name)}
     ranked = sorted(known.values(), key=lambda row: (
         priority.get(search_text(row.name), len(priority)), -row.volume, row.name.casefold()
     ))
@@ -547,8 +696,11 @@ def market_search_entries(category, snapshot, language):
         if record.get("kind") == "currency" or (record.get("kind") == "tablet" and category == "PrecursorTablets"):
             scopes.update(item_scopes(record["kind"], record, complete=True))
         league = item_league(record.get("kind"), record) if record else category_league
+        # "Thaumaturgic Flux Stufe 19" and "Flussmittel Level 19" find the level of a gem flux in either language.
+        levels = tuple({english.replace("(Level ", "(Stufe "), german.replace("(Stufe ", "(Level ")} - {english, german})
         entries.append(make("market", f"{prefix} · {row.label(language)}", (category, english),
-                            aliases=(german, english, record.get("de"), f"Marktpreis {german}", f"price {english}"),
+                            aliases=(german, english, record.get("de"), f"Marktpreis {german}", f"price {english}",
+                                     *sorted(levels)),
                             favorite_ref=("market", category, row.id), scopes=scopes, artwork=market_art(row), league=league))
     return tuple(entries)
 
@@ -601,7 +753,8 @@ class MarketStore:
                 if snapshot and (snapshot.league_id == league if league else
                                  market_active_league((MarketLeague(snapshot.league_id, snapshot.league),))):
                     snapshots[category] = snapshot
-        snapshots["Abyss"] = _with_abyss_omens(snapshots.get("Abyss"), snapshots.get("Ritual"))
+        snapshots.update({category: with_borrowed_rows(category, snapshots.get(category), snapshots)
+                          for category in BORROWED_ROWS})
         for category in MARKET_TYPES:
             yield from market_search_entries(category, snapshots.get(category), language)
 
@@ -649,10 +802,11 @@ class MarketStore:
                 state = replace(state, snapshot=_add_currency_rates(snapshot, currency.snapshot))
             if needs_rate and currency.status == "loading" and state.snapshot.rate(unit) is None:
                 state = replace(state, status="loading")
-        if category == "Abyss" and snapshot:
-            omens = self.get("Ritual", online=online, league=snapshot.league_id, current=current, refresh=refresh)
-            snapshot = _with_abyss_omens(state.snapshot, omens.snapshot)
-            state = replace(state, snapshot=snapshot, status="loading" if omens.status == "loading" else state.status)
+        if category in BORROWED_ROWS and snapshot:
+            source, belongs = BORROWED_ROWS[category]
+            lender = self.get(source, online=online, league=snapshot.league_id, current=current, refresh=refresh)
+            snapshot = _with_borrowed_rows(state.snapshot, lender.snapshot, belongs)
+            state = replace(state, snapshot=snapshot, status="loading" if lender.status == "loading" else state.status)
         return state
 
     def get_leagues(self, *, online, refresh=False):

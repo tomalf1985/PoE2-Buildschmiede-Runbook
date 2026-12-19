@@ -2,10 +2,12 @@
 values of the chosen modifiers. Plain data, no Tk."""
 
 from dataclasses import dataclass
+import math
 import re
 
 from poe2_item_actions import (market_default_filters, market_map_filters, market_pseudo_totals, market_trade_bounds,
                                market_weapon_filters, trade_item)
+from poe2_market import readable_price
 
 # Short names of the usual price currencies; the icon beside them shows which orb it is.
 SHORT_UNITS = {"Exalted Orb": ("Erhabene", "Exalted"), "Divine Orb": ("Göttliche", "Divine"),
@@ -28,7 +30,9 @@ SHORT_LENGTH = 26
 
 
 def short_label(text, limit=SHORT_LENGTH):
-    """A modifier without its numbers and filler words, cut to `limit` characters: chips and table headings."""
+    """A modifier without its numbers and filler words, cut to `limit` characters: chips and table headings. The
+    roll range of advanced text goes, too: "+11(10-13)% to Chaos Resistance" is "Chaos Resistance"."""
+    text = re.sub(r"\(-?\d[\d.,]*--?\d[\d.,]*\)", "", text)
     words = [SHORTER.get(word, word) for word in re.sub(r"[+-]?\d+(?:[.,]\d+)?\s*%?", " ", text).split()
              if word.casefold().strip("()") not in FILLER and word not in ("%", "+", "-", "–")]
     label = " ".join(words).rstrip(":") or text
@@ -36,25 +40,31 @@ def short_label(text, limit=SHORT_LENGTH):
 
 
 def unit_label(currency, language):
+    """The short name of a currency: German only in German, Hybrid names it as the game does in English."""
     names = SHORT_UNITS.get(currency)
-    return names[language == "en"] if names else currency
+    return names[language != "de"] if names else currency
 
 
 def price_text(value, language):
-    """A price as players write it: whole numbers from 10, one decimal below, two below 1."""
+    """A price as players write it: whole numbers from 10, one decimal below, two below 1; below 0.1 two digits
+    that are not zero, so a scroll worth 0.0126 Exalted Orbs reads 0.013 instead of 0.01."""
     if value >= 10:
         text = f"{round(value):d}"
     elif value >= 1:
         text = f"{round(value, 1):g}"
-    else:
+    elif value >= .1 or value <= 0:
         text = f"{round(value, 2):g}"
+    else:
+        text = f"{value:.{1 - math.floor(math.log10(value))}f}".rstrip("0")
     return text.replace(".", ",") if language != "en" else text
 
 
 @dataclass(frozen=True)
 class PriceSummary:
-    """The listings' prices in the currency of the cheapest one. `values` holds each listing's price in list order,
-    None where it cannot be compared (another currency without exchange rates)."""
+    """The listings' prices in the currency of the cheapest one; with exchange rates an Exalted price worth a Chaos
+    Orb or more in Chaos Orbs (poe2_market.readable_price, Fabi 19.12.2026: "21 Chaos", not "300 Ex"). `values`
+    holds each listing's price in list order, None where it cannot be compared (another currency without exchange
+    rates)."""
     count: int
     amount: float
     currency: str
@@ -86,8 +96,9 @@ def _rate(rates, currency):
 def summarize_prices(prices, rates=None):
     """A PriceSummary of (amount, currency) per listing, or None without a usable price.
 
-    With exchange rates all listings in a currency with a rate compare; without them only those in the first
-    listing's currency."""
+    With exchange rates all listings in a currency with a rate compare, and the summary names them in the unit the
+    cheapest one reads best in (readable_price); without them only those in the first listing's currency, as
+    listed."""
     prices = [(float(amount), currency) for amount, currency in prices
               if type(amount) in (int, float) and amount > 0 and currency]
     if not prices:
@@ -95,9 +106,11 @@ def summarize_prices(prices, rates=None):
     worth = [amount * rate if (rate := _rate(rates, currency)) else None for amount, currency in prices]
     if any(value is not None for value in worth):
         cheapest = min((index for index, value in enumerate(worth) if value is not None), key=worth.__getitem__)
-        amount, currency = prices[cheapest]
+        amount, currency = readable_price(*prices[cheapest], rates)
         unit = worth[cheapest] / amount
-        values = tuple(None if value is None else value / unit for value in worth)
+        # A listing in the summary's own currency keeps its amount as listed, without rounding errors.
+        values = tuple(None if value is None else listed if kind == currency else value / unit
+                       for value, (listed, kind) in zip(worth, prices))
     else:
         currency = prices[0][1]
         values = tuple(amount if unit == currency else None for amount, unit in prices)

@@ -408,6 +408,10 @@ LOCATION = {
     "resolved_path": "",
     "last_log_time": "",
     "recent_zones": (),
+    # The areas entered live since the game's login with their wall-clock time and kind ("map" in the endgame), for
+    # the hideout's choice of its block (Fabi, 18.12.2026), and when that login was seen.
+    "zone_trail": (),
+    "session_seen": None,
     "area_level": None,
     "character_level": None,
     "manual_level": None,
@@ -438,7 +442,8 @@ def set_location_config(payload):
         LOCATION["message"] = "Suche nach dem Spiel-Log." if settings["enabled"] else "Gebietserkennung ist ausgeschaltet."
         LOCATION["resolved_path"] = ""
         LOCATION["zone"] = ""
-        LOCATION.update(last_log_time="", recent_zones=(), area_level=None, character_level=None)
+        LOCATION.update(last_log_time="", recent_zones=(), zone_trail=(), session_seen=None, area_level=None,
+                        character_level=None)
         LOCATION["atlasLocation"] = {"kind": "", "entry": ""}
 
 
@@ -667,8 +672,16 @@ def _record_zone(settings, path, event, status, endgame_entered, level_values, *
             for observed in observations:
                 if observed.zone and (not recent_zones or _zone_key(recent_zones[-1]) != _zone_key(observed.zone)):
                     recent_zones.append(observed.zone)
+            now = time.time()
+            trail = [] if session_changed or area_events is None else list(LOCATION["zone_trail"])
+            for observed in area_events or ():
+                if observed.zone and (not trail or _zone_key(trail[-1][2]) != _zone_key(observed.zone)):
+                    trail.append((now, observed.kind, observed.zone))
+            if session_changed:
+                LOCATION["session_seen"] = now
             LOCATION.update(
                 recent_zones=tuple(recent_zones[-4:]),
+                zone_trail=tuple(trail[-40:]),
                 status=status,
                 zone=event.zone,
                 area_id=event.area_id,
@@ -906,20 +919,23 @@ class RaceHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def send_hud_picture(self):
-        """The HUD for the OBS browser source /hud-overlay.html, with its place on the monitor."""
-        picture = hud_stream.STREAM.picture()
+    def send_hud_picture(self, key=None):
+        """A Runbook window for the OBS browser source /hud-overlay.html, with its place on the monitor.
+
+        The page names the window (`?window=`) and gets the number of its picture. Without a name it is the HUD
+        with the frame number, as a page loaded before pop-ups came along asks for it."""
+        picture = hud_stream.STREAM.picture(key or hud_stream.HUD)
         if picture is None:
             self.send_response(204)
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             return
-        ident, data, placement, screen = picture
+        frame, number, data, placement, screen = picture
         self.send_response(200)
         self.send_header("Content-Type", "image/png")
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
-        self.send_header("X-Frame-Id", str(ident))
+        self.send_header("X-Frame-Id", str(number if key else frame))
         self.send_header("X-Hud-Rect", ",".join(map(str, placement)))
         self.send_header("X-Hud-Screen", ",".join(map(str, screen)))
         self.end_headers()
@@ -965,7 +981,7 @@ class RaceHandler(BaseHTTPRequestHandler):
             self.send_json(hud_stream.STREAM.info())
             return
         if path == "/api/hud-frame.png":
-            self.send_hud_picture()
+            self.send_hud_picture(parse_qs(urlparse(self.path).query).get("window", [None])[0])
             return
 
         relative = path.lstrip("/")

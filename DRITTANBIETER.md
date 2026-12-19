@@ -14,8 +14,17 @@ Spielbegriffe, Spieldaten sowie die Grafiken für Gegenstände, Gemmen, Passivba
 | [PathOfExile_Translated](https://github.com/gw1108/PathOfExile_Translated/tree/0b5e587d69b433cfe277f5689876951fd1beff47/dist/poe2) | Sprachdaten, extrahiert über RePoE (Stand 4.5.4.3) | MIT, siehe unten |
 | [RePoE](https://github.com/repoe-fork/repoe) | Werkzeug, mit dem die Sprachdaten aus dem Spielclient extrahiert wurden. Die Daten selbst gehören Grinding Gear Games. | siehe Repository |
 | [PoE2DB](https://poe2db.tw/) | Deutsche und englische Spieltexte zum Abgleich, Belegquelle der Mechanik-Links | öffentlich abrufbare Daten, Quellenangabe |
+| [PoE2DB](https://poe2db.tw/us/), Schätzungen von Krakenbul (Prohibited Library) | Geschätzte Mod-Gewichte von 1.0 in der Crafting-Werkbank (`app/poe2_crafting_bench.json.gz`, Tiers mit `"source": "poe2db"`), von uns den Mods des Spielclients zugeordnet | [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/), siehe unten |
 | [PoE2Wiki](https://www.poe2wiki.net/) | Belegquelle der Mechanik-Links | Verlinkung |
 | [Path of Exile Trade](https://www.pathofexile.com/trade2) | Handelsligen und Handelsdefinitionen | offizielle Schnittstelle |
+
+### Mod-Gewichte der Crafting-Werkbank
+
+Wie wahrscheinlich ein Mod rollt, veröffentlicht Grinding Gear Games nicht, und in den Spieldateien steht es nicht. Die Crafting-Werkbank nutzt dafür die Schätzungen, die PoE2DB für 1.0 zeigt. Sie stammen von Krakenbul (Prohibited Library) und stehen unter der Lizenz Creative Commons Namensnennung – Nicht kommerziell – Weitergabe unter gleichen Bedingungen 3.0 (CC BY-NC-SA 3.0).
+
+- Die Buildschmiede hat die Werte aufbereitet: Sie sind den Mods des Spielclients 1.0 zugeordnet (`tools/import_poe2db_weights.py`). Wo PoE2DB keine Schätzung hat, nutzt die Werkbank andere Werte oder keine.
+- Die Lizenz gilt nur für diese Gewichte, also für die Tiers mit `"source": "poe2db"` in `app/poe2_crafting_bench.json.gz`, nicht für die übrigen Daten oder den Code der Buildschmiede. Wer diese Gewichte weitergibt, muss sie unter derselben Lizenz und nicht kommerziell weitergeben.
+- Die Werkbank nennt Quelle und Lizenz unter jedem Item, dessen Mod-Pool diese Gewichte enthält.
 
 ## Inhalte von Creatorn
 

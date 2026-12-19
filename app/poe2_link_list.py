@@ -1,13 +1,15 @@
-"""Link list (design A1): the targets of an article as rows in one card.
+"""Link list (Design C): the targets of an article as round pills in a row that wraps.
 
-Runbook rows read in gold and end in ›, web rows in the body ink and end in ↗. Each row keeps a
+Runbook pills read in gold, carry their sign in a disc and end in ›, web pills in the body ink end in ↗. Each row keeps a
 real button with the plain title, so keyboard focus, invoke() and caption lookups stay unchanged.
 """
 
 import tkinter as tk
 from urllib.parse import urlsplit
 
+from poe2_overlay_controls import FlowRow
 from poe2_overlay_theme_art import mix_color
+from poe2_round_art import PILL_RADIUS, disc_icon
 
 ICON_SIZE = 20
 WEB_ICONS = {"buildschmiede.de": "brand", "www.buildschmiede.de": "brand"}
@@ -19,13 +21,15 @@ def web_icon(url):
 
 
 class LinkList:
-    def __init__(self, window, parent, *, external=False):
+    def __init__(self, window, parent, *, external=False, stacked=False):
         self.window = window
         self.external = external
-        theme, px = window.theme, window.layout.px
-        self.surface = window.card_shell(parent, border=theme.edge, radius=px(9), inset=px(2))
-        self.fill = self.surface.fill
-        self.hover = mix_color(self.fill, theme.text, .07)
+        px = window.layout.px
+        self.fill = parent.cget("bg")
+        # stacked: one link under the other, each as wide as its name (Fabi, 18.12.2026: the map page's web links
+        # beside the map index).
+        self.stacked = stacked
+        self.surface = tk.Frame(parent, bg=self.fill) if stacked else FlowRow(parent, bg=self.fill, gap=px(5))
         self.rows = []
 
     # The lexicon packs, hides and checks its link rows like any other container.
@@ -41,56 +45,52 @@ class LinkList:
 
     def add(self, title, action, *, icon="", art="", subtitle=""):
         window, theme, px = self.window, self.window.theme, self.window.layout.px
-        fill = self.fill
-        body = self.surface.body
-        if self.rows:
-            tk.Frame(body, bg=mix_color(fill, theme.edge, .75), height=max(1, px(1))).pack(fill="x", padx=px(8))
-        muted = mix_color(theme.text, fill, .38)
-        ink = theme.text if self.external else theme.accent
-        row = tk.Frame(body, bg=fill, cursor="hand2")
+        # Colour B (Fabi, 18.12.2026): every link a button in the Buildschmiede's dark blue, without a frame.
+        active = theme.active
+        muted = mix_color(theme.text, active, .38)
+        ink = theme.text
+        pill = window.card_shell(self.surface, bg=self.fill, fill=active, border=active,
+                                 radius=px(PILL_RADIUS + 2), inset=px(1), border_inset=0)
+        fill = pill.fill
+        row = tk.Frame(pill.body, bg=fill, cursor="hand2")
         row.pack(fill="x")
-        glyph = tk.Label(row, text="↗" if self.external else "›", bg=fill, fg=muted if self.external else theme.accent,
-                         font=window.ui_font(10 if self.external else 13, "bold"), bd=0, padx=0, pady=0, cursor="hand2")
-        glyph.pack(side="right", padx=(px(6), px(9)))
+        glyph = tk.Label(row, text="↗" if self.external else "›", bg=fill, fg=muted if self.external else theme.text,
+                         font=window.ui_font(9 if self.external else 12, "bold"), bd=0, padx=0, pady=0, cursor="hand2")
+        glyph.pack(side="right", padx=(0, px(9)))
         picture = None
-        if icon or art:
+        if not self.external and (icon or art):
             picture = tk.Label(row, bg=fill, bd=0, padx=0, pady=0, cursor="hand2")
-            window._set_hud_icon(picture, icon or "lookup", window._icon_pixels(ICON_SIZE),
-                                 muted if self.external else theme.accent, artwork=art)
-            picture.pack(side="left", padx=(px(8), 0), pady=px(4))
-        texts = tk.Frame(row, bg=fill, width=1, cursor="hand2")
+            from poe2_overlay_base import HUD_ICON_ART  # the base imports the lexicon, which imports this
+            ref, fallback = HUD_ICON_ART.get(icon or "lookup", ("", icon or "lookup"))
+            image = disc_icon(picture, window._icon_pixels(ICON_SIZE), art=art or ref or None, glyph=fallback,
+                              color=theme.accent, ground=mix_color(theme.control, "#000000", .3),
+                              edge=mix_color(theme.control, theme.accent, .45))
+            picture.configure(image=image)
+            picture.icon = image
+            picture.pack(side="left", padx=(px(4), 0), pady=px(2))
+        texts = tk.Frame(row, bg=fill, cursor="hand2")
         texts.pack(side="left", fill="x", expand=True)
         button = window.small_button(texts, title, action)
-        button.configure(anchor="w", justify="left", width=1, bd=0, relief="flat", overrelief="flat",
-                         padx=px(8), pady=px(5) if not subtitle else px(4), highlightthickness=0,
-                         font=window.ui_font(10, "bold" if not self.external else "normal"),
-                         bg=fill, fg=ink, activebackground=self.hover, activeforeground=ink)
+        button.configure(anchor="w", justify="left", bd=0, relief="flat", overrelief="flat",
+                         padx=px(6 if picture else 9), pady=px(3), highlightthickness=0,
+                         font=window.ui_font(9, "bold"), wraplength=max(1, window.layout.width - px(90)),
+                         bg=fill, fg=ink, activebackground=window._card_surface(mix_color(active, theme.text, .12)),
+                         activeforeground=ink)
         button.pack(fill="x")
-        parts = [row, glyph, texts, button] + ([picture] if picture else [])
+        parts = [row, glyph, texts] + ([picture] if picture else [])
         if subtitle:
-            note = tk.Label(texts, text=subtitle, width=1, anchor="w", justify="left", bg=fill, fg=muted,
-                            font=window.ui_font(9), bd=0, padx=px(8), pady=0, cursor="hand2")
-            note.pack(fill="x", pady=(0, px(5)))
+            note = tk.Label(texts, text=subtitle, anchor="w", justify="left", bg=fill, fg=muted,
+                            font=window.ui_font(8), bd=0, padx=px(9), pady=0, cursor="hand2",
+                            wraplength=max(1, window.layout.width - px(90)))
+            note.pack(fill="x", pady=(0, px(3)))
             parts.append(note)
             button.link_subtitle = note
-        button.link_row, button.link_glyph = row, glyph
-
-        def paint(color):
-            for part in parts:
-                part.configure(bg=color)
-            button.configure(activebackground=color)
-
-        def fit(event):
-            wrap = max(1, event.width - 2 * px(8))
-            for part in parts[3:]:
-                if part is not picture and part.winfo_pixels(part.cget("wraplength")) != wrap:
-                    part.configure(wraplength=wrap)
-
+        button.link_row, button.link_glyph, button.link_pill = row, glyph, pill
         for part in parts:
-            part.bind("<Enter>", lambda _event: paint(self.hover), add="+")
-            part.bind("<Leave>", lambda _event: paint(fill), add="+")
-            if part is not button:
-                part.bind("<ButtonRelease-1>", lambda _event: button.invoke(), add="+")
-        texts.bind("<Configure>", fit)
+            part.bind("<ButtonRelease-1>", lambda _event: button.invoke(), add="+")
+        pill.activate(button)
+        if self.stacked:
+            pill.pack(anchor="w", pady=(0 if not self.rows else px(4), 0))
         self.rows.append(button)
         return button
+

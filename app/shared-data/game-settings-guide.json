@@ -95,6 +95,18 @@
           }
         },
         {
+          "label": {"de": "Geteilte Kugel für Leben und Energieschild", "en": "Split Life and Energy Shield Orb"},
+          "menu_de": ["HUD", "Geteilte Kugel für Leben und Energieschild"],
+          "menu_en": ["HUD", "Split Life and Energy Shield Orb"],
+          "keywords": ["Energieschild", "Energy Shield", "ES", "Leben", "Life", "Lebenskugel", "Life Orb", "Split Orb", "Kugel teilen", "getrennt anzeigen"],
+          "recommendation": {"de": "Ein", "en": "On"},
+          "recommendation_note": {
+            "de": "Die Kugel für Leben teilt sich in zwei Hälften und zeigt Leben und Energieschild getrennt an. So siehst du sofort, ob nur dein Energieschild fällt oder schon dein Leben. Das hilft vor allem, wenn dein Build beides nutzt.",
+            "hybrid": "Der Life Orb teilt sich in zwei Hälften und zeigt Life und Energy Shield getrennt an. So siehst du sofort, ob nur dein Energy Shield fällt oder schon dein Life. Das hilft vor allem, wenn dein Build beides nutzt.",
+            "en": "The life orb splits into two halves and shows Life and Energy Shield separately. You see at once whether only your Energy Shield is dropping or your Life as well. This helps most when your build uses both."
+          }
+        },
+        {
           "label": {"de": "Minikarte anzeigen", "en": "Show Corner Map"},
           "menu_de": ["Karte", "Minikarte anzeigen"],
           "menu_en": ["Map", "Show Corner Map"],

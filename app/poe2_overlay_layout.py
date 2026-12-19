@@ -20,6 +20,10 @@ VERTICAL_HUD_MIN_HEIGHT = 54
 VERTICAL_COMPACT_SHARE = .28
 SECOND_MONITOR_DEFAULT_SIZE = (680, 520)
 SECOND_MONITOR_CONTENT_SCALE = 1.15
+# Text and icons a size closer to the game's own (Dom and Fabi, 18.12.2026: hard to read before). The user's HUD
+# scale still applies on top; spacing in px stays, so the bigger text fills the tiles instead of spreading them.
+TEXT_BOOST = 1.15
+ICON_BOOST = 1.4
 ABSOLUTE_WINDOW_GEOMETRY = re.compile(r"\d+x\d+\+(-?\d+)\+(-?\d+)")
 
 
@@ -100,7 +104,9 @@ class OverlayLayout:
         return self.fonts[key]
 
     def _font_pixels(self, points):
-        return -max(8, round(points * self.dpi / 72 * self.scale / 100 * self.content_scale))
+        # The vertical icon bars keep their compact rows of fixed height: the larger text is for the HUD pages.
+        boost = 1 if self.top_bar else TEXT_BOOST
+        return -max(8, round(points * boost * self.dpi / 72 * self.scale / 100 * self.content_scale))
 
     def sync_dpi(self):
         dpi = self.native.dpi_for_window(self.native.hwnd(self.window)) if self.native else 0
@@ -319,6 +325,7 @@ class OverlayLayout:
             self._standard_geometry = None
             self.expanded_height = standard[3]
             self.place(*standard)
+        self._resize_fonts()
 
     def _screen(self):
         return 0, 0, self.window.winfo_screenwidth(), self.window.winfo_screenheight()

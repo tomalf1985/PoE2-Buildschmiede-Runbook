@@ -1,65 +1,69 @@
 {
   "schema": "buildschmiede.atlas-questvorschau",
   "schema_version": 1,
-  "status": "Redaktionelle Vorschau",
+  "status": "Geprüft für 1.0",
   "game": "Path of Exile 2",
-  "game_version": "0.5.x",
-  "last_patch_considered": "0.5.5h",
-  "patchStatus": "review",
-  "checked_on": "2026-11-26",
-  "one_point_zero_status": "Vor Übernahme anhand der Veröffentlichungsversion prüfen.",
+  "game_version": "1.0",
+  "last_patch_considered": "1.0.0c",
+  "patch": "1.0.0c",
+  "patchStatus": "verified",
+  "checked_on": "2026-12-18",
+  "client_version": "1.0.0.5.2",
+  "one_point_zero_status": "Questziele, Belohnungen und Spieltexte aus dem Client 1.0.0.5.2 (Patch 1.0.0c) und den GGG-Patchnotes 1.0.0. Nicht belegte Angaben stehen je Schritt unter open.",
   "integration": {
     "local_baseline": "Overlay/Produktiv/app/poe2_endgame_atlas.json",
     "existing_reference": "progression.stages[].milestones",
-    "main_path": "Sechs vorhandene Festungsmeilensteine behalten und die acht verknüpften Schritte nur als Detailansicht anbinden. Die beiden Torwege sowie die beiden Hallen können innerhalb ihres jeweiligen Paars in unterschiedlicher Reihenfolge erledigt werden.",
-    "addition": "Drei Meister und sechs Mechanikpfade mit eigenen Schritten und Suchbegriffen. Der Tempel baut auf einer Kampagnenquest auf. Pfade sind separat anwählbar, sobald ihr Einstieg verfügbar ist.",
-    "ids": "Interne redaktionelle IDs. after enthält die zusammengefassten vorausgehenden Meilensteine innerhalb derselben Reihe. Jede Schrittquelle verweist auf das Verzeichnis sources.",
-    "scope": "Die Vorschau bildet den üblichen Questweg ab. Nebenaufgaben, saisonale Ereignisse, Wiederholungsfarmen und alle Punkt- oder Beutechancen sind außerhalb dieses Inventars."
+    "main_path": "Sechs vorhandene Festungsmeilensteine behalten und die acht verknüpften Schritte nur als Detailansicht anbinden. Die beiden Pforten sowie die beiden Hallen können innerhalb ihres jeweiligen Paars in beliebiger Reihenfolge erledigt werden.",
+    "addition": "Drei Meister und sechs Mechanikpfade mit eigenen Schritten und Suchbegriffen. Der Tempel beginnt mit einer Kampagnenquest in Akt 4.",
+    "ids": "Interne redaktionelle IDs. after enthält die vorausgehenden Schritte innerhalb derselben Reihe. Jede Schrittquelle verweist auf das Verzeichnis sources.",
+    "fields": "Je Schritt: title (Überschrift), text (Ablauf), short (Kompaktfassung), where (Ort), reward (Belohnung laut Client), tips (kind tip oder warn), open (nicht Belegtes), image (Dateiname in app/quest-images/, leer = kein Bild). Alles außer id, after, text und sources ist optional.",
+    "scope": "Die Vorschau bildet den üblichen Questweg ab. Nebenaufgaben, saisonale Ereignisse, Wiederholungsfarmen und Beutechancen sind außerhalb dieses Inventars."
   },
   "version_notes": [
     {
-      "id": "fortress-repeat",
+      "id": "core-tree-1-0",
       "text": {
-        "de": "Seit 0.5.5 zählt der Quest-Kern für die Geschichte. Ein Sieg mit dem regulären Kern schließt für den Kartenbesitzer die gesamte Festung ab.",
-        "en": "Since 0.5.5 the quest core advances the story. A kill using a regular core completes the whole Fortress for the map owner.",
-        "hybrid": "Seit 0.5.5 zählt der Quest Origin Core für die Story. Ein Kill mit dem regulären Origin Core schließt die Fortress für den Map Owner ab."
+        "de": "1.0 baut den Kern-Atlasbaum neu auf: 75 Punkte füllen ihn ganz. Punkte kommen nur noch aus Karten mit Symbol in der Festung und aus Questzielen. Die Regel, nach der Festungskarten für dich abgeschlossen wurden, entfällt.",
+        "en": "1.0 rebuilds the Core Atlas Tree: 75 points fill it completely. Points now come only from maps with icons in the fortress and from quest objectives. Fortress maps are no longer completed for you.",
+        "hybrid": "1.0 baut den Core Atlas Tree neu auf: 75 Punkte füllen ihn ganz. Punkte kommen nur noch aus Maps mit Icon in der Fortress und aus Quest-Zielen. Die Regel, nach der Fortress-Maps für dich abgeschlossen wurden, entfällt."
       },
       "sources": [
-        "ggg055"
+        "ggg100"
       ]
     },
     {
-      "id": "expedition-core",
+      "id": "pinnacle-points-1-0",
       "text": {
-        "de": "Seit 0.5.5 gehören Farrow und Expedition auch auf Standard zum Grundspiel. Aldurs Saga ist auf die Liga Runen von Aldur beschränkt.",
-        "en": "Since 0.5.5, Farrow and Expedition are core content on Standard too. Aldur’s Saga is exclusive to the Runes of Aldur league.",
-        "hybrid": "Seit 0.5.5 sind Farrow und Expedition auch auf Standard Core. Aldur’s Saga gehört zur Runes of Aldur League."
+        "de": "Liga-Endbosse geben in 1.0 3 Atlas-Fertigkeitspunkte für ihren Baum statt 6. Expedition ist ausgenommen: Dort zählen Siege über Expedition-Bosse.",
+        "en": "League pinnacle bosses award 3 Atlas Passive Points for their tree in 1.0 instead of 6. Expedition is not affected: its points come from Expedition bosses.",
+        "hybrid": "Pinnacle Bosses der Ligen geben in 1.0 3 Atlas Passive Points für ihren Baum statt 6. Expedition ist ausgenommen: Dort zählen Kills von Expedition Bosses."
       },
       "sources": [
-        "ggg055"
+        "ggg100",
+        "client-points"
       ]
     },
     {
-      "id": "delirium-fix",
+      "id": "failable-maps-1-0",
       "text": {
-        "de": "0.5.5h behebt einen blockierten Fortschritt der Delirium-Atlasquest. GGG nennt den betroffenen Schritt nicht.",
-        "en": "0.5.5h fixed blocked Delirium Atlas quest progression. GGG did not identify the affected step.",
-        "hybrid": "0.5.5h behebt einen blockierten Schritt der Delirium Atlas Quest. Welcher Schritt betroffen war, bleibt offen."
+        "de": "Seit 1.0 können die Jadeinseln, das Heilige Reservoir, das Verfallene Herrenhaus, das Versiegelte Gewölbe und beide Hallen scheitern: Nach einem Tod lassen sie sich nicht wiederholen.",
+        "en": "Since 1.0 The Jade Isles, Sacred Reservoir, Derelict Mansion, Sealed Vault and both Halls can be failed: they cannot be repeated on death.",
+        "hybrid": "Seit 1.0 können The Jade Isles, Sacred Reservoir, Derelict Mansion, Sealed Vault und beide Halls scheitern: Nach einem Tod lassen sie sich nicht wiederholen."
       },
       "sources": [
-        "ggg055h"
+        "ggg100"
       ]
     },
     {
-      "id": "release-review",
+      "id": "conquerors-1-0",
       "text": {
-        "de": "Die Entwickler haben für 1.0 Änderungen am Einstieg angekündigt, darunter seltenere Ligabegegnungen auf den ersten Kartenstufen und die Schnellreise zu angenommenen Ligaquests. Einstieg, Wege, Freischaltungen und Belohnungen bei Veröffentlichung neu prüfen.",
-        "en": "The developers previewed changes to early mapping in 1.0, including fewer early league encounters and travel to accepted league quests. Recheck onboarding, routes, unlocks and rewards at release.",
-        "hybrid": "Für 1.0 sind Änderungen an frühen Maps und die Schnellreise zu angenommenen League Quests angekündigt. Einstiege, Wege, Unlocks und Rewards bei Release erneut prüfen."
+        "de": "Die neue Liga-Questreihe „The Sovereign of Silas“ mit Varric fehlt hier noch.",
+        "en": "The new league questline “The Sovereign of Silas” with Varric is not covered here yet.",
+        "hybrid": "Die neue League Quest „The Sovereign of Silas“ mit Varric fehlt hier noch."
       },
       "sources": [
-        "interview",
-        "interviewSummary"
+        "ggg100",
+        "conquerors"
       ]
     }
   ],
@@ -75,18 +79,63 @@
       "search_aliases": [
         "Festung",
         "Precursor Fortress",
-        "Origins of Divinity",
+        "Wegbereiter-Turm",
+        "Precursor Tower",
+        "Brennender Monolith",
+        "Burning Monolith",
+        "Turm des Ursprungs",
+        "Origin Tower",
         "Arbiter"
       ],
       "steps": [
         {
           "id": "atlas-precursors.start",
           "after": [],
-          "text": {
-            "de": "Hol dir in der Zikkurat-Zuflucht den ersten Wegstein von Doryani. Öffne am Kartenapparat eine erreichbare Karte.",
-            "en": "Take Doryani’s first Waystone at the Ziggurat Refuge. Use the Map Device to open a connected map.",
-            "hybrid": "Hol Doryanis ersten Waystone im Ziggurat Refuge und öffne am Map Device eine erreichbare Map."
+          "title": {
+            "de": "Doryanis erster Wegstein",
+            "en": "Doryani’s first Waystone",
+            "hybrid": "Doryanis erster Waystone"
           },
+          "text": {
+            "de": "Reise über die Weltkarte zur Zikkurat-Zuflucht und sprich mit Doryani. Nimm das Buch der Spezialisierung und benutze es. Dann soll der Kartenapparat getestet werden: Nimm Doryanis Wegstein, öffne damit eine Karte, schließe sie ab und sprich wieder mit ihm.",
+            "en": "Travel to the Ziggurat Refuge via the World Map and speak to Doryani. Take the Book of Specialisation and use it. Doryani then wants the Map Device tested: take his Waystone, open a map with it, complete the map and speak to him again.",
+            "hybrid": "Reise über die World Map zum Ziggurat Refuge und sprich mit Doryani. Nimm das Book of Specialisation und benutze es. Dann testest du das Map Device: Nimm Doryanis Waystone, öffne damit eine Map, schließe sie ab und sprich wieder mit ihm."
+          },
+          "short": {
+            "de": "Zikkurat-Zuflucht → Buch der Spezialisierung → Doryanis Wegstein → erste Karte abschließen.",
+            "en": "Ziggurat Refuge → Book of Specialisation → Doryani’s Waystone → complete your first map.",
+            "hybrid": "Ziggurat Refuge → Book of Specialisation → Doryanis Waystone → erste Map abschließen."
+          },
+          "where": {
+            "de": "Zikkurat-Zuflucht (Weltkarte von Akt 6), Kartenapparat",
+            "en": "Ziggurat Refuge (Act 6 World Map), Map Device",
+            "hybrid": "Ziggurat Refuge (World Map von Akt 6), Map Device"
+          },
+          "reward": {
+            "de": "Buch der Spezialisierung (zwei Waffenset-Fertigkeitspunkte) und ein Wegstein",
+            "en": "Book of Specialisation (two Weapon Set Passive Skill Points) and a Waystone",
+            "hybrid": "Book of Specialisation (zwei Weapon Set Passive Points) und ein Waystone"
+          },
+          "tips": [
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Welche Karte du öffnest, gibt die Quest nicht vor. Doryani will nur sehen, dass der Kartenapparat funktioniert.",
+                "en": "The quest does not ask for a particular map. Doryani only wants to see that the Map Device works.",
+                "hybrid": "Welche Map du öffnest, gibt die Quest nicht vor. Doryani will nur sehen, dass das Map Device funktioniert."
+              }
+            },
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Benutze das Buch sofort. Den Wegstein gibt Doryani erst danach heraus.",
+                "en": "Use the book straight away. Doryani hands out the Waystone only afterwards.",
+                "hybrid": "Benutze das Book sofort. Den Waystone gibt Doryani erst danach heraus."
+              }
+            }
+          ],
+          "open": [],
+          "image": "",
           "sources": [
             "journal-atlas-precursors"
           ]
@@ -96,14 +145,53 @@
           "after": [
             "atlas-precursors.start"
           ],
-          "text": {
-            "de": "Schließe den ersten Wegbereiter-Turm ab. Sein Leuchtfeuer weist zur Festung. Über die Uralte Pforte gelangst du zum Brennenden Monolithen.",
-            "en": "Clear your first Precursor Tower. Follow its beacon towards the Fortress and take the Ancient Gateway to the Burning Monolith.",
-            "hybrid": "Schließe den ersten Precursor Tower ab und folge dem Beacon über das Ancient Gateway zum Burning Monolith."
+          "title": {
+            "de": "Der erste Wegbereiter-Turm",
+            "en": "The first Precursor Tower",
+            "hybrid": "Der erste Precursor Tower"
           },
+          "text": {
+            "de": "Reise zum Wegbereiter-Turm, schließe die Karte ab und sprich mit Doryani. Aktiviere das Wegbereiter-Leuchtfeuer. Reise dann zur Uralten Pforte: Rufe Doryani herbei, finde und betätige vier Hebel, erreiche die zentrale Plattform und aktiviere das Leuchtfeuer. Erkunde danach den Brennenden Monolithen und sprich mit Doryani.",
+            "en": "Travel to the Precursor Tower, complete the map and speak to Doryani. Activate the Precursor Beacon. Then travel to the Ancient Gateway: summon Doryani, find and use four levers, reach the central platform and activate the beacon. Explore the Burning Monolith next and speak to Doryani.",
+            "hybrid": "Reise zum Precursor Tower, schließe die Map ab und sprich mit Doryani. Aktiviere den Precursor Beacon. Reise dann zum Ancient Gateway: Rufe Doryani herbei, betätige vier Levers, erreiche die zentrale Plattform und aktiviere den Beacon. Erkunde danach den Burning Monolith und sprich mit Doryani."
+          },
+          "short": {
+            "de": "Wegbereiter-Turm → Leuchtfeuer → Uralte Pforte (4 Hebel) → Brennender Monolith.",
+            "en": "Precursor Tower → beacon → Ancient Gateway (4 levers) → Burning Monolith.",
+            "hybrid": "Precursor Tower → Beacon → Ancient Gateway (4 Levers) → Burning Monolith."
+          },
+          "where": {
+            "de": "Wegbereiter-Turm, Uralte Pforte, Brennender Monolith",
+            "en": "Precursor Tower, Ancient Gateway, Burning Monolith",
+            "hybrid": "Precursor Tower, Ancient Gateway, Burning Monolith"
+          },
+          "reward": {
+            "de": "Der Weg zur Westlichen und Östlichen Pforte",
+            "en": "The way to the Western and Eastern Gateway",
+            "hybrid": "Der Weg zum Western und Eastern Gateway"
+          },
+          "tips": [
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Im ersten Turm wartet Karash, die Dünenwanderin, als Boss.",
+                "en": "Karash, The Dune Dweller, is the boss of the first tower.",
+                "hybrid": "Im ersten Tower wartet Karash, The Dune Dweller, als Boss."
+              }
+            },
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Das Questlog zählt die Hebel mit (1/4 bis 4/4). Erst danach führt die Quest zur zentralen Plattform.",
+                "en": "The quest log counts the levers (1/4 to 4/4). Only then does the quest lead to the central platform.",
+                "hybrid": "Das Questlog zählt die Levers mit (1/4 bis 4/4). Erst danach führt die Quest zur zentralen Plattform."
+              }
+            }
+          ],
+          "open": [],
+          "image": "",
           "sources": [
-            "journal-atlas-precursors",
-            "ggg050"
+            "journal-atlas-precursors"
           ]
         },
         {
@@ -111,14 +199,53 @@
           "after": [
             "atlas-precursors.tower"
           ],
-          "text": {
-            "de": "Folge der westlichen Route. Sei beim Sieg über Graf Geonor in der Westlichen Rätselkammer dabei und nimm das Uralte Krisenfragment.",
-            "en": "Take the western route. Be present when Count Geonor dies in the Western Enigma Chamber and collect the Ancient Crisis Fragment.",
-            "hybrid": "Nimm die Westroute. Sei beim Kill von Count Geonor in der Western Enigma Chamber dabei und sammle das Ancient Crisis Fragment ein."
+          "title": {
+            "de": "Westliche Rätselkammer",
+            "en": "Western Enigma Chamber",
+            "hybrid": "Western Enigma Chamber"
           },
+          "text": {
+            "de": "Erreiche die Westliche Pforte. Betätige vier Hebel, erreiche die zentrale Plattform und vernichte den Wegbereiter-Separator. Fahre mit dem Aufzug, aktiviere das Leuchtfeuer und reise zur Westlichen Rätselkammer. Bezwinge dort Graf Geonor, kehre zum Uralten Rätsel zurück und hebe das Uralte Krisenfragment auf.",
+            "en": "Reach the Western Gateway. Use four levers, reach the central platform and destroy the Precursor Separator. Ride the elevator, activate the beacon and travel to the Western Enigma Chamber. Defeat Count Geonor there, return to the Ancient Enigma and pick up the Ancient Crisis Fragment.",
+            "hybrid": "Erreiche das Western Gateway. Betätige vier Levers, erreiche die zentrale Plattform und besiege den Precursor Separator. Fahre mit dem Elevator, aktiviere den Beacon und reise zur Western Enigma Chamber. Besiege dort Count Geonor, kehre zum Ancient Enigma zurück und nimm das Ancient Crisis Fragment."
+          },
+          "short": {
+            "de": "Westliche Pforte → Separator → Westliche Rätselkammer → Graf Geonor → Uraltes Krisenfragment.",
+            "en": "Western Gateway → Separator → Western Enigma Chamber → Count Geonor → Ancient Crisis Fragment.",
+            "hybrid": "Western Gateway → Separator → Western Enigma Chamber → Count Geonor → Ancient Crisis Fragment."
+          },
+          "where": {
+            "de": "Westliche Pforte, Westliche Rätselkammer",
+            "en": "Western Gateway, Western Enigma Chamber",
+            "hybrid": "Western Gateway, Western Enigma Chamber"
+          },
+          "reward": {
+            "de": "Uraltes Krisenfragment",
+            "en": "Ancient Crisis Fragment",
+            "hybrid": "Ancient Crisis Fragment"
+          },
+          "tips": [
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Beide Pforten kannst du in beliebiger Reihenfolge machen. Der Richter der Asche wartet erst, wenn beide Fragmente da sind.",
+                "en": "You can do the two gateways in either order. The Arbiter of Ash only follows once you hold both fragments.",
+                "hybrid": "Beide Gateways kannst du in beliebiger Reihenfolge machen. Der Arbiter of Ash wartet erst, wenn beide Fragments da sind."
+              }
+            },
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Ist Graf Geonor schon besiegt, verlangt die Quest einen Wegstein für eine neue Westliche Rätselkammer.",
+                "en": "If Count Geonor is already dead, the quest asks for a Waystone to create a new Western Enigma Chamber.",
+                "hybrid": "Ist Count Geonor schon besiegt, verlangt die Quest einen Waystone für eine neue Western Enigma Chamber."
+              }
+            }
+          ],
+          "open": [],
+          "image": "",
           "sources": [
-            "journal-atlas-precursors",
-            "ggg055c"
+            "journal-atlas-precursors"
           ]
         },
         {
@@ -126,14 +253,53 @@
           "after": [
             "atlas-precursors.tower"
           ],
-          "text": {
-            "de": "Folge der östlichen Route. Sei beim Sieg über Doryani in der Östlichen Rätselkammer dabei und nimm das Verwitterte Krisenfragment.",
-            "en": "Take the eastern route. Be present when Doryani dies in the Eastern Enigma Chamber and collect the Weathered Crisis Fragment.",
-            "hybrid": "Nimm die Ostroute. Sei bei Doryanis Kill in der Eastern Enigma Chamber dabei und sammle das Weathered Crisis Fragment ein."
+          "title": {
+            "de": "Östliche Rätselkammer",
+            "en": "Eastern Enigma Chamber",
+            "hybrid": "Eastern Enigma Chamber"
           },
+          "text": {
+            "de": "Erreiche die Östliche Pforte. Betätige vier Hebel, erreiche die zentrale Plattform und vernichte den Wegbereiter-Raffinierer. Fahre mit dem Aufzug, aktiviere das Leuchtfeuer und reise zur Östlichen Rätselkammer. Bezwinge dort Doryani, kehre zum Uralten Rätsel zurück und hebe das Verwitterte Krisenfragment auf.",
+            "en": "Reach the Eastern Gateway. Use four levers, reach the central platform and destroy the Precursor Refiner. Ride the elevator, activate the beacon and travel to the Eastern Enigma Chamber. Defeat Doryani there, return to the Ancient Enigma and pick up the Weathered Crisis Fragment.",
+            "hybrid": "Erreiche das Eastern Gateway. Betätige vier Levers, erreiche die zentrale Plattform und besiege den Precursor Refiner. Fahre mit dem Elevator, aktiviere den Beacon und reise zur Eastern Enigma Chamber. Besiege dort Doryani, kehre zum Ancient Enigma zurück und nimm das Weathered Crisis Fragment."
+          },
+          "short": {
+            "de": "Östliche Pforte → Raffinierer → Östliche Rätselkammer → Doryani → Verwittertes Krisenfragment.",
+            "en": "Eastern Gateway → Refiner → Eastern Enigma Chamber → Doryani → Weathered Crisis Fragment.",
+            "hybrid": "Eastern Gateway → Refiner → Eastern Enigma Chamber → Doryani → Weathered Crisis Fragment."
+          },
+          "where": {
+            "de": "Östliche Pforte, Östliche Rätselkammer",
+            "en": "Eastern Gateway, Eastern Enigma Chamber",
+            "hybrid": "Eastern Gateway, Eastern Enigma Chamber"
+          },
+          "reward": {
+            "de": "Verwittertes Krisenfragment",
+            "en": "Weathered Crisis Fragment",
+            "hybrid": "Weathered Crisis Fragment"
+          },
+          "tips": [
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Der Boss heißt im Client Doryani, Königlicher Thaumaturg. Er ist nicht dein Auftraggeber aus der Zuflucht.",
+                "en": "The boss is Doryani, Royal Thaumaturge, not the Doryani who gives you the quest.",
+                "hybrid": "Der Boss heißt Doryani, Royal Thaumaturge. Er ist nicht dein Questgeber aus dem Refuge."
+              }
+            },
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Ist Doryani hier schon besiegt, verlangt die Quest einen Wegstein für eine neue Östliche Rätselkammer.",
+                "en": "If this Doryani is already dead, the quest asks for a Waystone to create a new Eastern Enigma Chamber.",
+                "hybrid": "Ist Doryani hier schon besiegt, verlangt die Quest einen Waystone für eine neue Eastern Enigma Chamber."
+              }
+            }
+          ],
+          "open": [],
+          "image": "",
           "sources": [
-            "journal-atlas-precursors",
-            "ggg055c"
+            "journal-atlas-precursors"
           ]
         },
         {
@@ -142,14 +308,55 @@
             "atlas-precursors.western",
             "atlas-precursors.eastern"
           ],
-          "text": {
-            "de": "Setze beide Fragmente am Brennenden Monolithen ein. Besiege den Richter der Asche, untersuche das Vierte Edikt und fahre mit dem Aufzug zu Doryani.",
-            "en": "Use both fragments at the Burning Monolith. Defeat the Arbiter of Ash, inspect the Fourth Edict and take the lift to Doryani.",
-            "hybrid": "Nutze beide Fragments am Burning Monolith. Besiege den Arbiter of Ash, untersuche das Fourth Edict und fahre zu Doryani."
+          "title": {
+            "de": "Richter der Asche",
+            "en": "Arbiter of Ash",
+            "hybrid": "Arbiter of Ash"
           },
+          "text": {
+            "de": "Kehre mit beiden Fragmenten zum Brennenden Monolithen zurück und sprich mit Doryani. Aktiviere die Versiegelten Durchgänge, betritt die Arena und besiege den Richter der Asche. Untersuche das Vierte Edikt, fahre mit dem Aufzug nach oben und wieder hinunter und rufe Doryani herbei.",
+            "en": "Return to the Burning Monolith with both fragments and speak to Doryani. Activate the Sealed Passageways, enter the arena and defeat the Arbiter of Ash. Investigate the Fourth Edict, ride the elevator up and back down, then summon Doryani.",
+            "hybrid": "Kehre mit beiden Fragments zum Burning Monolith zurück und sprich mit Doryani. Aktiviere die Sealed Passageways, betritt die Arena und besiege den Arbiter of Ash. Untersuche das Fourth Edict, fahre mit dem Elevator nach oben und wieder hinunter und rufe Doryani herbei."
+          },
+          "short": {
+            "de": "Brennender Monolith → Versiegelte Durchgänge → Richter der Asche → Viertes Edikt.",
+            "en": "Burning Monolith → Sealed Passageways → Arbiter of Ash → Fourth Edict.",
+            "hybrid": "Burning Monolith → Sealed Passageways → Arbiter of Ash → Fourth Edict."
+          },
+          "where": {
+            "de": "Brennender Monolith",
+            "en": "Burning Monolith",
+            "hybrid": "Burning Monolith"
+          },
+          "reward": {
+            "de": "Der Weg zum Turm des Ursprungs",
+            "en": "The way to the Origin Tower",
+            "hybrid": "Der Weg zum Origin Tower"
+          },
+          "tips": [
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Punkte im Richter-Atlasbaum gibt es für den Abschluss des Brennenden Monolithen, auf höheren Schwierigkeitsgraden zusätzliche. Du musst dafür Kartenbesitzer sein.",
+                "en": "Arbiter Atlas tree points come from completing the Burning Monolith, with extra points on higher difficulties. You must be the map owner.",
+                "hybrid": "Punkte im Arbiter Atlas Tree gibt es für den Abschluss des Burning Monolith, auf höheren Difficulties zusätzliche. Du musst dafür Map Owner sein."
+              }
+            },
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Seit 1.0 skalieren die Krisenfragmente nicht mehr mit dem Tafel-Modifikator für mehr gefundene Wegsteine, wohl aber mit der Wegstein-Chance auf dem Wegstein selbst.",
+                "en": "Since 1.0 the Crisis Fragments no longer scale with the tablet modifier for increased Waystones found, but they still scale with Waystone chance on the Waystone itself.",
+                "hybrid": "Seit 1.0 skalieren die Crisis Fragments nicht mehr mit dem Tablet-Mod für increased Waystones found, wohl aber mit der Waystone Chance auf dem Waystone selbst."
+              }
+            }
+          ],
+          "open": [],
+          "image": "",
           "sources": [
             "journal-atlas-precursors",
-            "ggg055c"
+            "client-points",
+            "ggg100"
           ]
         },
         {
@@ -157,14 +364,54 @@
           "after": [
             "atlas-precursors.ash"
           ],
-          "text": {
-            "de": "Reise vom Turm des Ursprungs in die Hallen des Patriarchen. Sei beim Sieg über Phyx dabei. Aktiviere die Uralte Kuriosität und nimm den Funken des Ursprungs.",
-            "en": "Enter the Patriarch Halls from the Origin Tower. Be present for Phyx’s defeat. Activate the Ancient Curiosity and take the Origin Spark.",
-            "hybrid": "Reise vom Origin Tower in die Patriarch Halls. Sei beim Sieg über Phyx dabei. Aktiviere die Ancient Curiosity und nimm den Origin Spark."
+          "title": {
+            "de": "Hallen des Patriarchen",
+            "en": "Patriarch Halls",
+            "hybrid": "Patriarch Halls"
           },
+          "text": {
+            "de": "Reise zum Turm des Ursprungs, erkunde ihn und rufe Doryani herbei. Reise von dort zu den Hallen des Patriarchen und erkunde sie. Besiege Phyx, Wächter des Funkens, aktiviere die Uralte Kuriosität und nimm den Funken des Ursprungs.",
+            "en": "Travel to the Origin Tower, explore it and summon Doryani. From there, travel to the Patriarch Halls and explore them. Defeat Phyx, Sentinel of the Spark, activate the Ancient Curiosity and pick up the Origin Spark.",
+            "hybrid": "Reise zum Origin Tower, erkunde ihn und rufe Doryani herbei. Reise von dort zu den Patriarch Halls und erkunde sie. Besiege Phyx, Sentinel of the Spark, aktiviere die Ancient Curiosity und nimm den Origin Spark."
+          },
+          "short": {
+            "de": "Turm des Ursprungs → Hallen des Patriarchen → Phyx → Funke des Ursprungs.",
+            "en": "Origin Tower → Patriarch Halls → Phyx → Origin Spark.",
+            "hybrid": "Origin Tower → Patriarch Halls → Phyx → Origin Spark."
+          },
+          "where": {
+            "de": "Turm des Ursprungs, Hallen des Patriarchen",
+            "en": "Origin Tower, Patriarch Halls",
+            "hybrid": "Origin Tower, Patriarch Halls"
+          },
+          "reward": {
+            "de": "Funke des Ursprungs",
+            "en": "Origin Spark",
+            "hybrid": "Origin Spark"
+          },
+          "tips": [
+            {
+              "kind": "warn",
+              "text": {
+                "de": "Seit 1.0 können die Hallen scheitern: Stirbst du, kannst du die Karte nicht wiederholen.",
+                "en": "Since 1.0 the Halls can be failed: if you die, you cannot repeat the map.",
+                "hybrid": "Seit 1.0 können die Halls scheitern: Stirbst du, kannst du die Map nicht wiederholen."
+              }
+            },
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Beide Hallen gehen in beliebiger Reihenfolge. Ist Phyx schon besiegt, verlangt die Quest einen Wegstein für neue Hallen.",
+                "en": "You can do the two Halls in either order. If Phyx is already dead, the quest asks for a Waystone to create new Halls.",
+                "hybrid": "Beide Halls gehen in beliebiger Reihenfolge. Ist Phyx schon besiegt, verlangt die Quest einen Waystone für neue Halls."
+              }
+            }
+          ],
+          "open": [],
+          "image": "",
           "sources": [
             "journal-atlas-precursors",
-            "ggg055c"
+            "ggg100"
           ]
         },
         {
@@ -172,14 +419,54 @@
           "after": [
             "atlas-precursors.ash"
           ],
-          "text": {
-            "de": "Reise vom Turm des Ursprungs in die Hallen der Matriarchin. Sei beim Sieg über Phya dabei. Aktiviere die Uralte Kuriosität und nimm die Wiege des Ursprungs.",
-            "en": "Enter the Matriarch Halls from the Origin Tower. Be present for Phya’s defeat. Activate the Ancient Curiosity and take the Origin Cradle.",
-            "hybrid": "Reise vom Origin Tower in die Matriarch Halls. Sei beim Sieg über Phya dabei. Aktiviere die Ancient Curiosity und nimm die Origin Cradle."
+          "title": {
+            "de": "Hallen der Matriarchin",
+            "en": "Matriarch Halls",
+            "hybrid": "Matriarch Halls"
           },
+          "text": {
+            "de": "Reise vom Turm des Ursprungs zu den Hallen der Matriarchin und erkunde sie. Besiege Phya, Wächterin der Wiege, aktiviere die Uralte Kuriosität und nimm die Wiege des Ursprungs.",
+            "en": "Travel from the Origin Tower to the Matriarch Halls and explore them. Defeat Phya, Sentinel of the Cradle, activate the Ancient Curiosity and pick up the Origin Cradle.",
+            "hybrid": "Reise vom Origin Tower zu den Matriarch Halls und erkunde sie. Besiege Phya, Sentinel of the Cradle, aktiviere die Ancient Curiosity und nimm die Origin Cradle."
+          },
+          "short": {
+            "de": "Hallen der Matriarchin → Phya → Wiege des Ursprungs.",
+            "en": "Matriarch Halls → Phya → Origin Cradle.",
+            "hybrid": "Matriarch Halls → Phya → Origin Cradle."
+          },
+          "where": {
+            "de": "Turm des Ursprungs, Hallen der Matriarchin",
+            "en": "Origin Tower, Matriarch Halls",
+            "hybrid": "Origin Tower, Matriarch Halls"
+          },
+          "reward": {
+            "de": "Wiege des Ursprungs",
+            "en": "Origin Cradle",
+            "hybrid": "Origin Cradle"
+          },
+          "tips": [
+            {
+              "kind": "warn",
+              "text": {
+                "de": "Seit 1.0 können die Hallen scheitern: Stirbst du, kannst du die Karte nicht wiederholen.",
+                "en": "Since 1.0 the Halls can be failed: if you die, you cannot repeat the map.",
+                "hybrid": "Seit 1.0 können die Halls scheitern: Stirbst du, kannst du die Map nicht wiederholen."
+              }
+            },
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Ist Phya schon besiegt, verlangt die Quest einen Wegstein für neue Hallen der Matriarchin.",
+                "en": "If Phya is already dead, the quest asks for a Waystone to create new Matriarch Halls.",
+                "hybrid": "Ist Phya schon besiegt, verlangt die Quest einen Waystone für neue Matriarch Halls."
+              }
+            }
+          ],
+          "open": [],
+          "image": "",
           "sources": [
             "journal-atlas-precursors",
-            "ggg055c"
+            "ggg100"
           ]
         },
         {
@@ -188,14 +475,54 @@
             "atlas-precursors.patriarch",
             "atlas-precursors.matriarch"
           ],
-          "text": {
-            "de": "Verbinde Funke und Wiege im Wegbereiter-Reaktor zum Kern des Ursprungs. Setze ihn oben im Turm ein und besiege den Richter der Göttlichkeit.",
-            "en": "Combine the Origin Spark and Origin Cradle in the Precursor Reactor. Place the resulting Origin Core at the top of the tower and defeat the Arbiter of Divinity.",
-            "hybrid": "Verbinde Origin Spark und Origin Cradle im Precursor Reactor zum Origin Core. Setze ihn oben im Tower ein und besiege den Arbiter of Divinity."
+          "title": {
+            "de": "Richter der Göttlichkeit",
+            "en": "Arbiter of Divinity",
+            "hybrid": "Arbiter of Divinity"
           },
+          "text": {
+            "de": "Kehre zu Doryani am Turm des Ursprungs zurück. Lege Funke und Wiege in den Wegbereiter-Reaktor, aktiviere ihn und nimm den Kern des Ursprungs. Erklimme den Turm, platziere den Kern und bezwinge den Richter der Göttlichkeit. Sprich danach mit Doryani und kehre zur Zikkurat-Zuflucht zurück.",
+            "en": "Return to Doryani at the Origin Tower. Place the Origin Spark and Origin Cradle in the Precursor Reactor, activate it and pick up the Origin Core. Ascend the tower, place the core and defeat the Arbiter of Divinity. Then speak to Doryani and return to the Ziggurat Refuge.",
+            "hybrid": "Kehre zu Doryani am Origin Tower zurück. Lege Origin Spark und Origin Cradle in den Precursor Reactor, aktiviere ihn und nimm den Origin Core. Erklimme den Tower, platziere den Core und besiege den Arbiter of Divinity. Sprich danach mit Doryani und kehre zum Ziggurat Refuge zurück."
+          },
+          "short": {
+            "de": "Reaktor → Kern des Ursprungs → Turmspitze → Richter der Göttlichkeit → Zikkurat-Zuflucht.",
+            "en": "Precursor Reactor → Origin Core → top of the tower → Arbiter of Divinity → Ziggurat Refuge.",
+            "hybrid": "Precursor Reactor → Origin Core → Turmspitze → Arbiter of Divinity → Ziggurat Refuge."
+          },
+          "where": {
+            "de": "Turm des Ursprungs, danach Zikkurat-Zuflucht",
+            "en": "Origin Tower, then the Ziggurat Refuge",
+            "hybrid": "Origin Tower, danach Ziggurat Refuge"
+          },
+          "reward": {
+            "de": "Eroberer-Buch des Wissens V (zwei Kartenboss-Fertigkeitspunkte)",
+            "en": "Vanquisher’s Book of Knowledge V (two Map Boss Atlas Passive Skill Points)",
+            "hybrid": "Vanquisher’s Book of Knowledge V (zwei Map Boss Atlas Passive Points)"
+          },
+          "tips": [
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Den Kern des Ursprungs bringst du laut Gegenstandstext zur Spitze des Turms. Er entsteht erst im Reaktor.",
+                "en": "The Origin Core’s item text says to bring it to the apex of the Origin Tower. It only appears after the reactor runs.",
+                "hybrid": "Den Origin Core bringst du laut Item-Text zur Spitze des Towers. Er entsteht erst im Reactor."
+              }
+            },
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Den Kern-Atlasbaum füllen in 1.0 genau 75 Punkte. Laut GGG schaffen die meisten das etwa mit dem Sieg über diesen Endboss.",
+                "en": "In 1.0, 75 points fill the Core Atlas Tree. GGG expects most players to finish it around this pinnacle kill.",
+                "hybrid": "Den Core Atlas Tree füllen in 1.0 genau 75 Punkte. Laut GGG schaffen die meisten das etwa mit diesem Pinnacle-Kill."
+              }
+            }
+          ],
+          "open": [],
+          "image": "",
           "sources": [
             "journal-atlas-precursors",
-            "ggg055"
+            "ggg100"
           ]
         }
       ]
@@ -218,14 +545,40 @@
         {
           "id": "atlas-doryani.nexus",
           "after": [],
-          "text": {
-            "de": "Suche auf dem Atlas einen Verderbten Nexus. Zerstöre die Quelle der Verderbtheit und sprich mit Doryani. Damit beginnt seine Meisterreihe.",
-            "en": "Find a Corrupted Nexus on the Atlas. Destroy its source of corruption and speak to Doryani to start his Master progression.",
-            "hybrid": "Finde einen Corrupted Nexus, zerstöre die Quelle der Corruption und sprich mit Doryani. Damit öffnest du seinen Master-Pfad."
+          "title": {
+            "de": "Erster Verderbter Nexus",
+            "en": "First Corrupted Nexus",
+            "hybrid": "Erster Corrupted Nexus"
           },
+          "text": {
+            "de": "Reise zu einem Verderbten Nexus auf dem Atlas. Finde dort die Quelle der sich ausbreitenden Verderbtheit, vernichte sie und sprich danach mit Doryani.",
+            "en": "Travel to a Corrupted Nexus on the Atlas. Locate the source of the spreading Corruption, defeat it and speak to Doryani afterwards.",
+            "hybrid": "Reise zu einem Corrupted Nexus auf dem Atlas. Finde die Quelle der sich ausbreitenden Corruption, vernichte sie und sprich danach mit Doryani."
+          },
+          "short": {
+            "de": "Verderbter Nexus → Quelle der Verderbtheit vernichten → Doryani.",
+            "en": "Corrupted Nexus → defeat the source of Corruption → Doryani.",
+            "hybrid": "Corrupted Nexus → Quelle der Corruption vernichten → Doryani."
+          },
+          "where": {
+            "de": "Ein Verderbter Nexus auf dem Atlas",
+            "en": "A Corrupted Nexus on the Atlas",
+            "hybrid": "Ein Corrupted Nexus auf dem Atlas"
+          },
+          "tips": [
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Die Quest verlangt drei Nexusgebiete hintereinander. Nach jedem meldest du dich bei Doryani.",
+                "en": "The quest asks for three Nexus areas in a row. Report to Doryani after each one.",
+                "hybrid": "Die Quest verlangt drei Nexus-Maps hintereinander. Nach jeder meldest du dich bei Doryani."
+              }
+            }
+          ],
+          "open": [],
+          "image": "",
           "sources": [
-            "journal-atlas-doryani",
-            "ggg050"
+            "journal-atlas-doryani"
           ]
         },
         {
@@ -233,11 +586,29 @@
           "after": [
             "atlas-doryani.nexus"
           ],
-          "text": {
-            "de": "Folge Doryanis Auftrag zu den nächsten beiden Nexusgebieten. Zerstöre jeweils die Quelle und melde dich bei ihm.",
-            "en": "Follow Doryani to two more Nexus areas. Destroy each source and report back.",
-            "hybrid": "Folge Doryani zu zwei weiteren Nexus-Maps. Zerstöre beide Quellen und kehre zu ihm zurück."
+          "title": {
+            "de": "Zwei weitere Nexusgebiete",
+            "en": "Two more Nexus areas",
+            "hybrid": "Zwei weitere Nexus-Maps"
           },
+          "text": {
+            "de": "Mach das Gleiche in zwei weiteren Nexusgebieten: Quelle der Verderbtheit finden, vernichten und danach jeweils mit Doryani sprechen.",
+            "en": "Repeat this in two more Nexus areas: find the source of Corruption, defeat it and speak to Doryani after each.",
+            "hybrid": "Wiederhole das in zwei weiteren Nexus-Maps: Quelle der Corruption finden, vernichten und danach jeweils mit Doryani sprechen."
+          },
+          "short": {
+            "de": "Zwei weitere Nexusgebiete → jeweils Quelle vernichten → Doryani.",
+            "en": "Two more Nexus areas → defeat each source → Doryani.",
+            "hybrid": "Zwei weitere Nexus-Maps → jeweils Quelle vernichten → Doryani."
+          },
+          "where": {
+            "de": "Zwei weitere Verderbte Nexus",
+            "en": "Two more Corrupted Nexus areas",
+            "hybrid": "Zwei weitere Corrupted Nexus"
+          },
+          "tips": [],
+          "open": [],
+          "image": "",
           "sources": [
             "journal-atlas-doryani"
           ]
@@ -247,13 +618,47 @@
           "after": [
             "atlas-doryani.next"
           ],
-          "text": {
-            "de": "Suche die von Doryani markierte Energiequelle auf. Besiege den Fleischgewordenen Zorn, um seine Quest abzuschließen.",
-            "en": "Investigate the energy source marked by Doryani. Defeat the Immured Fury to finish his quest.",
-            "hybrid": "Suche Doryanis markierte Energiequelle auf und besiege die Immured Fury."
+          "title": {
+            "de": "Fleischgewordener Zorn",
+            "en": "Immured Fury",
+            "hybrid": "Immured Fury"
           },
+          "text": {
+            "de": "Doryani schickt dich zuletzt zum Fleischgewordenen Zorn. Finde dort die Quelle der unermesslichen Energie, vernichte den Fleischgewordenen Zorn und sprich mit Doryani. Damit ist seine Quest abgeschlossen.",
+            "en": "Doryani finally sends you to the Immured Fury. Locate the source of the Immense Energy, defeat the Immured Fury and speak to Doryani to finish his quest.",
+            "hybrid": "Doryanis letzter Auftrag führt zur Immured Fury. Finde dort die Quelle der Immense Energy, besiege die Immured Fury und sprich mit Doryani. Damit ist seine Quest abgeschlossen."
+          },
+          "short": {
+            "de": "Fleischgewordener Zorn → Quelle der Energie → Boss → Doryani.",
+            "en": "Immured Fury → source of the energy → boss → Doryani.",
+            "hybrid": "Immured Fury → Quelle der Energy → Boss → Doryani."
+          },
+          "where": {
+            "de": "Das Gebiet des Fleischgewordenen Zorns",
+            "en": "The Immured Fury’s area",
+            "hybrid": "Das Gebiet der Immured Fury"
+          },
+          "tips": [
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Seit 1.0 zeigt die Minikarte den Fleischgewordenen Zorn schon, bevor er erscheint.",
+                "en": "Since 1.0 the minimap shows an icon for the Immured Fury before it spawns.",
+                "hybrid": "Seit 1.0 zeigt die Minimap die Immured Fury schon, bevor sie erscheint."
+              }
+            }
+          ],
+          "open": [
+            {
+              "de": "Eine Questbelohnung nennt der Client für diese Reihe nicht.",
+              "en": "The client lists no quest reward for this questline.",
+              "hybrid": "Einen Quest-Reward nennt der Client für diese Reihe nicht."
+            }
+          ],
+          "image": "",
           "sources": [
-            "journal-atlas-doryani"
+            "journal-atlas-doryani",
+            "ggg100"
           ]
         }
       ]
@@ -269,20 +674,44 @@
       "search_aliases": [
         "Große Bestien",
         "Great Beasts",
-        "Hildas Lagerplatz"
+        "Hildas Lagerplatz",
+        "Hilda’s Campsite"
       ],
       "steps": [
         {
           "id": "atlas-hilda.camp",
           "after": [],
-          "text": {
-            "de": "Besuche Hildas Lagerplatz etwas südwestlich des Atlasstarts. Sprich mit Hilda, um ihre Jagd zu beginnen.",
-            "en": "Visit Hilda’s Campsite a short distance southwest of your Atlas start. Speak to Hilda to begin the hunt.",
-            "hybrid": "Suche Hilda’s Campsite südwestlich vom Atlasstart auf und nimm ihre Jagd an."
+          "title": {
+            "de": "Hildas Lagerplatz",
+            "en": "Hilda’s Campsite",
+            "hybrid": "Hilda’s Campsite"
           },
+          "text": {
+            "de": "Erreiche Hildas Lagerplatz auf dem Atlas. Kehre dorthin zurück, finde Hilda und sprich mit ihr. Damit beginnt ihre Jagd.",
+            "en": "Reach Hilda’s Campsite on the Atlas. Return there, find Hilda and speak to her to start the hunt.",
+            "hybrid": "Erreiche Hilda’s Campsite auf dem Atlas. Kehre dorthin zurück, finde Hilda und sprich mit ihr. Damit beginnt ihre Jagd."
+          },
+          "short": {
+            "de": "Hildas Lagerplatz → Hilda finden → Jagd annehmen.",
+            "en": "Hilda’s Campsite → find Hilda → accept the hunt.",
+            "hybrid": "Hilda’s Campsite → Hilda finden → Jagd annehmen."
+          },
+          "where": {
+            "de": "Hildas Lagerplatz auf dem Atlas",
+            "en": "Hilda’s Campsite on the Atlas",
+            "hybrid": "Hilda’s Campsite auf dem Atlas"
+          },
+          "tips": [],
+          "open": [
+            {
+              "de": "Die Lage auf dem 1.0-Atlas ist nicht belegt. Die bisherige Richtungsangabe stammt aus 0.5.",
+              "en": "The position on the 1.0 Atlas is not confirmed. The previous direction dates from 0.5.",
+              "hybrid": "Die Lage auf dem 1.0-Atlas ist nicht belegt. Die bisherige Richtungsangabe stammt aus 0.5."
+            }
+          ],
+          "image": "",
           "sources": [
-            "journal-atlas-hilda",
-            "ggg050"
+            "journal-atlas-hilda"
           ]
         },
         {
@@ -290,11 +719,44 @@
           "after": [
             "atlas-hilda.camp"
           ],
-          "text": {
-            "de": "Besiege nacheinander die vier Großen Bestien, die Hilda für dich markiert. Sprich nach jeder Jagd im Versteck oder in Hildas Lager mit ihr.",
-            "en": "Defeat Hilda’s four marked Great Beasts in turn. Speak to her in your hideout or at Hilda’s Campsite after each hunt.",
-            "hybrid": "Besiege nacheinander die vier Great Beasts, die Hilda für dich markiert. Sprich nach jeder Jagd im Hideout oder an Hilda’s Campsite mit ihr."
+          "title": {
+            "de": "Vier Große Bestien",
+            "en": "Four Great Beasts",
+            "hybrid": "Vier Great Beasts"
           },
+          "text": {
+            "de": "Spüre die vier Großen Bestien nacheinander auf und besiege sie. Sprich nach jeder Bestie mit Hilda, entweder in deinem Versteck oder an Hildas Lagerplatz.",
+            "en": "Track down and defeat the four Great Beasts one after another. Speak to Hilda after each one, either in your hideout or at Hilda’s Campsite.",
+            "hybrid": "Spüre die vier Great Beasts nacheinander auf und besiege sie. Sprich nach jeder Beast mit Hilda, entweder im Hideout oder an Hilda’s Campsite."
+          },
+          "short": {
+            "de": "Die vier Großen Bestien jagen → nach jeder Hilda im Versteck oder Lager.",
+            "en": "Four Great Beasts → speak to Hilda in your hideout or camp after each.",
+            "hybrid": "Vier Great Beasts → nach jeder Hilda im Hideout oder Camp."
+          },
+          "where": {
+            "de": "Die Orte, die Hilda für jede Bestie nennt",
+            "en": "The places Hilda names for each beast",
+            "hybrid": "Die Orte, die Hilda für jede Beast nennt"
+          },
+          "tips": [
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Du musst nicht zum Lager zurück: Nach jeder Bestie reicht das Gespräch mit Hilda im Versteck.",
+                "en": "You do not need to go back to the camp: after each beast, speaking to Hilda in your hideout is enough.",
+                "hybrid": "Du musst nicht zum Camp zurück: Nach jeder Beast reicht das Gespräch mit Hilda im Hideout."
+              }
+            }
+          ],
+          "open": [
+            {
+              "de": "Wo die einzelnen Bestien auf dem 1.0-Atlas liegen und welche Belohnung die Reihe gibt, nennt der Client nicht.",
+              "en": "The client names neither where each beast sits on the 1.0 Atlas nor a reward for the questline.",
+              "hybrid": "Wo die einzelnen Beasts auf dem 1.0-Atlas liegen und welchen Reward die Reihe gibt, nennt der Client nicht."
+            }
+          ],
+          "image": "",
           "sources": [
             "journal-atlas-hilda"
           ]
@@ -315,20 +777,63 @@
         "Sealed Vault",
         "Jade Isles",
         "Sacred Reservoir",
-        "Derelict Mansion"
+        "Derelict Mansion",
+        "Gefäß von Estazunti",
+        "Vessel of Estazunti"
       ],
       "steps": [
         {
           "id": "atlas-jado.vault",
           "after": [],
-          "text": {
-            "de": "Schließe das Versiegelte Gewölbe nahe dem Atlasstart ab. Sprich danach im Versteck mit Jado.",
-            "en": "Clear the Sealed Vault near the Atlas start. Then speak to Jado in your hideout.",
-            "hybrid": "Schließe den Sealed Vault nahe dem Atlasstart ab. Sprich danach im Hideout mit Jado."
+          "title": {
+            "de": "Versiegeltes Gewölbe",
+            "en": "Sealed Vault",
+            "hybrid": "Sealed Vault"
           },
+          "text": {
+            "de": "Untersuche das Versiegelte Gewölbe und schließe die Karte ab. Dort warten Ytzara, Blutorakel, und Maztli, Fleischformer. Sprich danach mit Jado in deinem Versteck.",
+            "en": "Investigate the Sealed Vault and complete the map. Ytzara, Blood Oracle, and Maztli, Flesh-Shaper, wait inside. Then speak to Jado in your hideout.",
+            "hybrid": "Untersuche den Sealed Vault und schließe die Map ab. Dort warten Ytzara, Blood Oracle, und Maztli, Flesh-Shaper. Sprich danach mit Jado im Hideout."
+          },
+          "short": {
+            "de": "Versiegeltes Gewölbe → Ytzara und Maztli → Jado im Versteck.",
+            "en": "Sealed Vault → Ytzara and Maztli → Jado in your hideout.",
+            "hybrid": "Sealed Vault → Ytzara und Maztli → Jado im Hideout."
+          },
+          "where": {
+            "de": "Versiegeltes Gewölbe, danach dein Versteck",
+            "en": "Sealed Vault, then your hideout",
+            "hybrid": "Sealed Vault, danach dein Hideout"
+          },
+          "tips": [
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Den Zugang öffnest du, indem du in einer verbundenen Karte ein Gefäß von Estazunti findest und aktivierst.",
+                "en": "To open it, find and activate a Vessel of Estazunti in one of the connected maps.",
+                "hybrid": "Den Zugang öffnest du, indem du in einer verbundenen Map ein Vessel of Estazunti findest und aktivierst."
+              }
+            },
+            {
+              "kind": "warn",
+              "text": {
+                "de": "Seit 1.0 kann das Gewölbe scheitern: Stirbst du, kannst du die Karte nicht wiederholen.",
+                "en": "Since 1.0 the Sealed Vault can be failed: if you die, you cannot repeat the map.",
+                "hybrid": "Seit 1.0 kann der Vault scheitern: Stirbst du, kannst du die Map nicht wiederholen."
+              }
+            }
+          ],
+          "open": [
+            {
+              "de": "Die Lage auf dem 1.0-Atlas ist nicht belegt. Die bisherige Richtungsangabe stammt aus 0.5.",
+              "en": "The position on the 1.0 Atlas is not confirmed. The previous direction dates from 0.5.",
+              "hybrid": "Die Lage auf dem 1.0-Atlas ist nicht belegt. Die bisherige Richtungsangabe stammt aus 0.5."
+            }
+          ],
+          "image": "",
           "sources": [
             "journal-atlas-jado",
-            "ggg050"
+            "ggg100"
           ]
         },
         {
@@ -336,13 +841,47 @@
           "after": [
             "atlas-jado.vault"
           ],
-          "text": {
-            "de": "Schließe die laut Journal noch offenen Anomalie-Karten ab. Dazu gehören die Jadeinseln, das Heilige Reservoir und das Verfallene Herrenhaus. Melde dich zwischen den Etappen bei Jado im Versteck.",
-            "en": "Clear the Anomaly Maps still listed in your journal. These include The Jade Isles, Sacred Reservoir and Derelict Mansion. Report to Jado in your hideout between objectives.",
-            "hybrid": "Schließe die laut Questlog noch offenen Anomaly Maps ab. Dazu gehören The Jade Isles, Sacred Reservoir und Derelict Mansion. Melde dich zwischen den Etappen bei Jado im Hideout."
+          "title": {
+            "de": "Übrige Anomalien",
+            "en": "Remaining anomalies",
+            "hybrid": "Übrige Anomalies"
           },
+          "text": {
+            "de": "Schließe die übrigen drei Karten in beliebiger Reihenfolge ab und sprich nach jeder mit Jado im Versteck: Die Jadeinseln (Manoki, der Auserwählte), das Heilige Reservoir (Zahmir, der Klingenherrscher) und das Verfallene Herrenhaus (Varloch, der Aschfahle Fürst, und Avelyne, die Verwelkte Rose).",
+            "en": "Complete the remaining three maps in any order and speak to Jado in your hideout after each: The Jade Isles (Manoki, the Chosen), Sacred Reservoir (Zahmir, the Blade Sovereign) and Derelict Mansion (Varloch, the Ashen Lord, and Avelyne, the Withered Rose).",
+            "hybrid": "Schließe die übrigen drei Maps in beliebiger Reihenfolge ab und sprich nach jeder mit Jado im Hideout: The Jade Isles (Manoki, the Chosen), Sacred Reservoir (Zahmir, the Blade Sovereign) und Derelict Mansion (Varloch, the Ashen Lord, und Avelyne, the Withered Rose)."
+          },
+          "short": {
+            "de": "Jadeinseln, das Heilige Reservoir und das Verfallene Herrenhaus → nach jeder Karte Jado im Versteck.",
+            "en": "Jade Isles, Sacred Reservoir, Derelict Mansion → Jado in your hideout after each.",
+            "hybrid": "Jade Isles, Sacred Reservoir, Derelict Mansion → jeweils Jado im Hideout."
+          },
+          "where": {
+            "de": "Die Jadeinseln, das Heilige Reservoir und das Verfallene Herrenhaus",
+            "en": "The Jade Isles, Sacred Reservoir, Derelict Mansion",
+            "hybrid": "The Jade Isles, Sacred Reservoir, Derelict Mansion"
+          },
+          "tips": [
+            {
+              "kind": "warn",
+              "text": {
+                "de": "Seit 1.0 können alle drei Karten scheitern: Stirbst du, kannst du sie nicht wiederholen.",
+                "en": "Since 1.0 all three maps can be failed: if you die, you cannot repeat them.",
+                "hybrid": "Seit 1.0 können alle drei Maps scheitern: Stirbst du, kannst du sie nicht wiederholen."
+              }
+            }
+          ],
+          "open": [
+            {
+              "de": "Eine Questbelohnung nennt der Client für diese Reihe nicht.",
+              "en": "The client lists no quest reward for this questline.",
+              "hybrid": "Einen Quest-Reward nennt der Client für diese Reihe nicht."
+            }
+          ],
+          "image": "",
           "sources": [
-            "journal-atlas-jado"
+            "journal-atlas-jado",
+            "ggg100"
           ]
         }
       ]
@@ -356,37 +895,68 @@
         "hybrid": "Strange Reflection"
       },
       "search_aliases": [
-        "Amulett weihen",
-        "Weihung",
+        "Amulett einflößen",
+        "Einflößung",
         "Anoint",
-        "Anointing",
-        "Instill",
-        "erneunt",
+        "Instil",
         "Karaffe des Wahnsinns",
         "Decanter of Madness",
         "Flüssige Emotionen",
         "Liquid Emotions",
         "Verwelkte Weide",
-        "Welke Weide",
-        "Verwelkte Weide",
         "The Withered Willow",
         "Großer Spiegel",
-        "Grand Mirror"
+        "Grand Mirror",
+        "Simulakrum",
+        "Simulacrum",
+        "Rabenschwindler",
+        "Raven Trickster"
       ],
       "steps": [
         {
           "id": "atlas-delirium.madox",
           "after": [],
-          "text": {
-            "de": "Befreie den Ältesten Madox. Aktiviere den Deliriumspiegel und halte dem Angriff stand. Reise zur Verwelkten Weide, untersuche den seltsamen Baum und sprich mit Madox.",
-            "en": "Free Elder Madox. Activate the Delirium Mirror and survive the attack. Visit The Withered Willow, investigate the Strange Tree and speak to Madox.",
-            "hybrid": "Befreie Elder Madox. Aktiviere den Delirium Mirror und halte dem Angriff stand. Reise zur Withered Willow, untersuche den Strange Tree und sprich mit Madox."
+          "title": {
+            "de": "Madox an der Verwelkten Weide",
+            "en": "Madox at the Withered Willow",
+            "hybrid": "Madox an der Withered Willow"
           },
+          "text": {
+            "de": "Befreie den Ältesten Madox. Aktiviere den Deliriumspiegel und wehre den Wahnsinn ab. Reise dann zur Verwelkten Weide, finde mehr über den seltsamen Baum heraus und sprich mit Madox.",
+            "en": "Free the man who turns out to be Elder Madox. Activate the Delirium Mirror and fight off the Madness. Then travel to The Withered Willow, find out more about the Strange Tree and speak to Madox.",
+            "hybrid": "Befreie den Mann, der sich als Elder Madox vorstellt. Aktiviere den Delirium Mirror und wehre die Madness ab. Reise dann zur Withered Willow, untersuche den Strange Tree und sprich mit Madox."
+          },
+          "short": {
+            "de": "Madox befreien → Deliriumspiegel → Verwelkte Weide → Madox.",
+            "en": "Free Madox → Delirium Mirror → Withered Willow → Madox.",
+            "hybrid": "Madox befreien → Delirium Mirror → Withered Willow → Madox."
+          },
+          "where": {
+            "de": "Eine Karte mit Deliriumspiegel, danach die Verwelkte Weide",
+            "en": "A map with a Delirium Mirror, then The Withered Willow",
+            "hybrid": "Eine Map mit Delirium Mirror, danach die Withered Willow"
+          },
+          "tips": [
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Punkte im Delirium-Atlasbaum bekommst du für Karten nahe der Verwelkten Weide. Jeder Sieg über den Endboss der Mechanik bringt 3 weitere Punkte, wenn du Besitzer des Gebiets bist.",
+                "en": "You earn points in the Delirium Atlas tree by completing maps near the Withered Willow. Each defeat of the pinnacle boss adds 3 more points while you are the area owner.",
+                "hybrid": "Punkte im Delirium Atlas Tree bekommst du für Maps nahe der Withered Willow. Jeder Kill des Pinnacle Boss bringt 3 weitere Punkte, wenn du Area Owner bist."
+              }
+            }
+          ],
+          "open": [
+            {
+              "de": "Die Lage auf dem 1.0-Atlas ist nicht belegt. Die bisherige Richtungsangabe stammt aus 0.5.",
+              "en": "The position on the 1.0 Atlas is not confirmed. The previous direction dates from 0.5.",
+              "hybrid": "Die Lage auf dem 1.0-Atlas ist nicht belegt. Die bisherige Richtungsangabe stammt aus 0.5."
+            }
+          ],
+          "image": "",
           "sources": [
             "journal-atlas-delirium",
-            "dat-delirium-hub",
-            "db-delirium-hub",
-            "ggg050"
+            "client-points"
           ]
         },
         {
@@ -394,13 +964,54 @@
           "after": [
             "atlas-delirium.madox"
           ],
-          "text": {
-            "de": "Hol die Delirium-Tafel bei Madox. Besiege insgesamt fünf deliriöse Kartenbosse und kehre zu ihm zurück.",
-            "en": "Take Madox’s Delirium Tablet. Defeat five Delirious map bosses in total, then return to him.",
-            "hybrid": "Hol Madox’ Delirium Tablet. Besiege fünf Delirious Map Bosses und kehre zu ihm zurück."
+          "title": {
+            "de": "Fünf deliriöse Kartenbosse",
+            "en": "Five Delirious map bosses",
+            "hybrid": "Fünf Delirious Map Bosses"
           },
+          "text": {
+            "de": "Nimm die Delirium-Tafel von Madox. Besiege fünf deliriöse Kartenbosse, das Questlog zählt von 0/5 bis 5/5 mit. Sprich danach an der Verwelkten Weide mit Madox.",
+            "en": "Take the Delirium Tablet from Madox. Defeat five Delirious map bosses; the quest log counts from 0/5 to 5/5. Then speak to Madox in The Withered Willow.",
+            "hybrid": "Nimm das Delirium Tablet von Madox. Besiege fünf Delirious Map Bosses, das Questlog zählt von 0/5 bis 5/5 mit. Sprich danach an der Withered Willow mit Madox."
+          },
+          "short": {
+            "de": "Delirium-Tafel → fünf deliriöse Kartenbosse → Madox.",
+            "en": "Delirium Tablet → five Delirious map bosses → Madox.",
+            "hybrid": "Delirium Tablet → fünf Delirious Map Bosses → Madox."
+          },
+          "where": {
+            "de": "Beliebige Karten mit Delirium",
+            "en": "Any maps with Delirium",
+            "hybrid": "Beliebige Maps mit Delirium"
+          },
+          "reward": {
+            "de": "Delirium-Tafel",
+            "en": "Delirium Tablet",
+            "hybrid": "Delirium Tablet"
+          },
+          "tips": [
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Setze die Tafel von Madox gleich ein: Sie bringt Delirium in deine Karten, und nur deliriöse Bosse zählen.",
+                "en": "Slot Madox’s tablet right away: it brings Delirium to your maps, and only Delirious bosses count.",
+                "hybrid": "Setze das Tablet von Madox gleich ein: Es bringt Delirium in deine Maps, und nur Delirious Bosses zählen."
+              }
+            },
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Seit 1.0 fallen Simulakrum-Splitter sofort und nicht erst am Ende der Delirium-Begegnung.",
+                "en": "Since 1.0 Simulacrum Splinters drop right away instead of at the end of the Delirium encounter.",
+                "hybrid": "Seit 1.0 droppen Simulacrum Splinters sofort und nicht erst am Ende des Delirium-Encounters."
+              }
+            }
+          ],
+          "open": [],
+          "image": "",
           "sources": [
-            "journal-atlas-delirium"
+            "journal-atlas-delirium",
+            "ggg100"
           ]
         },
         {
@@ -408,15 +1019,59 @@
           "after": [
             "atlas-delirium.bosses"
           ],
-          "text": {
-            "de": "An der Karaffe des Wahnsinns neben Madox legst du ein geeignetes Amulett und die drei Flüssigen Emotionen für deine gewünschte passive Fertigkeit ein. Prüfe das Rezept und bestätige die Weihung.",
-            "en": "At the Decanter of Madness beside Madox, insert an eligible amulet and the three Liquid Emotions for your chosen notable. Check the recipe and confirm the instilment.",
-            "hybrid": "Lege am Decanter of Madness dein Amulet und die drei Liquid Emotions für das gewünschte Notable ein. Prüfe das Rezept und bestätige den Anoint."
+          "title": {
+            "de": "Karaffe des Wahnsinns",
+            "en": "Decanter of Madness",
+            "hybrid": "Decanter of Madness"
           },
+          "text": {
+            "de": "Nimm von Madox die Flüssigen Emotionen und das Amulett. Lege das Amulett in die Karaffe des Wahnsinns, flöße ihm eine bedeutende passive Fertigkeit ein und sprich danach mit Madox.",
+            "en": "Take the Liquid Emotions and the amulet from Madox. Place the amulet in the Decanter of Madness, instil a notable passive and speak to Madox afterwards.",
+            "hybrid": "Nimm von Madox die Liquid Emotions und das Amulet. Lege das Amulet in den Decanter of Madness, instille ein Notable und sprich danach mit Madox."
+          },
+          "short": {
+            "de": "Emotionen und Amulett nehmen → Karaffe des Wahnsinns → einflößen → Madox.",
+            "en": "Take the emotions and amulet → Decanter of Madness → instil → Madox.",
+            "hybrid": "Liquid Emotions und Amulet nehmen → Decanter of Madness → instillen → Madox."
+          },
+          "where": {
+            "de": "Verwelkte Weide, Karaffe des Wahnsinns",
+            "en": "The Withered Willow, Decanter of Madness",
+            "hybrid": "Withered Willow, Decanter of Madness"
+          },
+          "reward": {
+            "de": "Flüssige Emotionen (Verdünnter Flüssiger Zorn, Verdünnte Flüssige Schuld, Verdünnte Flüssige Gier, Flüssige Paranoia, Flüssiger Neid) und ein Bernstein-, Jade- oder Lapisamulett (Stufe 71)",
+            "en": "Liquid Emotions (Diluted Liquid Ire, Diluted Liquid Guilt, Diluted Liquid Greed, Liquid Paranoia, Liquid Envy) and an Amber, Jade or Lapis Amulet (level 71)",
+            "hybrid": "Liquid Emotions (Diluted Liquid Ire, Diluted Liquid Guilt, Diluted Liquid Greed, Liquid Paranoia, Liquid Envy) und ein Amber, Jade oder Lapis Amulet (Level 71)"
+          },
+          "tips": [
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Ein Notable braucht drei Flüssige Emotionen in einer bestimmten Reihenfolge. Der Knopf im Einflößen-Fenster hebt im Passivbaum hervor, was deine Emotionen gerade erlauben.",
+                "en": "A notable needs three Liquid Emotions in a specific order. The button in the instilling window highlights which notables your emotions allow.",
+                "hybrid": "Ein Notable braucht drei Liquid Emotions in einer bestimmten Reihenfolge. Der Knopf im Instilling-Fenster hebt im Passive Tree hervor, was deine Emotions gerade erlauben."
+              }
+            },
+            {
+              "kind": "warn",
+              "text": {
+                "de": "Verderbte und gespiegelte Gegenstände lassen sich nicht einflößen.",
+                "en": "Corrupted and mirrored items cannot be instilled.",
+                "hybrid": "Corrupted und Mirrored Items lassen sich nicht instillen."
+              }
+            }
+          ],
+          "open": [
+            {
+              "de": "Ob du alle angebotenen Emotionen und Amulette bekommst oder eines wählst, zeigen die Spieldaten nicht. Der deutsche Client nennt beim Amulett irrtümlich „Nehmt die Delirium-Tafel“.",
+              "en": "The game files do not show whether you receive every offered emotion and amulet or choose one.",
+              "hybrid": "Ob du alle angebotenen Emotions und Amulets bekommst oder eines wählst, zeigen die Spieldaten nicht. Der deutsche Client nennt beim Amulet irrtümlich „Nehmt die Delirium-Tafel“."
+            }
+          ],
+          "image": "",
           "sources": [
-            "journal-atlas-delirium",
-            "recipe",
-            "legacy"
+            "journal-atlas-delirium"
           ]
         },
         {
@@ -424,14 +1079,50 @@
           "after": [
             "atlas-delirium.instill"
           ],
-          "text": {
-            "de": "Suche den Großen Spiegel. Besiege den Kartenboss und sein Spiegelbild. Wähle danach über den Spiegel den Bereich, der auf dem Atlas in Nebel gehüllt wird.",
-            "en": "Find a Grand Mirror and defeat the map boss and its reflection. Use the mirror to choose an area on the Atlas to cover in fog.",
-            "hybrid": "Suche einen Grand Mirror und besiege Map Boss und Spiegelbild. Wähle am Mirror das Atlasgebiet für den Fog."
+          "title": {
+            "de": "Großer Spiegel",
+            "en": "Grand Mirror",
+            "hybrid": "Grand Mirror"
           },
+          "text": {
+            "de": "Untersuche den Großen Spiegel und aktiviere den Deliriumspiegel. Finde die Quelle der Störung, besiege die doppelten deliriösen Bosse und benutze den Seltsamen Spiegel. Sprich danach mit Madox.",
+            "en": "Investigate the Grand Mirror and activate the Delirium Mirror. Find the source of the disturbance, defeat the Twinned Delirious Bosses and interact with the Strange Mirror. Then speak to Madox.",
+            "hybrid": "Untersuche den Grand Mirror und aktiviere den Delirium Mirror. Finde die Quelle der Störung, besiege die Twinned Delirious Bosses und benutze den Strange Mirror. Sprich danach mit Madox."
+          },
+          "short": {
+            "de": "Großer Spiegel → doppelte Bosse → Seltsamer Spiegel → Madox.",
+            "en": "Grand Mirror → twinned bosses → Strange Mirror → Madox.",
+            "hybrid": "Grand Mirror → Twinned Bosses → Strange Mirror → Madox."
+          },
+          "where": {
+            "de": "Eine Karte mit Großem Spiegel",
+            "en": "A map with a Grand Mirror",
+            "hybrid": "Eine Map mit Grand Mirror"
+          },
+          "tips": [
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Bis 1.0 zeigte das Kartenziel hier fälschlich „Alle seltenen Monster töten“. Richtig ist: Großen Spiegel untersuchen.",
+                "en": "Before 1.0 the map objective wrongly read “Kill all Rare Monsters”. The real objective is to investigate the Grand Mirror.",
+                "hybrid": "Bis 1.0 zeigte das Map-Ziel hier fälschlich „Kill all Rare Monsters“. Richtig ist: Grand Mirror untersuchen."
+              }
+            },
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Das Aktivieren eines Großen Spiegels schaltet im Delirium-Atlasbaum Knoten frei, die das voraussetzen.",
+                "en": "Activating a Grand Mirror unlocks the Delirium Atlas nodes that require it.",
+                "hybrid": "Das Aktivieren eines Grand Mirror schaltet im Delirium Atlas Tree Nodes frei, die das voraussetzen."
+              }
+            }
+          ],
+          "open": [],
+          "image": "",
           "sources": [
             "journal-atlas-delirium",
-            "ggg050"
+            "ggg100",
+            "client-points"
           ]
         },
         {
@@ -439,14 +1130,55 @@
           "after": [
             "atlas-delirium.mirror"
           ],
-          "text": {
-            "de": "Spiele Karten im Nebel, bis du das Simulakrum betreten kannst. Überstehe die Wellen und hole die Reflexion des Rabens. Setze sie im Spiegel an der Weide ein, um im Parakosmos den Rabenschwindler zu stellen.",
-            "en": "Run maps in the fog until the Simulacrum opens. Survive its waves, collect Raven’s Reflection and put it in the Willow’s mirror. Enter the Paracosm to fight the Raven Trickster.",
-            "hybrid": "Spiele Maps im Fog, bis das Simulacrum offen ist. Überstehe die Waves und setze Raven’s Reflection am Mirror der Willow ein. Im Paracosm wartet der Raven Trickster."
+          "title": {
+            "de": "Reflexion des Rabens",
+            "en": "Raven’s Reflection",
+            "hybrid": "Raven’s Reflection"
           },
+          "text": {
+            "de": "Erreiche das Simulakrum der Wahnvorstellung und beginne es. Überstehe die Wahnvorstellungen des Raben, benutze den Spiegel und nimm die Reflexion des Rabens. Bring sie zum Spiegel in der Verwelkten Weide, aktiviere ihn, erkunde das Parakosmos und besiege den Rabenschwindler. Sprich danach mit Madox.",
+            "en": "Reach the Simulacrum of Delusion and begin it. Survive the Raven’s Delusions, interact with the mirror and pick up Raven’s Reflection. Bring it to the mirror in The Withered Willow, activate it, explore the Paracosm and defeat the Raven Trickster. Then speak to Madox.",
+            "hybrid": "Erreiche das Simulacrum of Delusion und starte es. Überstehe die Raven’s Delusions, benutze den Mirror und nimm Raven’s Reflection. Bring sie zum Mirror in der Withered Willow, aktiviere ihn, erkunde das Paracosm und besiege den Raven Trickster. Sprich danach mit Madox."
+          },
+          "short": {
+            "de": "Simulakrum → Reflexion des Rabens → Spiegel der Weide → Parakosmos → Rabenschwindler.",
+            "en": "Simulacrum → Raven’s Reflection → Willow mirror → Paracosm → Raven Trickster.",
+            "hybrid": "Simulacrum → Raven’s Reflection → Mirror der Willow → Paracosm → Raven Trickster."
+          },
+          "where": {
+            "de": "Simulakrum der Wahnvorstellung, danach Verwelkte Weide und Parakosmos",
+            "en": "Simulacrum of Delusion, then The Withered Willow and the Paracosm",
+            "hybrid": "Simulacrum of Delusion, danach Withered Willow und Paracosm"
+          },
+          "reward": {
+            "de": "Reflexion des Rabens, 5 Simulakrum-Splitter",
+            "en": "Raven’s Reflection, 5 Simulacrum Splinters",
+            "hybrid": "Raven’s Reflection, 5 Simulacrum Splinters"
+          },
+          "tips": [
+            {
+              "kind": "warn",
+              "text": {
+                "de": "Das Simulakrum lässt dich erst mit genug Deliriösität hinein. Spiele vorher tiefer im Nebel.",
+                "en": "The Simulacrum only lets you in with enough Deliriousness. Push deeper into the fog first.",
+                "hybrid": "Das Simulacrum lässt dich erst mit genug Deliriousness hinein. Spiele vorher tiefer im Fog."
+              }
+            },
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Liga-Endbosse geben in 1.0 3 Atlas-Fertigkeitspunkte für ihren Baum statt 6.",
+                "en": "League pinnacle bosses award 3 Atlas Passive Points for their tree in 1.0 instead of 6.",
+                "hybrid": "Pinnacle Bosses der Ligen geben in 1.0 3 Atlas Passive Points für ihren Baum statt 6."
+              }
+            }
+          ],
+          "open": [],
+          "image": "",
           "sources": [
             "journal-atlas-delirium",
-            "ggg050"
+            "ggg100",
+            "client-points"
           ]
         }
       ]
@@ -464,6 +1196,8 @@
         "Caer Tarth",
         "Audienz mit dem König",
         "Kopf des Königs",
+        "Kern des Nichts",
+        "Crux of Nothingness",
         "Ritus der Namenlosen",
         "Bodach"
       ],
@@ -471,14 +1205,55 @@
         {
           "id": "atlas-ritual.aoife",
           "after": [],
-          "text": {
-            "de": "Begegne Aoife und beende die Rituale einer Karte. In Caer Tarth westlich des Atlasstarts gibt sie dir das nächste Ziel.",
-            "en": "Meet Aoife, finish the rituals in a map, then speak to her in Caer Tarth west of the Atlas start.",
-            "hybrid": "Triff Aoife, schließe die Rituals einer Map ab und suche sie in Caer Tarth westlich des Atlasstarts auf."
+          "title": {
+            "de": "Aoife in Caer Tarth",
+            "en": "Aoife in Caer Tarth",
+            "hybrid": "Aoife in Caer Tarth"
           },
+          "text": {
+            "de": "Sprich mit Aoife und schließe alle Rituale in einer Karte ab. Reise dann nach Caer Tarth und sprich dort wieder mit Aoife.",
+            "en": "Speak to Aoife and complete all Rituals in a map. Then travel to Caer Tarth and speak to Aoife again.",
+            "hybrid": "Sprich mit Aoife und schließe alle Rituals einer Map ab. Reise dann nach Caer Tarth und sprich dort wieder mit Aoife."
+          },
+          "short": {
+            "de": "Aoife → alle Rituale einer Karte → Caer Tarth.",
+            "en": "Aoife → all Rituals in a map → Caer Tarth.",
+            "hybrid": "Aoife → alle Rituals einer Map → Caer Tarth."
+          },
+          "where": {
+            "de": "Eine Karte mit Ritualen, danach Caer Tarth",
+            "en": "A map with Rituals, then Caer Tarth",
+            "hybrid": "Eine Map mit Rituals, danach Caer Tarth"
+          },
+          "tips": [
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Tribut aus mehreren Ritualen einer Karte sammelt sich. Manche Belohnungen zeigen sich erst nach mehreren Ritualen, darum lohnt es sich oft, erst am letzten Altar einzukaufen.",
+                "en": "Tribute from several Rituals in a map adds up. Some rewards only appear after several Rituals, so it often pays to shop at the last altar.",
+                "hybrid": "Tribute aus mehreren Rituals einer Map sammelt sich. Manche Rewards zeigen sich erst nach mehreren Rituals, darum lohnt es sich oft, erst am letzten Altar einzukaufen."
+              }
+            },
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Punkte im Ritual-Atlasbaum bekommst du für Karten nahe Caer Tarth. Jeder Sieg über den Endboss der Mechanik bringt 3 weitere Punkte, wenn du Besitzer des Gebiets bist.",
+                "en": "You earn points in the Ritual Atlas tree by completing maps near Caer Tarth. Each defeat of the pinnacle boss adds 3 more points while you are the area owner.",
+                "hybrid": "Punkte im Ritual Atlas Tree bekommst du für Maps nahe Caer Tarth. Jeder Kill des Pinnacle Boss bringt 3 weitere Punkte, wenn du Area Owner bist."
+              }
+            }
+          ],
+          "open": [
+            {
+              "de": "Die Lage auf dem 1.0-Atlas ist nicht belegt. Die bisherige Richtungsangabe stammt aus 0.5.",
+              "en": "The position on the 1.0 Atlas is not confirmed. The previous direction dates from 0.5.",
+              "hybrid": "Die Lage auf dem 1.0-Atlas ist nicht belegt. Die bisherige Richtungsangabe stammt aus 0.5."
+            }
+          ],
+          "image": "",
           "sources": [
             "journal-atlas-ritual",
-            "ggg050"
+            "client-points"
           ]
         },
         {
@@ -486,14 +1261,62 @@
           "after": [
             "atlas-ritual.aoife"
           ],
-          "text": {
-            "de": "Arbeite bei den Ritualen auf eine Audienz mit dem König hin. Decke damit den Kern des Nichts auf, besiege den König in den Nebeln und bringe seinen Kopf zum Abbild in Caer Tarth.",
-            "en": "Earn An Audience with the King through rituals. Use it to reveal the Crux of Nothingness, defeat the King in the Mists and take his head to the effigy in Caer Tarth.",
-            "hybrid": "Erspiele An Audience with the King und decke den Crux of Nothingness auf. Besiege den King in the Mists und bring seinen Kopf zum Effigy in Caer Tarth."
+          "title": {
+            "de": "König in den Nebeln",
+            "en": "King in the Mists",
+            "hybrid": "King in the Mists"
           },
+          "text": {
+            "de": "Schließe Rituale ab und opfere dem König deinen Tribut, um eine Audienz mit dem König zu bekommen. Bring sie nach Caer Tarth und decke damit den Kern des Nichts auf. Reise dorthin, erkunde das Gebiet und besiege den König in den Nebeln. Nimm den Kopf des Königs und Aoifes Körper mit nach Caer Tarth.",
+            "en": "Complete Rituals and offer your Tribute to the King to obtain An Audience with the King. Bring it to Caer Tarth and use it to reveal the Crux of Nothingness. Travel there, explore it and defeat the King in the Mists. Take the Head of the King and Aoife’s body back to Caer Tarth.",
+            "hybrid": "Schließe Rituals ab und opfere dem King deinen Tribute, um An Audience with the King zu bekommen. Bring sie nach Caer Tarth und decke damit den Crux of Nothingness auf. Reise dorthin und besiege den King in the Mists. Nimm Head of the King und Aoifes Körper mit nach Caer Tarth."
+          },
+          "short": {
+            "de": "Tribut opfern → Audienz mit dem König → Kern des Nichts → König in den Nebeln → Caer Tarth.",
+            "en": "Offer Tribute → Audience with the King → Crux of Nothingness → King in the Mists → Caer Tarth.",
+            "hybrid": "Tribute opfern → Audience with the King → Crux of Nothingness → King in the Mists → Caer Tarth."
+          },
+          "where": {
+            "de": "Rituale in Karten, Caer Tarth, Kern des Nichts",
+            "en": "Rituals in maps, Caer Tarth, Crux of Nothingness",
+            "hybrid": "Rituals in Maps, Caer Tarth, Crux of Nothingness"
+          },
+          "reward": {
+            "de": "Eine Audienz mit dem König, Kopf des Königs",
+            "en": "An Audience with the King, Head of the King",
+            "hybrid": "An Audience with the King, Head of the King"
+          },
+          "tips": [
+            {
+              "kind": "tip",
+              "text": {
+                "de": "„Opfert dem König Tribut“ gibt all deinen restlichen Tribut für die Audienz her. Kauf vorher, was du aus dem Ritual willst.",
+                "en": "“Offer Tribute to the King” spends all your remaining Tribute on the Audience. Buy what you want from the Ritual first.",
+                "hybrid": "„Offer Tribute to the King“ gibt all deinen restlichen Tribute für die Audience her. Kauf vorher, was du aus dem Ritual willst."
+              }
+            },
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Hast du Aoife noch nicht getroffen, schickt dich die Quest seit 1.0 nach der ersten Audienz direkt nach Caer Tarth.",
+                "en": "If you have not met Aoife when you loot your first Audience, the quest now sends you to Caer Tarth.",
+                "hybrid": "Hast du Aoife noch nicht getroffen, schickt dich die Quest seit 1.0 nach der ersten Audience direkt nach Caer Tarth."
+              }
+            },
+            {
+              "kind": "warn",
+              "text": {
+                "de": "In der Gruppe konnte das Aufdecken des Quest-Kerns des Nichts vor 1.0 den Fortschritt der anderen beschädigen. GGG hat das in 1.0 behoben.",
+                "en": "Before 1.0, revealing the quest Crux of Nothingness in a party could break the others’ progress. GGG fixed this in 1.0.",
+                "hybrid": "In der Party konnte das Aufdecken des Quest-Crux vor 1.0 den Fortschritt der anderen beschädigen. GGG hat das in 1.0 behoben."
+              }
+            }
+          ],
+          "open": [],
+          "image": "",
           "sources": [
             "journal-atlas-ritual",
-            "ggg050"
+            "ggg100"
           ]
         },
         {
@@ -501,14 +1324,54 @@
           "after": [
             "atlas-ritual.king"
           ],
-          "text": {
-            "de": "Wähle am Abbild fünf Karten für den Ritus der Namenlosen aus. Aus ihren Ritualen bekommst du die fehlenden Teile. Setze sie am Abbild ein und folge dem Ritual zum Bodach.",
-            "en": "Use the effigy to select five maps for the Rite of the Nameless. Gather the missing pieces from their rituals, return them to the effigy and follow the rite to the Bodach.",
-            "hybrid": "Wähle am Effigy fünf Maps für den Rite of the Nameless. Bringe die Teile aus den Rituals zurück zum Effigy und folge dem Ritus zum Bodach."
+          "title": {
+            "de": "Ritus der Namenlosen",
+            "en": "Rite of the Nameless",
+            "hybrid": "Rite of the Nameless"
           },
+          "text": {
+            "de": "Setze den Kopf des Königs auf das unvollständige Abbild in Caer Tarth. Wähle am Abbild fünf Karten für den Ritus der Namenlosen und schließe dort die Rituale ab. Bring die fünf Teile zum Abbild, aktiviere es, vollziehe den Ritus, erkunde die Dunkelheit und besiege den Bodach.",
+            "en": "Place the Head of the King on the Incomplete Effigy in Caer Tarth. Use the effigy to select five maps for the Rite of the Nameless and complete the Rituals there. Bring the five parts to the effigy, activate it, perform the rite, explore the Darkness and defeat the Bodach.",
+            "hybrid": "Setze den Head of the King auf das Incomplete Effigy in Caer Tarth. Wähle am Effigy fünf Maps für den Rite of the Nameless und schließe dort die Rituals ab. Bring die fünf Teile zum Effigy, aktiviere es, vollziehe den Rite, erkunde die Darkness und besiege den Bodach."
+          },
+          "short": {
+            "de": "Kopf aufs Abbild → fünf Karten → fünf Teile → Ritus → Bodach.",
+            "en": "Head on the effigy → five maps → five parts → rite → Bodach.",
+            "hybrid": "Head aufs Effigy → fünf Maps → fünf Teile → Rite → Bodach."
+          },
+          "where": {
+            "de": "Caer Tarth und die fünf gewählten Karten",
+            "en": "Caer Tarth and the five selected maps",
+            "hybrid": "Caer Tarth und die fünf gewählten Maps"
+          },
+          "reward": {
+            "de": "Verstrickter Oberkörper, Moosbewachsener Arm, Ausgefranster Stoff, Spröder Arm, Zerfetzter Stoff",
+            "en": "Tangled Torso, Mossy Arm, Frayed Cloth, Brittle Arm, Ragged Cloth",
+            "hybrid": "Tangled Torso, Mossy Arm, Frayed Cloth, Brittle Arm, Ragged Cloth"
+          },
+          "tips": [
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Jedes Teil heftest du laut Gegenstandstext an das Abbild in Caer Tarth. Fehlt eines, meldet das Abbild: weitere Teile benötigt.",
+                "en": "Each part’s item text says to attach it to the effigy in Caer Tarth. If one is missing, the effigy asks for more parts.",
+                "hybrid": "Jedes Teil heftest du laut Item-Text an das Effigy in Caer Tarth. Fehlt eines, meldet das Effigy: weitere Teile benötigt."
+              }
+            },
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Liga-Endbosse geben in 1.0 3 Atlas-Fertigkeitspunkte für ihren Baum statt 6.",
+                "en": "League pinnacle bosses award 3 Atlas Passive Points for their tree in 1.0 instead of 6.",
+                "hybrid": "Pinnacle Bosses der Ligen geben in 1.0 3 Atlas Passive Points für ihren Baum statt 6."
+              }
+            }
+          ],
+          "open": [],
+          "image": "",
           "sources": [
             "journal-atlas-ritual",
-            "ggg050"
+            "ggg100"
           ]
         }
       ]
@@ -527,20 +1390,68 @@
         "Genesisbaum",
         "Genesis Tree",
         "Ailith",
+        "Fruchtkeim",
+        "Wombgift",
         "Xesht"
       ],
       "steps": [
         {
           "id": "atlas-breach.ailith",
           "after": [],
-          "text": {
-            "de": "Öffne mit Ailith einen Riss, stabilisiere ihn und besiege die Gegner. Im Kloster der Hüter südlich des Atlasstarts zeigt sie dir, wie ein Fruchtkeim am Genesisbaum wächst.",
-            "en": "Open and stabilise a Breach with Ailith, then defeat the enemies. At the Monastery of the Keepers south of the Atlas start, she shows you how to grow a Wombgift at the Genesis Tree.",
-            "hybrid": "Öffne und stabilisiere mit Ailith einen Breach. Im Monastery of the Keepers südlich des Atlasstarts zeigt sie dir, wie ein Wombgift am Genesis Tree wächst."
+          "title": {
+            "de": "Ailith und der Genesisbaum",
+            "en": "Ailith and the Genesis Tree",
+            "hybrid": "Ailith und der Genesis Tree"
           },
+          "text": {
+            "de": "Sprich mit Ailith, der Ersten der Hüter. Öffne einen Riss, stabilisiere ihn und besiege die Schwarmgeborenen. Reise zum Kloster der Hüter, nimm den Fruchtkeim und lass ihn am Genesisbaum heranwachsen.",
+            "en": "Speak to Ailith, First of the Keepers. Open a Breach, stabilise it and defeat the Hiveborn. Travel to the Monastery of the Keepers, take the Wombgift and grow it in the Genesis Tree.",
+            "hybrid": "Sprich mit Ailith, First of the Keepers. Öffne einen Breach, stabilisiere ihn und besiege die Hiveborn. Reise zum Monastery of the Keepers, nimm den Wombgift und lass ihn am Genesis Tree wachsen."
+          },
+          "short": {
+            "de": "Ailith → Riss stabilisieren → Kloster der Hüter → Fruchtkeim am Genesisbaum.",
+            "en": "Ailith → stabilise a Breach → Monastery of the Keepers → Wombgift in the Genesis Tree.",
+            "hybrid": "Ailith → Breach stabilisieren → Monastery of the Keepers → Wombgift am Genesis Tree."
+          },
+          "where": {
+            "de": "Eine Karte mit Riss, danach das Kloster der Hüter",
+            "en": "A map with a Breach, then the Monastery of the Keepers",
+            "hybrid": "Eine Map mit Breach, danach das Monastery of the Keepers"
+          },
+          "reward": {
+            "de": "Reicher Fruchtkeim",
+            "en": "Lavish Wombgift",
+            "hybrid": "Lavish Wombgift"
+          },
+          "tips": [
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Den Fruchtkeim düngst du am Genesisbaum mit Schwarmblut. Ist dein Speicher voll, verbrauche es dort, sonst kannst du nichts mehr speichern.",
+                "en": "You feed the Wombgift with Hiveblood at the Genesis Tree. When your storage is full, spend it there, or you cannot store any more.",
+                "hybrid": "Den Wombgift düngst du am Genesis Tree mit Hiveblood. Ist dein Speicher voll, verbrauche es dort, sonst kannst du nichts mehr speichern."
+              }
+            },
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Punkte im Riss-Atlasbaum bekommst du für Karten nahe dem Kloster der Hüter. Jeder Sieg über den Endboss der Mechanik bringt 3 weitere Punkte, wenn du Besitzer des Gebiets bist.",
+                "en": "You earn points in the Breach Atlas tree by completing maps near the Monastery of the Keepers. Each defeat of the pinnacle boss adds 3 more points while you are the area owner.",
+                "hybrid": "Punkte im Breach Atlas Tree bekommst du für Maps nahe dem Monastery of the Keepers. Jeder Kill des Pinnacle Boss bringt 3 weitere Punkte, wenn du Area Owner bist."
+              }
+            }
+          ],
+          "open": [
+            {
+              "de": "Die Lage auf dem 1.0-Atlas ist nicht belegt. Die bisherige Richtungsangabe stammt aus 0.5.",
+              "en": "The position on the 1.0 Atlas is not confirmed. The previous direction dates from 0.5.",
+              "hybrid": "Die Lage auf dem 1.0-Atlas ist nicht belegt. Die bisherige Richtungsangabe stammt aus 0.5."
+            }
+          ],
+          "image": "",
           "sources": [
             "journal-atlas-breach",
-            "ggg050"
+            "client-points"
           ]
         },
         {
@@ -548,11 +1459,49 @@
           "after": [
             "atlas-breach.ailith"
           ],
-          "text": {
-            "de": "Stabilisiere fünf Risse für Ailith. Nimm anschließend ihren Riss-Stein, decke die Riss-Stadt auf und hilf ihr gegen die Schwarmgeborenen.",
-            "en": "Stabilise five Breaches for Ailith. Take her Breachstone, reveal the Breach city and help her fight through the Hiveborn.",
-            "hybrid": "Stabilisiere fünf Breaches für Ailith. Decke mit ihrem Breachstone die Breach City auf und hilf ihr gegen die Hiveborn."
+          "title": {
+            "de": "Ailiths Riss-Stein",
+            "en": "Ailith’s Breachstone",
+            "hybrid": "Ailiths Breachstone"
           },
+          "text": {
+            "de": "Nimm die Riss-Tafel von Ailith und stabilisiere fünf Risse, das Questlog zählt bis 5/5 mit. Sprich im Kloster mit Ailith und nimm den Riss-Stein. Decke damit die Riss-Stadt auf, reise zur Schwarmkolonie, verbrenne die Verteidigung der Schwarmgeborenen und beschütze Ailith.",
+            "en": "Take the Breach Tablet from Ailith and stabilise five Breaches; the quest log counts to 5/5. Speak to Ailith in the Monastery and take the Breachstone. Use it to reveal the Breach city, travel to the Hive Colony, burn the Hiveborn defences and defend Ailith.",
+            "hybrid": "Nimm das Breach Tablet von Ailith und stabilisiere fünf Breaches, das Questlog zählt bis 5/5 mit. Sprich im Monastery mit Ailith und nimm den Breachstone. Decke damit die Breach City auf, reise zur Hive Colony, verbrenne die Hiveborn-Verteidigung und beschütze Ailith."
+          },
+          "short": {
+            "de": "Riss-Tafel → fünf Risse → Riss-Stein → Riss-Stadt → Schwarmkolonie.",
+            "en": "Breach Tablet → five Breaches → Breachstone → Breach city → Hive Colony.",
+            "hybrid": "Breach Tablet → fünf Breaches → Breachstone → Breach City → Hive Colony."
+          },
+          "where": {
+            "de": "Karten mit Rissen, Kloster der Hüter, Schwarmkolonie",
+            "en": "Maps with Breaches, Monastery of the Keepers, Hive Colony",
+            "hybrid": "Maps mit Breaches, Monastery of the Keepers, Hive Colony"
+          },
+          "reward": {
+            "de": "Riss-Tafel, Riss-Stein, 5 Riss-Splitter",
+            "en": "Breach Tablet, Breachstone, 5 Breach Splinters",
+            "hybrid": "Breach Tablet, Breachstone, 5 Breach Splinters"
+          },
+          "tips": [
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Setze die Riss-Tafel gleich ein: Sie bringt Risse in deine Karten.",
+                "en": "Slot the Breach Tablet right away: it brings Breaches to your maps.",
+                "hybrid": "Setze das Breach Tablet gleich ein: Es bringt Breaches in deine Maps."
+              }
+            }
+          ],
+          "open": [
+            {
+              "de": "An welchem Questschritt die 5 Riss-Splitter kommen, zeigen die Spieldaten nicht.",
+              "en": "The game files do not show at which step the 5 Breach Splinters are handed out.",
+              "hybrid": "An welchem Questschritt die 5 Breach Splinters kommen, zeigen die Spieldaten nicht."
+            }
+          ],
+          "image": "",
           "sources": [
             "journal-atlas-breach"
           ]
@@ -562,14 +1511,54 @@
           "after": [
             "atlas-breach.stone"
           ],
-          "text": {
-            "de": "Besiege in der Schwarmfestung die Überreste von Esh und Tul. Bringe den Kokon zum Träumer. Im Verzerrten Reich wartet Xesht.",
-            "en": "Defeat the remnants of Esh and Tul in the Hive Fortress. Take the Breachlord Sac to the Dreamer and face Xesht in the Twisted Domain.",
-            "hybrid": "Besiege die Überreste von Esh und Tul in der Hive Fortress. Bring den Breachlord Sac zum Dreamer und stelle dich Xesht in der Twisted Domain."
+          "title": {
+            "de": "Xesht im Verzerrten Reich",
+            "en": "Xesht in the Twisted Domain",
+            "hybrid": "Xesht in der Twisted Domain"
           },
+          "text": {
+            "de": "Erkunde die Schwarmfestung, kämpfe dich durch die Schwarmgeborenen und besiege das, was Esh war, und das, was Tul war. Suche Ailith am Genesisbaum, folge dem versteckten Pfad und nimm den Rissfürsten-Kokon. Sprich mit dem geheimnisvollen Akolythen, gib den Kokon dem Träumer und besiege im Verzerrten Reich Xesht, Wir die Eins sind.",
+            "en": "Explore the Hive Fortress, fight through the Hiveborn and defeat It That Was Esh and It That Was Tul. Search for Ailith at the Genesis Tree, follow the hidden path and take the Breachlord Sac. Speak to the Mysterious Acolyte, give the Sac to The Dreamer and defeat Xesht, We That Are One, in the Twisted Domain.",
+            "hybrid": "Erkunde die Hive Fortress, kämpfe dich durch die Hiveborn und besiege It That Was Esh und It That Was Tul. Suche Ailith am Genesis Tree, folge dem versteckten Pfad und nimm den Breachlord Sac. Sprich mit dem Mysterious Acolyte, gib den Sac dem Dreamer und besiege in der Twisted Domain Xesht, We That Are One."
+          },
+          "short": {
+            "de": "Schwarmfestung → Esh und Tul → Rissfürsten-Kokon → Träumer → Xesht.",
+            "en": "Hive Fortress → Esh and Tul → Breachlord Sac → Dreamer → Xesht.",
+            "hybrid": "Hive Fortress → Esh und Tul → Breachlord Sac → Dreamer → Xesht."
+          },
+          "where": {
+            "de": "Schwarmfestung, Genesisbaum, Verzerrtes Reich",
+            "en": "Hive Fortress, Genesis Tree, Twisted Domain",
+            "hybrid": "Hive Fortress, Genesis Tree, Twisted Domain"
+          },
+          "reward": {
+            "de": "Rissfürsten-Kokon",
+            "en": "Breachlord Sac",
+            "hybrid": "Breachlord Sac"
+          },
+          "tips": [
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Nach dem Sieg findest du Ailith wieder im Kloster. Die Quest endet mit dem Hinweis, dass der Träumer nicht ist, was er scheint.",
+                "en": "After the fight you find Ailith back in the Monastery. The quest ends hinting that the Dreamer may not be what he seems.",
+                "hybrid": "Nach dem Kill findest du Ailith wieder im Monastery. Die Quest endet mit dem Hinweis, dass der Dreamer nicht ist, was er scheint."
+              }
+            },
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Liga-Endbosse geben in 1.0 3 Atlas-Fertigkeitspunkte für ihren Baum statt 6.",
+                "en": "League pinnacle bosses award 3 Atlas Passive Points for their tree in 1.0 instead of 6.",
+                "hybrid": "Pinnacle Bosses der Ligen geben in 1.0 3 Atlas Passive Points für ihren Baum statt 6."
+              }
+            }
+          ],
+          "open": [],
+          "image": "",
           "sources": [
             "journal-atlas-breach",
-            "ggg050"
+            "ggg100"
           ]
         }
       ]
@@ -593,13 +1582,55 @@
         {
           "id": "atlas-abyss.well",
           "after": [],
-          "text": {
-            "de": "Folge der Lauernden Kreatur zum Brunnen der Seelen. Schließe die nördlichen Abgründigen Wunden, um das Dunkle Reich zu erreichen.",
-            "en": "Follow the Lurking Creature to the Well of Souls. Close the northern Abyssal Wounds to reach the Dark Domain.",
-            "hybrid": "Folge der Lurking Creature zum Well of Souls und schließe die nördlichen Abyssal Wounds für den Zugang zur Dark Domain."
+          "title": {
+            "de": "Brunnen der Seelen",
+            "en": "Well of Souls",
+            "hybrid": "Well of Souls"
           },
+          "text": {
+            "de": "Sprich mit der Lauernden Kreatur und erreiche den Brunnen der Seelen. Schließe dort die nördlichen Abgründigen Wunden.",
+            "en": "Speak to the Lurking Creature and reach the Well of Souls. Close the northern Abyssal Wounds.",
+            "hybrid": "Sprich mit der Lurking Creature und erreiche den Well of Souls. Schließe dort die nördlichen Abyssal Wounds."
+          },
+          "short": {
+            "de": "Lauernde Kreatur → Brunnen der Seelen → nördliche Wunden schließen.",
+            "en": "Lurking Creature → Well of Souls → close the northern Wounds.",
+            "hybrid": "Lurking Creature → Well of Souls → nördliche Wounds schließen."
+          },
+          "where": {
+            "de": "Brunnen der Seelen",
+            "en": "Well of Souls",
+            "hybrid": "Well of Souls"
+          },
+          "tips": [
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Am Brunnen der Seelen enthüllst du auch verschleierte Gegenstände: Dort zeigt sich ihr entweihter Modifikator.",
+                "en": "The Well of Souls also reveals the Desecrated Modifier on veiled items.",
+                "hybrid": "Am Well of Souls enthüllst du auch Veiled Items: Dort zeigt sich ihr Desecrated Modifier."
+              }
+            },
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Punkte im Abgrund-Atlasbaum bekommst du für Karten nahe dem Brunnen der Seelen. Jeder Sieg über den Endboss der Mechanik bringt 3 weitere Punkte, wenn du Besitzer des Gebiets bist.",
+                "en": "You earn points in the Abyss Atlas tree by completing maps near the Well of Souls. Each defeat of the pinnacle boss adds 3 more points while you are the area owner.",
+                "hybrid": "Punkte im Abyss Atlas Tree bekommst du für Maps nahe dem Well of Souls. Jeder Kill des Pinnacle Boss bringt 3 weitere Punkte, wenn du Area Owner bist."
+              }
+            }
+          ],
+          "open": [
+            {
+              "de": "Die Lage auf dem 1.0-Atlas ist nicht belegt. Die bisherige Richtungsangabe stammt aus 0.5.",
+              "en": "The position on the 1.0 Atlas is not confirmed. The previous direction dates from 0.5.",
+              "hybrid": "Die Lage auf dem 1.0-Atlas ist nicht belegt. Die bisherige Richtungsangabe stammt aus 0.5."
+            }
+          ],
+          "image": "",
           "sources": [
-            "journal-atlas-abyss"
+            "journal-atlas-abyss",
+            "client-points"
           ]
         },
         {
@@ -607,11 +1638,34 @@
           "after": [
             "atlas-abyss.well"
           ],
-          "text": {
-            "de": "Besiege Vandroth und kehre zum Brunnen zurück. Folge den Aufträgen zu den südlichen und östlichen Wunden. In der Lichtlosen Leere triffst du auf Tasgul.",
-            "en": "Defeat Vandroth and return to the Well. Follow the missions to the southern and eastern wounds, then confront Tasgul in the Lightless Void.",
-            "hybrid": "Besiege Vandroth und kehre zum Well zurück. Schließe die südlichen und östlichen Wounds und stelle dich Tasgul im Lightless Void."
+          "title": {
+            "de": "Vandroth und Tasgul",
+            "en": "Vandroth and Tasgul",
+            "hybrid": "Vandroth und Tasgul"
           },
+          "text": {
+            "de": "Besiege im Dunklen Reich Vandroth, Schwarzblütiger Sklaventreiber, und kehre zum Brunnen zurück. Schließe die südlichen und östlichen Wunden. Besiege in der Lichtlosen Leere Tasgul, Verschlinger des Lichts, und nimm Kulemaks Einladung.",
+            "en": "Defeat Vandroth, Blackblooded Enslaver, in the Dark Domain and return to the Well. Close the southern and eastern Wounds. Defeat Tasgul, Swallower of Light, in the Lightless Void and pick up Kulemak’s Invitation.",
+            "hybrid": "Besiege in der Dark Domain Vandroth, Blackblooded Enslaver, und kehre zum Well zurück. Schließe die südlichen und östlichen Wounds. Besiege im Lightless Void Tasgul, Swallower of Light, und nimm Kulemak’s Invitation."
+          },
+          "short": {
+            "de": "Dunkles Reich: Vandroth → südliche und östliche Wunden → Lichtlose Leere: Tasgul → Einladung.",
+            "en": "Dark Domain: Vandroth → southern and eastern Wounds → Lightless Void: Tasgul → Invitation.",
+            "hybrid": "Dark Domain: Vandroth → südliche und östliche Wounds → Lightless Void: Tasgul → Invitation."
+          },
+          "where": {
+            "de": "Dunkles Reich, Brunnen der Seelen, Lichtlose Leere",
+            "en": "Dark Domain, Well of Souls, Lightless Void",
+            "hybrid": "Dark Domain, Well of Souls, Lightless Void"
+          },
+          "reward": {
+            "de": "Kulemaks Einladung",
+            "en": "Kulemak’s Invitation",
+            "hybrid": "Kulemak’s Invitation"
+          },
+          "tips": [],
+          "open": [],
+          "image": "",
           "sources": [
             "journal-atlas-abyss"
           ]
@@ -621,13 +1675,49 @@
           "after": [
             "atlas-abyss.vandroth"
           ],
-          "text": {
-            "de": "Nimm nach Tasgul Kulemaks Einladung mit. Der Brunnen der Seelen ist dein Ausgangspunkt für die Begegnung mit dem Gefäß von Kulemak.",
-            "en": "Collect Kulemak’s Invitation after Tasgul. Return to the Well of Souls to access the Vessel of Kulemak encounter.",
-            "hybrid": "Sammle nach Tasgul Kulemak’s Invitation ein. Über den Well of Souls erreichst du den Kampf gegen das Vessel of Kulemak."
+          "title": {
+            "de": "Kulemaks Einladung",
+            "en": "Kulemak’s Invitation",
+            "hybrid": "Kulemak’s Invitation"
           },
+          "text": {
+            "de": "Reise mit Kulemaks Einladung zum Brunnen der Seelen und besiege das Gefäß von Kulemak.",
+            "en": "Travel to the Well of Souls with Kulemak’s Invitation and defeat the Vessel of Kulemak.",
+            "hybrid": "Reise mit Kulemak’s Invitation zum Well of Souls und besiege das Vessel of Kulemak."
+          },
+          "short": {
+            "de": "Einladung → Brunnen der Seelen → Gefäß von Kulemak.",
+            "en": "Invitation → Well of Souls → Vessel of Kulemak.",
+            "hybrid": "Invitation → Well of Souls → Vessel of Kulemak."
+          },
+          "where": {
+            "de": "Brunnen der Seelen",
+            "en": "Well of Souls",
+            "hybrid": "Well of Souls"
+          },
+          "tips": [
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Seit 1.0 sind die Knöpfe zum Weiterkämpfen im Abgrund-Bosskampf deutlicher. Achte darauf, nicht aus Versehen zu beenden.",
+                "en": "Since 1.0 the buttons to continue the Abyss boss fight instead of ending it are much clearer.",
+                "hybrid": "Seit 1.0 sind die Buttons zum Weiterkämpfen im Abyss-Bossfight deutlicher. Achte darauf, nicht aus Versehen zu beenden."
+              }
+            },
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Liga-Endbosse geben in 1.0 3 Atlas-Fertigkeitspunkte für ihren Baum statt 6.",
+                "en": "League pinnacle bosses award 3 Atlas Passive Points for their tree in 1.0 instead of 6.",
+                "hybrid": "Pinnacle Bosses der Ligen geben in 1.0 3 Atlas Passive Points für ihren Baum statt 6."
+              }
+            }
+          ],
+          "open": [],
+          "image": "",
           "sources": [
-            "journal-atlas-abyss"
+            "journal-atlas-abyss",
+            "ggg100"
           ]
         }
       ]
@@ -645,7 +1735,7 @@
         "Farrow",
         "Ruinen von Königsmark",
         "Logbuch",
-        "Ozean",
+        "Logbook",
         "Dannig",
         "Triskelion"
       ],
@@ -653,15 +1743,61 @@
         {
           "id": "atlas-expedition.kingsmarch",
           "after": [],
-          "text": {
-            "de": "Sprich in der Zikkurat-Zuflucht mit Farrow. Reise zu den Ruinen von Königsmark südöstlich des Atlasstarts und nimm Makorus Logbuch an.",
-            "en": "Speak to Farrow at the Ziggurat Refuge. Reach the Ruins of Kingsmarch southeast of the Atlas start and take Makoru’s Logbook.",
-            "hybrid": "Sprich im Ziggurat Refuge mit Farrow. Suche die Ruins of Kingsmarch südöstlich des Atlasstarts auf und nimm Makoru’s Logbook."
+          "title": {
+            "de": "Makorus Logbuch",
+            "en": "Makoru’s Logbook",
+            "hybrid": "Makorus Logbook"
           },
+          "text": {
+            "de": "Kehre zur Zikkurat-Zuflucht zurück und sprich mit Farrow. Reise zu den Ruinen von Königsmark, sprich mit Dannig und Makoru und nimm Makorus Logbuch. Verwende es auf dem Atlas, um Inseln aufzudecken.",
+            "en": "Return to the Ziggurat Refuge and speak to Farrow. Travel to the Ruins of Kingsmarch, speak to Dannig and Makoru and take Makoru’s Logbook. Use it on the Atlas to reveal Islands.",
+            "hybrid": "Kehre zum Ziggurat Refuge zurück und sprich mit Farrow. Reise zu den Ruins of Kingsmarch, sprich mit Dannig und Makoru und nimm Makoru’s Logbook. Verwende es auf dem Atlas, um Islands aufzudecken."
+          },
+          "short": {
+            "de": "Farrow → Ruinen von Königsmark → Makorus Logbuch → Inseln aufdecken.",
+            "en": "Farrow → Ruins of Kingsmarch → Makoru’s Logbook → reveal Islands.",
+            "hybrid": "Farrow → Ruins of Kingsmarch → Makoru’s Logbook → Islands aufdecken."
+          },
+          "where": {
+            "de": "Zikkurat-Zuflucht, Ruinen von Königsmark",
+            "en": "Ziggurat Refuge, Ruins of Kingsmarch",
+            "hybrid": "Ziggurat Refuge, Ruins of Kingsmarch"
+          },
+          "reward": {
+            "de": "Makorus Logbuch",
+            "en": "Makoru’s Logbook",
+            "hybrid": "Makoru’s Logbook"
+          },
+          "tips": [
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Ein Logbuch wird laut Gegenstandstext auf dem Atlas an einem Logbuch-Expeditionsknoten verbraucht.",
+                "en": "A logbook is consumed via the Atlas at a Logbook Expedition node.",
+                "hybrid": "Ein Logbook wird laut Item-Text auf dem Atlas an einem Logbook Expedition Node verbraucht."
+              }
+            },
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Punkte im Expedition-Atlasbaum gibt es für Siege über Expedition-Bosse. Die Kürzung der Endboss-Punkte in 1.0 betrifft Expedition nicht.",
+                "en": "Expedition Atlas tree points come from defeating Expedition bosses. The 1.0 cut to pinnacle points does not affect Expedition.",
+                "hybrid": "Punkte im Expedition Atlas Tree gibt es für Kills von Expedition Bosses. Die Kürzung der Pinnacle-Punkte in 1.0 betrifft Expedition nicht."
+              }
+            }
+          ],
+          "open": [
+            {
+              "de": "Die Lage auf dem 1.0-Atlas ist nicht belegt. Die bisherige Richtungsangabe stammt aus 0.5.",
+              "en": "The position on the 1.0 Atlas is not confirmed. The previous direction dates from 0.5.",
+              "hybrid": "Die Lage auf dem 1.0-Atlas ist nicht belegt. Die bisherige Richtungsangabe stammt aus 0.5."
+            }
+          ],
+          "image": "",
           "sources": [
             "journal-atlas-expedition",
-            "ggg050",
-            "ggg055"
+            "client-points",
+            "ggg100"
           ]
         },
         {
@@ -669,14 +1805,53 @@
           "after": [
             "atlas-expedition.kingsmarch"
           ],
-          "text": {
-            "de": "Decke mit dem Logbuch die Inselroute auf. Suche Gwennen und stelle dich Medved. Die folgenden Logbücher führen über Vorana und Uhtred zu Olroth.",
-            "en": "Use the logbook to reveal the island route. Find Gwennen and confront Medved. Further logbooks lead to Vorana, Uhtred and finally Olroth.",
-            "hybrid": "Decke mit dem Logbook die Inselroute auf. Finde Gwennen und stelle dich Medved. Weitere Logbooks führen über Vorana und Uhtred zu Olroth."
+          "title": {
+            "de": "Inselroute bis Olroth",
+            "en": "Island route to Olroth",
+            "hybrid": "Inselroute bis Olroth"
           },
+          "text": {
+            "de": "Rette im Weitläufigen Dschungel Gwennen, folge ihr, zünde den Sprengstoff, betritt das Grab und besiege Medved, den Gefallenen Seher. Hol in Königsmark Voranas Logbuch von Gwennen. Nach Vorana, der Letzten der Gefallenen, an der Trostlosen Steilküste gibt Rog dir Uhtreds Logbuch. Nach Uhtred, dem Sternentrinker, im Abgelegenen Tempel gibt Dannig dir Olroths Logbuch. Besiege Olroth, Ursprung des Falls, auf der Geheimnisvollen Insel und nimm das Zerschmetterte Triskelion.",
+            "en": "In the Sprawling Jungle, save Gwennen, follow her, detonate the explosives, enter the tomb and defeat Medved, the Fallen Seer. Back in Kingsmarch, take Vorana’s Logbook from Gwennen. After Vorana, Last to Fall, on the Mournful Cliffside, Rog gives you Uhtred’s Logbook. After Uhtred, the Stardrinker, in the Secluded Temple, Dannig gives you Olroth’s Logbook. Defeat Olroth, Origin of the Fall, on the Obscure Island and pick up the Shattered Triskelion.",
+            "hybrid": "Rette im Sprawling Jungle Gwennen, folge ihr, zünde den Sprengstoff, betritt das Grab und besiege Medved, the Fallen Seer. Hol in Kingsmarch Vorana’s Logbook von Gwennen. Nach Vorana, Last to Fall, an der Mournful Cliffside gibt Rog dir Uhtred’s Logbook. Nach Uhtred, the Stardrinker, im Secluded Temple gibt Dannig dir Olroth’s Logbook. Besiege Olroth, Origin of the Fall, auf der Obscure Island und nimm das Shattered Triskelion."
+          },
+          "short": {
+            "de": "Medved → Voranas Logbuch → Vorana → Uhtreds Logbuch → Uhtred → Olroths Logbuch → Olroth.",
+            "en": "Medved → Vorana’s Logbook → Vorana → Uhtred’s Logbook → Uhtred → Olroth’s Logbook → Olroth.",
+            "hybrid": "Medved → Vorana’s Logbook → Vorana → Uhtred’s Logbook → Uhtred → Olroth’s Logbook → Olroth."
+          },
+          "where": {
+            "de": "Weitläufiger Dschungel, Trostlose Steilküste, Abgelegener Tempel, Geheimnisvolle Insel",
+            "en": "Sprawling Jungle, Mournful Cliffside, Secluded Temple, Obscure Island",
+            "hybrid": "Sprawling Jungle, Mournful Cliffside, Secluded Temple, Obscure Island"
+          },
+          "reward": {
+            "de": "Voranas, Uhtreds und Olroths Logbuch, Zerschmettertes Triskelion",
+            "en": "Vorana’s, Uhtred’s and Olroth’s Logbooks, Shattered Triskelion",
+            "hybrid": "Vorana’s, Uhtred’s und Olroth’s Logbook, Shattered Triskelion"
+          },
+          "tips": [
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Jedes Logbuch deckt neue Inseln auf. Der Atlas meldet, welches Logbuch einer Insel noch fehlt.",
+                "en": "Each logbook reveals new Islands. The Atlas tells you which logbook an island still needs.",
+                "hybrid": "Jedes Logbook deckt neue Islands auf. Der Atlas meldet, welches Logbook einer Island noch fehlt."
+              }
+            },
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Jede Insel läuft gleich ab: Sprengstoff zünden, Grab betreten und erkunden, Boss besiegen. Mit dabei ist ein Begleiter aus Königsmark: Tujen bei Vorana, Rog bei Uhtred, Dannig bei Olroth.",
+                "en": "Every island works the same way: detonate the explosives, enter and explore the tomb, defeat the boss. A companion from Kingsmarch joins you: Tujen for Vorana, Rog for Uhtred, Dannig for Olroth.",
+                "hybrid": "Jede Island läuft gleich ab: Explosives zünden, Tomb betreten und erkunden, Boss besiegen. Mit dabei ist ein Begleiter aus Kingsmarch: Tujen bei Vorana, Rog bei Uhtred, Dannig bei Olroth."
+              }
+            }
+          ],
+          "open": [],
+          "image": "",
           "sources": [
-            "journal-atlas-expedition",
-            "ggg050"
+            "journal-atlas-expedition"
           ]
         },
         {
@@ -684,13 +1859,54 @@
           "after": [
             "atlas-expedition.islands"
           ],
-          "text": {
-            "de": "Lass nach Olroths Niederlage das zerschmetterte Triskelion von Dannig wiederherstellen. Öffne damit die Barriere, besiege die Abnormität am Meteoriten und kehre zu Dannig zurück.",
-            "en": "After defeating Olroth, have Dannig restore the Shattered Triskelion. Use it to remove the barrier, defeat the Aberration at the meteor and return to Dannig.",
-            "hybrid": "Lass nach Olroths Kill das Shattered Triskelion bei Dannig wiederherstellen. Öffne damit die Barriere, besiege die Aberration am Meteoriten und kehre zu Dannig zurück."
+          "title": {
+            "de": "Abnormität am Meteoriten",
+            "en": "Aberration at the meteor",
+            "hybrid": "Aberration am Meteoriten"
           },
+          "text": {
+            "de": "Bring das Zerschmetterte Triskelion zu Dannig nach Königsmark, damit er es wiederherstellt. Sprich mit Makoru an Bord der Aurora May, um zum Verisium-Krater zu segeln, und nimm von Dannig das neu geschmiedete Triskelion. Beseitige die Barriere mit der Triskelion-Flamme, untersuche den Meteoriten und besiege die Abnormität.",
+            "en": "Take the Shattered Triskelion to Dannig in Kingsmarch so he can restore it. Speak to Makoru aboard the Aurora May to sail to the Verisium Crater and take The Triskelion Reforged from Dannig. Use the Triskelion Flame to dispel the barrier, investigate the meteor and defeat The Aberration.",
+            "hybrid": "Bring das Shattered Triskelion zu Dannig nach Kingsmarch, damit er es wiederherstellt. Sprich mit Makoru an Bord der Aurora May, um zum Verisium Crater zu segeln, und nimm von Dannig The Triskelion Reforged. Dispel die Barriere mit der Triskelion Flame, untersuche den Meteor und besiege The Aberration."
+          },
+          "short": {
+            "de": "Dannig → neu geschmiedetes Triskelion → Aurora May → Verisium-Krater → Abnormität.",
+            "en": "Dannig → Triskelion Reforged → Aurora May → Verisium Crater → Aberration.",
+            "hybrid": "Dannig → Triskelion Reforged → Aurora May → Verisium Crater → Aberration."
+          },
+          "where": {
+            "de": "Ruinen von Königsmark, Verisium-Krater",
+            "en": "Ruins of Kingsmarch, Verisium Crater",
+            "hybrid": "Ruins of Kingsmarch, Verisium Crater"
+          },
+          "reward": {
+            "de": "Das neu geschmiedete Triskelion",
+            "en": "The Triskelion Reforged",
+            "hybrid": "The Triskelion Reforged"
+          },
+          "tips": [
+            {
+              "kind": "warn",
+              "text": {
+                "de": "Brich die Animation beim Vertreiben der Barriere nicht ab. Vor 1.0 ging das Triskelion dabei verloren.",
+                "en": "Do not cancel the dispel animation. Before 1.0 this could lose the Triskelion.",
+                "hybrid": "Brich die Dispel-Animation nicht ab. Vor 1.0 ging das Triskelion dabei verloren."
+              }
+            },
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Nach der Abnormität bringt dich seit 1.0 ein Schnellreise-Knopf zurück aufs Schiff.",
+                "en": "Since 1.0 a quick-travel button takes you back to the ship after The Aberration.",
+                "hybrid": "Nach der Aberration bringt dich seit 1.0 ein Quick-Travel-Button zurück aufs Schiff."
+              }
+            }
+          ],
+          "open": [],
+          "image": "",
           "sources": [
-            "journal-atlas-expedition"
+            "journal-atlas-expedition",
+            "ggg100"
           ]
         }
       ]
@@ -707,23 +1923,65 @@
         "Atziri",
         "Tempel",
         "Tempelkonsole",
+        "Temple Console",
         "Königliches Vorzimmer",
-        "Lira Vaal",
-        "Xipocado"
+        "Xipocado",
+        "Vaal-Ruinen"
       ],
       "steps": [
         {
           "id": "atlas-temple.lira",
           "after": [],
-          "text": {
-            "de": "Die Tempelreihe kann bereits in der Kampagne beginnen. Im Atlas liegt ihr Schwerpunkt in Lira Vaal nordöstlich des Starts. Sammle dort an Vaal-Leuchtfeuern Energie für die Tempelkonsole.",
-            "en": "This quest can start during the campaign. In the Atlas, look for Lira Vaal northeast of the start and gather energy at Vaal Beacons to power the Temple Console.",
-            "hybrid": "Die Reihe beginnt schon in der Kampagne. Im Atlas liegt Lira Vaal nordöstlich des Starts. Sammle dort an Vaal Beacons Energie für die Temple Console."
+          "title": {
+            "de": "Vaal-Leuchtfeuer und Tempelkonsole",
+            "en": "Vaal Beacons and the Temple Console",
+            "hybrid": "Vaal Beacons und Temple Console"
           },
+          "text": {
+            "de": "Die Reihe beginnt in Akt 4 in den Vaal-Ruinen: Rufe Doryani und Alva herbei und sprich mit Doryani. Lade Leuchtfeuer mit Energie auf, um Energiegeladene Kristalle zu sammeln. Mit sechs Kristallen planst du an der Tempelkonsole den Aufbau deines Tempels.",
+            "en": "The questline starts in Act 4 at the Vaal Ruins: summon Doryani and Alva and speak to Doryani. Energise beacons to collect Energised Crystals. With six crystals you plan your temple’s layout at the Temple Console.",
+            "hybrid": "Die Reihe beginnt in Akt 4 in den Vaal Ruins: Rufe Doryani und Alva herbei und sprich mit Doryani. Energise Beacons, um Energised Crystals zu sammeln. Mit sechs Crystals planst du an der Temple Console das Layout deines Temples."
+          },
+          "short": {
+            "de": "Vaal-Ruinen → Doryani und Alva → Leuchtfeuer → sechs Kristalle → Tempelkonsole.",
+            "en": "Vaal Ruins → Doryani and Alva → beacons → six crystals → Temple Console.",
+            "hybrid": "Vaal Ruins → Doryani und Alva → Beacons → sechs Crystals → Temple Console."
+          },
+          "where": {
+            "de": "Vaal-Ruinen (Akt 4), Leuchtfeuer in Wraeclast",
+            "en": "Vaal Ruins (Act 4), beacons across Wraeclast",
+            "hybrid": "Vaal Ruins (Akt 4), Beacons in Wraeclast"
+          },
+          "tips": [
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Die Konsole verbraucht die sechs Kristalle und bietet dir sechs zufällige Räume an. Lege sie an Pfade oder an Räume, die sie aufwerten.",
+                "en": "The console consumes the six crystals and offers six random rooms. Place them next to paths or rooms they upgrade.",
+                "hybrid": "Die Console verbraucht die sechs Crystals und bietet dir sechs zufällige Rooms an. Lege sie an Pfade oder an Rooms, die sie aufwerten."
+              }
+            },
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Punkte im Tempel-Atlasbaum bekommst du für Karten nahe den Vaal-Ruinen. Jeder Sieg über den Endboss der Mechanik bringt 3 weitere Punkte, wenn du Besitzer des Gebiets bist.",
+                "en": "You earn points in the Temple Atlas tree by completing maps near the Vaal Ruins. Each defeat of the pinnacle boss adds 3 more points while you are the area owner.",
+                "hybrid": "Punkte im Temple Atlas Tree bekommst du für Maps nahe den Vaal Ruins. Jeder Kill des Pinnacle Boss bringt 3 weitere Punkte, wenn du Area Owner bist."
+              }
+            }
+          ],
+          "open": [
+            {
+              "de": "Den Ort „Lira Vaal“ aus 0.5 führt der 1.0-Client nicht mehr. Die Lage auf dem Atlas ist nicht belegt.",
+              "en": "The 0.5 location “Lira Vaal” is no longer in the 1.0 client. The position on the Atlas is not confirmed.",
+              "hybrid": "Den Ort „Lira Vaal“ aus 0.5 führt der 1.0-Client nicht mehr. Die Lage auf dem Atlas ist nicht belegt."
+            }
+          ],
+          "image": "",
           "sources": [
             "journal-atlas-temple",
-            "ggg050",
-            "temple-stage"
+            "client-temple",
+            "client-points"
           ]
         },
         {
@@ -731,13 +1989,49 @@
           "after": [
             "atlas-temple.lira"
           ],
-          "text": {
-            "de": "Plane an der Konsole einen Weg zum Königlichen Architekten. Besiege Xipocado in einem Tempel ab Gebietsstufe 75, um an seiner Konsole das Königliche Vorzimmer platzieren zu können.",
-            "en": "Use the console to plan a route to the Royal Architect. Defeat Xipocado in an area-level 75 or higher Temple to place the Royal Access Chamber at his console.",
-            "hybrid": "Baue an der Console einen Weg zum Royal Architect. Besiege Xipocado in einem Temple ab Area Level 75 und platziere die Royal Access Chamber."
+          "title": {
+            "de": "Königlicher Architekt",
+            "en": "Royal Architect",
+            "hybrid": "Royal Architect"
           },
+          "text": {
+            "de": "Betritt Atziris Tempel, finde den Königlichen Architekten und besiege Xipocado, Königlicher Architekt. War der Tempel zu niedrig, verlangt die Quest den Sieg ab Gebietsstufe 75. Platziere danach an Xipocados Konsole die Eingeschränkten Räume und das Königliche Vorzimmer.",
+            "en": "Enter Atziri’s Temple, locate the Royal Architect and defeat Xipocado, Royal Architect. If the temple was too low, the quest asks for the kill at area level 75 or higher. Then use Xipocado’s Console to place the Restricted Rooms and the Royal Access Chamber.",
+            "hybrid": "Betritt Atziri’s Temple, finde den Royal Architect und besiege Xipocado, Royal Architect. War der Temple zu niedrig, verlangt die Quest den Kill ab Area Level 75. Platziere danach an Xipocados Console die Restricted Rooms und die Royal Access Chamber."
+          },
+          "short": {
+            "de": "Atziris Tempel → Xipocado ab Stufe 75 → Eingeschränkte Räume und Vorzimmer platzieren.",
+            "en": "Atziri’s Temple → Xipocado at area level 75+ → Restricted Rooms and Royal Access Chamber.",
+            "hybrid": "Atziri’s Temple → Xipocado ab Area Level 75 → Restricted Rooms und Royal Access Chamber."
+          },
+          "where": {
+            "de": "Atziris Tempel",
+            "en": "Atziri’s Temple",
+            "hybrid": "Atziri’s Temple"
+          },
+          "tips": [
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Du kannst bis zu drei Eingeschränkte Räume setzen, bevor es weitergeht.",
+                "en": "You can place up to three Restricted Rooms before you continue.",
+                "hybrid": "Du kannst bis zu drei Restricted Rooms setzen, bevor es weitergeht."
+              }
+            },
+            {
+              "kind": "warn",
+              "text": {
+                "de": "Der Sieg über den Architekten destabilisiert den Tempel stark und zerstört einen größeren Teil deiner Räume und Pfade. Ein normaler Abschluss zerstört nur einen kleinen Teil.",
+                "en": "Killing the Architect destabilises the temple heavily and destroys a larger share of your rooms and paths. A normal completion only destroys a small share.",
+                "hybrid": "Der Architect-Kill destabilisiert den Temple stark und zerstört einen größeren Teil deiner Rooms und Pfade. Ein normaler Abschluss zerstört nur einen kleinen Teil."
+              }
+            }
+          ],
+          "open": [],
+          "image": "",
           "sources": [
-            "journal-atlas-temple"
+            "journal-atlas-temple",
+            "client-temple"
           ]
         },
         {
@@ -745,123 +2039,207 @@
           "after": [
             "atlas-temple.architect"
           ],
-          "text": {
-            "de": "Erreiche Atziris Kammer über das Vorzimmer. Folge Atziri durch den Kampf und öffne mit ihrem Medaillon das Gewölbe.",
-            "en": "Enter Atziri’s chamber through the Royal Access Chamber. Follow her through the encounter and use her medallion to open the vault.",
-            "hybrid": "Über die Royal Access Chamber erreichst du Atziri. Folge ihr durch den Kampf und öffne mit ihrem Medallion das Vault."
+          "title": {
+            "de": "Atziris Kammer",
+            "en": "Atziri’s Chamber",
+            "hybrid": "Atziri’s Chamber"
           },
+          "text": {
+            "de": "Erreiche Atziris Kammer und besiege Atziri, die Rote Königin. Betritt die Wiege, folge ihr zu ihrem Thron und besiege Atziri, die Grausame Schlange. Nimm Atziris Medaillon und öffne ihr Gewölbe.",
+            "en": "Reach Atziri’s Chamber and defeat Atziri, the Red Queen. Enter The Cradle, follow her to her throne and defeat Atziri, the Fell Serpent. Pick up Atziri’s Medallion and open her Vault.",
+            "hybrid": "Erreiche Atziri’s Chamber und besiege Atziri, the Red Queen. Betritt The Cradle, folge ihr zu ihrem Thron und besiege Atziri, the Fell Serpent. Nimm Atziri’s Medallion und öffne ihr Vault."
+          },
+          "short": {
+            "de": "Atziris Kammer → Rote Königin → Wiege → Grausame Schlange → Medaillon → Gewölbe.",
+            "en": "Atziri’s Chamber → Red Queen → The Cradle → Fell Serpent → Medallion → Vault.",
+            "hybrid": "Atziri’s Chamber → Red Queen → The Cradle → Fell Serpent → Medallion → Vault."
+          },
+          "where": {
+            "de": "Atziris Tempel: Kammer und Wiege",
+            "en": "Atziri’s Temple: chamber and The Cradle",
+            "hybrid": "Atziri’s Temple: Chamber und The Cradle"
+          },
+          "reward": {
+            "de": "Atziris Medaillon und ihr Gewölbe",
+            "en": "Atziri’s Medallion and her Vault",
+            "hybrid": "Atziri’s Medallion und ihr Vault"
+          },
+          "tips": [
+            {
+              "kind": "warn",
+              "text": {
+                "de": "Auch der Sieg über Atziri destabilisiert den Tempel stark.",
+                "en": "Defeating Atziri also destabilises the temple heavily.",
+                "hybrid": "Auch der Atziri-Kill destabilisiert den Temple stark."
+              }
+            },
+            {
+              "kind": "tip",
+              "text": {
+                "de": "Vor 1.0 gab ein Fehler pro Atziri-Sieg zu viele Atlaspunkte von Schicksal der Vaal. GGG hat das in 1.0 behoben.",
+                "en": "Before 1.0 a bug could grant too many Fate of the Vaal Atlas passives per Atziri kill. GGG fixed this in 1.0.",
+                "hybrid": "Vor 1.0 gab ein Bug pro Atziri-Kill zu viele Fate of the Vaal Atlas Passives. GGG hat das in 1.0 behoben."
+              }
+            }
+          ],
+          "open": [
+            {
+              "de": "Die Quest endet laut Client damit, dass du die Vaal-Katastrophe nicht aufhalten konntest. Eine Belohnung außer dem Gewölbe nennt der Client nicht.",
+              "en": "Per the client, the quest ends with you failing to stop the Vaal Cataclysm. It lists no reward besides the Vault.",
+              "hybrid": "Die Quest endet laut Client damit, dass du den Vaal Cataclysm nicht aufhalten konntest. Einen Reward außer dem Vault nennt der Client nicht."
+            }
+          ],
+          "image": "",
           "sources": [
-            "journal-atlas-temple"
+            "journal-atlas-temple",
+            "client-temple",
+            "client-points",
+            "ggg100"
           ]
         }
       ]
     }
   ],
   "sources": {
-    "ggg050": {
+    "ggg100": {
       "publisher": "Grinding Gear Games",
-      "label": "Patch 0.5.0 · Endgame, Origins of Divinity, Masters und Liga-Mechaniken",
-      "url": "https://www.pathofexile.com/forum/view-thread/3932540"
+      "label": "Patch 1.0.0 – Atlasbaum, Questkarten und Liga-Mechaniken",
+      "url": "https://pathofexile2.com/community/post/683",
+      "short": {
+        "de": "Patchnotes 1.0.0",
+        "en": "Patch notes 1.0.0",
+        "hybrid": "Patchnotes 1.0.0"
+      }
     },
-    "ggg055": {
-      "publisher": "Grinding Gear Games",
-      "label": "Patch 0.5.5 · Festungsabschluss, Expedition im Grundspiel und Ritual",
-      "url": "https://www.pathofexile.com/forum/view-thread/4000864"
+    "client-points": {
+      "publisher": "PoE2DB · Spieldaten des Clients 1.0.0c",
+      "label": "Spieltexte zu den Punkten der Atlasbäume",
+      "url": "https://poe2db.tw/de/Atlas_passive_skill",
+      "short": {
+        "de": "Atlaspunkte · PoE2DB",
+        "en": "Atlas points · PoE2DB",
+        "hybrid": "Atlas Points · PoE2DB"
+      }
     },
-    "ggg055c": {
-      "publisher": "Grinding Gear Games",
-      "label": "Patch 0.5.5c · Anwesenheit bei den vier Questbossen",
-      "url": "https://www.pathofexile.com/forum/view-thread/4006357"
+    "client-temple": {
+      "publisher": "PoE2DB · Spieldaten des Clients 1.0.0c",
+      "label": "Spieltexte zu Atziris Tempel und der Tempelkonsole",
+      "url": "https://poe2db.tw/de/Atziris_Temple",
+      "short": {
+        "de": "Tempel · PoE2DB",
+        "en": "Temple · PoE2DB",
+        "hybrid": "Temple · PoE2DB"
+      }
     },
-    "ggg055h": {
-      "publisher": "Grinding Gear Games",
-      "label": "Patch 0.5.5h · blockierter Delirium-Questfortschritt behoben",
-      "url": "https://www.pathofexile.com/forum/view-thread/4016665"
-    },
-    "recipe": {
-      "publisher": "POE2Page · dokumentierte Spielansicht",
-      "label": "Endgame Guide · Decanter of Madness / Instilling an amulet",
-      "url": "https://www.poe2page.com/poe2/guides/endgame/"
-    },
-    "legacy": {
-      "publisher": "GamesFuze · Sekundärquelle",
-      "label": "Vergleich der Amulettbedienung vor und ab 0.5",
-      "url": "https://gamesfuze.com/guides/path-of-exile-2-how-to-anoint-amulets-after-patch-0-5/"
-    },
-    "interview": {
-      "publisher": "MisoxShiru im Gespräch mit Jonathan Rogers und Mark Roberts",
-      "label": "ExileCon 2026 · Einstieg in Ligaquests ab 01:07, Ankündigung",
-      "url": "https://www.youtube.com/watch?v=a99hc0uDcPY&t=67s"
-    },
-    "interviewSummary": {
-      "publisher": "ARPG Central · Interviewzusammenfassung",
-      "label": "Abschnitt The league and the Atlas",
-      "url": "https://www.arpgcentral.com/path-of-exile-2-1-0-exilecon-developer-interview/"
+    "conquerors": {
+      "publisher": "PoE2DB · Spieldaten des Clients 1.0.0c",
+      "label": "Questziele: The Sovereign of Silas",
+      "url": "https://poe2db.tw/us/The_Sovereign_of_Silas",
+      "short": {
+        "de": "Questziele · PoE2DB",
+        "en": "Quest objectives · PoE2DB",
+        "hybrid": "Questziele · PoE2DB"
+      }
     },
     "journal-atlas-precursors": {
-      "publisher": "PoE2DB · ausgelesene Spieldaten",
-      "label": "Deutsche Questziele: Vermächtnis der Wegbereiter",
-      "url": "https://poe2db.tw/de/Legacy_of_the_Precursors"
+      "publisher": "PoE2DB · Spieldaten des Clients 1.0.0c",
+      "label": "Questziele und Belohnungen: Vermächtnis der Wegbereiter",
+      "url": "https://poe2db.tw/de/Legacy_of_the_Precursors",
+      "short": {
+        "de": "Questziele · PoE2DB",
+        "en": "Quest objectives · PoE2DB",
+        "hybrid": "Questziele · PoE2DB"
+      }
     },
     "journal-atlas-doryani": {
-      "publisher": "PoE2DB · ausgelesene Spieldaten",
-      "label": "Deutsche Questziele: Doryanis Wissenschaft",
-      "url": "https://poe2db.tw/de/Doryanis_Science"
+      "publisher": "PoE2DB · Spieldaten des Clients 1.0.0c",
+      "label": "Questziele und Belohnungen: Doryanis Wissenschaft",
+      "url": "https://poe2db.tw/de/Doryanis_Science",
+      "short": {
+        "de": "Questziele · PoE2DB",
+        "en": "Quest objectives · PoE2DB",
+        "hybrid": "Questziele · PoE2DB"
+      }
     },
     "journal-atlas-hilda": {
-      "publisher": "PoE2DB · ausgelesene Spieldaten",
-      "label": "Deutsche Questziele: Hildas Jagd",
-      "url": "https://poe2db.tw/de/Hildas_Hunting"
+      "publisher": "PoE2DB · Spieldaten des Clients 1.0.0c",
+      "label": "Questziele und Belohnungen: Hildas Jagd",
+      "url": "https://poe2db.tw/de/Hildas_Hunting",
+      "short": {
+        "de": "Questziele · PoE2DB",
+        "en": "Quest objectives · PoE2DB",
+        "hybrid": "Questziele · PoE2DB"
+      }
     },
     "journal-atlas-jado": {
-      "publisher": "PoE2DB · ausgelesene Spieldaten",
-      "label": "Deutsche Questziele: Jados Spionagekunst",
-      "url": "https://poe2db.tw/de/Jados_Spycraft"
-    },
-    "dat-delirium-hub": {
-      "publisher": "PoE2DAT · deutsche Questdaten",
-      "label": "Gebietsname im Questziel „zur Welken Weide“",
-      "url": "https://poe2dat.com/de/quests/act-10"
-    },
-    "db-delirium-hub": {
-      "publisher": "PoE2DB · Gebietsdaten",
-      "label": "The Withered Willow – auch als „Die Verwelkte Weide“ geführt",
-      "url": "https://poe2db.tw/de/The_Withered_Willow"
+      "publisher": "PoE2DB · Spieldaten des Clients 1.0.0c",
+      "label": "Questziele und Belohnungen: Jados Spionagekunst",
+      "url": "https://poe2db.tw/de/Jados_Spycraft",
+      "short": {
+        "de": "Questziele · PoE2DB",
+        "en": "Quest objectives · PoE2DB",
+        "hybrid": "Questziele · PoE2DB"
+      }
     },
     "journal-atlas-delirium": {
-      "publisher": "PoE2DB · ausgelesene Spieldaten",
-      "label": "Deutsche Questziele: Seltsame Reflexion",
-      "url": "https://poe2db.tw/de/Strange_Reflection"
+      "publisher": "PoE2DB · Spieldaten des Clients 1.0.0c",
+      "label": "Questziele und Belohnungen: Seltsame Reflexion",
+      "url": "https://poe2db.tw/de/Strange_Reflection",
+      "short": {
+        "de": "Questziele · PoE2DB",
+        "en": "Quest objectives · PoE2DB",
+        "hybrid": "Questziele · PoE2DB"
+      }
     },
     "journal-atlas-ritual": {
-      "publisher": "PoE2DB · ausgelesene Spieldaten",
-      "label": "Deutsche Questziele: Vermächtnis der Maji",
-      "url": "https://poe2db.tw/de/Legacy_of_the_Maji"
+      "publisher": "PoE2DB · Spieldaten des Clients 1.0.0c",
+      "label": "Questziele und Belohnungen: Vermächtnis der Maji",
+      "url": "https://poe2db.tw/de/Legacy_of_the_Maji",
+      "short": {
+        "de": "Questziele · PoE2DB",
+        "en": "Quest objectives · PoE2DB",
+        "hybrid": "Questziele · PoE2DB"
+      }
     },
     "journal-atlas-breach": {
-      "publisher": "PoE2DB · ausgelesene Spieldaten",
-      "label": "Deutsche Questziele: Hüter der Flamme",
-      "url": "https://poe2db.tw/de/Keepers_of_the_Flame"
+      "publisher": "PoE2DB · Spieldaten des Clients 1.0.0c",
+      "label": "Questziele und Belohnungen: Hüter der Flamme",
+      "url": "https://poe2db.tw/de/Keepers_of_the_Flame",
+      "short": {
+        "de": "Questziele · PoE2DB",
+        "en": "Quest objectives · PoE2DB",
+        "hybrid": "Questziele · PoE2DB"
+      }
     },
     "journal-atlas-abyss": {
-      "publisher": "PoE2DB · ausgelesene Spieldaten",
-      "label": "Deutsche Questziele: Macht des Abgrunds",
-      "url": "https://poe2db.tw/de/Abyssal_Power"
+      "publisher": "PoE2DB · Spieldaten des Clients 1.0.0c",
+      "label": "Questziele und Belohnungen: Macht des Abgrunds",
+      "url": "https://poe2db.tw/de/Abyssal_Power",
+      "short": {
+        "de": "Questziele · PoE2DB",
+        "en": "Quest objectives · PoE2DB",
+        "hybrid": "Questziele · PoE2DB"
+      }
     },
     "journal-atlas-expedition": {
-      "publisher": "PoE2DB · ausgelesene Spieldaten",
-      "label": "Deutsche Questziele: Die Große Expedition",
-      "url": "https://poe2db.tw/de/The_Grand_Expedition"
+      "publisher": "PoE2DB · Spieldaten des Clients 1.0.0c",
+      "label": "Questziele und Belohnungen: Die Große Expedition",
+      "url": "https://poe2db.tw/de/The_Grand_Expedition",
+      "short": {
+        "de": "Questziele · PoE2DB",
+        "en": "Quest objectives · PoE2DB",
+        "hybrid": "Questziele · PoE2DB"
+      }
     },
     "journal-atlas-temple": {
-      "publisher": "PoE2DB · ausgelesene Spieldaten",
-      "label": "Deutsche Questziele: Schicksal der Vaal",
-      "url": "https://poe2db.tw/de/Fate_of_the_Vaal"
-    },
-    "temple-stage": {
-      "publisher": "MetaRoad · Spieldaten",
-      "label": "Questklassifizierung in Akt 4",
-      "url": "https://metaroad.gg/poe2/database/quests/fate-of-the-vaal"
+      "publisher": "PoE2DB · Spieldaten des Clients 1.0.0c",
+      "label": "Questziele und Belohnungen: Schicksal der Vaal",
+      "url": "https://poe2db.tw/de/Fate_of_the_Vaal",
+      "short": {
+        "de": "Questziele · PoE2DB",
+        "en": "Quest objectives · PoE2DB",
+        "hybrid": "Questziele · PoE2DB"
+      }
     }
   }
 }

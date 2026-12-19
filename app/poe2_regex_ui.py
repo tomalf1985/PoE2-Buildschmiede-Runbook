@@ -11,6 +11,7 @@ from poe2_build_art import build_icon
 from poe2_overlay_controls import FlowRow, GuideSearchEntry
 from poe2_overlay_lookup import search_text
 from poe2_overlay_theme_art import mix_color
+from poe2_round_art import fold_chevron
 from poe2_regex import (
     BOUNDS, CATEGORIES, LIMIT, PRESETS, PROFILE_LIMIT, RARITIES, available, export_profile,
     fresh, load_export, preset_profile, query_length, search_query, type_names,
@@ -125,7 +126,8 @@ def render_regex(window, parent):
 
     def panel_button(container, title, key):
         opened = getattr(state, key)
-        button(container, ("▾ " if opened else "▸ ") + title, lambda: toggle_panel(key), active=opened)
+        control = button(container, title, lambda: toggle_panel(key), active=opened)
+        fold_chevron(control, opened, theme.accent)
 
     def choose_category(key):
         if key != category:

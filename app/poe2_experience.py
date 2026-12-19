@@ -36,6 +36,33 @@ _FEATURES = {
 }
 
 
+# 18.12.2026 (Fabi): many new features show only on "experimental". Every existing profile moves there once, so
+# nobody wonders where they went; the catalogue of which level sees what follows later. Afterwards the choice is
+# the player's again: a new mark moves everyone once more.
+UNLOCK_MARK = "2026-12-18"
+
+
+def unlocked_experience(prefs):
+    """The one-time move of an existing profile to experimental: the preferences to save, or {}."""
+    if prefs.get("experience_unlock") == UNLOCK_MARK:
+        return {}
+    if prefs.get("welcome_setup_completed") is not True and "experience_level" not in prefs:
+        return {}  # a new profile chooses in the welcome, which keeps that choice
+    return {"experience_level": "experimental", "experience_unlock": UNLOCK_MARK}
+
+
+# 18.12.2026 (Fabi): the new price check, the verdict view, is everyone's view once, whatever they picked before.
+# What a player picks afterwards stays; items of the Currency Exchange keep their market view.
+PRICE_VIEW = "verdict"
+
+
+def moved_price_view(prefs):
+    """The one-time move of every profile to the verdict view of the price check: the preferences to save, or {}."""
+    if prefs.get("item_check_view_move") == UNLOCK_MARK:
+        return {}
+    return {"item_check_view": PRICE_VIEW, "item_check_view_move": UNLOCK_MARK}
+
+
 def saved_experience(prefs):
     default = "maps" if prefs.get("welcome_setup_completed") is True else "first_steps"
     value = prefs.get("experience_level")

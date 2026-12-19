@@ -111,7 +111,50 @@
     "Sprawling Jungle",
     "Mournful Cliffside",
     "Secluded Temple",
-    "Obscure Island"
+    "Obscure Island",
+    "Amphitheatre",
+    "Archives",
+    "Ashlands",
+    "Asylum",
+    "Cabaret",
+    "Canyon",
+    "Castaway",
+    "Catacombs",
+    "Chateau",
+    "Circuit",
+    "Cloister",
+    "Colony",
+    "Crossing",
+    "Digsite",
+    "Docks",
+    "Domes",
+    "Domicile",
+    "Ghetto",
+    "Guidance on the Peaks",
+    "Hilda's Campsite",
+    "Hushed Sanctuary",
+    "Ice Cave",
+    "Jado's Campsite",
+    "Mausoleum",
+    "Merchant's Campsite",
+    "Mezzanine",
+    "Moment of Zen",
+    "Mortuary",
+    "Ornate Chambers",
+    "Plaza",
+    "Razed Fields",
+    "Riverhold",
+    "Rugosa",
+    "Septic",
+    "The Ezomyte Megaliths",
+    "The Fractured Lake",
+    "The Jade Isles",
+    "The Silent Cave",
+    "The Viridian Wildwood",
+    "Untainted Paradise",
+    "Vaal Village",
+    "Vaults of Kamasa",
+    "Wharf"
   ],
   "sources": {
     "tablet-unlock": {
@@ -474,7 +517,7 @@
         "slots": 3
       }
     ],
-    "city_bonus": "Industrial Improvements grants an additional tablet slot on City maps in level 75+ areas. The passive requires completing the Burning Monolith. With three regular slots you can use four tablets.",
+    "city_bonus": "On City maps, History of the Precursors offers the choice of an additional tablet. Explicit modifiers on tablets then have 25% reduced effect. It is one of three choices of the node.",
     "stages": [
       {
         "id": "early",
@@ -622,7 +665,7 @@
         },
         "basis": [
           "Use rare Waystones when your clear and boss kills are consistent. Keep a lower-risk batch for hard Atlas paths.",
-          "A six-mod Waystone opens three tablet slots. Industrial Improvements can add a fourth on an eligible City map.",
+          "A six-mod Waystone opens three tablet slots. On City maps the History of the Precursors choice adds a fourth; all tablet modifiers then work 25% weaker.",
           "Keep good T15s for progression. Vaal Orbs on spare T15s can produce T16; check every corrupted outcome."
         ],
         "veteran": [
@@ -733,9 +776,9 @@
     },
     "compact_notes": {
       "city_bonus": {
-        "de": "Industrielle Fortschritte → +1 Tafelplatz auf Stadtkarten ab Gebietsstufe 75. Brennenden Monolithen zuerst abschließen.",
-        "hybrid": "Industrial Improvements → +1 Tablet Slot auf City Maps ab Area Level 75. Burning Monolith zuerst abschließen.",
-        "en": "Industrial Improvements → +1 Tablet slot on level 75+ City maps. Complete the Burning Monolith first."
+        "de": "Geschichte der Wegbereiter → wahlweise +1 Tafel auf Stadtkarten, dafür −25 % Wirkung aller Tafel-Mods.",
+        "hybrid": "History of the Precursors → wahlweise +1 Tablet auf City Maps, dafür −25 % Wirkung aller Tablet-Mods.",
+        "en": "History of the Precursors → optionally +1 Tablet on City maps, at −25% effect of all tablet modifiers."
       },
       "note": {
         "de": "Widerstände und Beutefilter sind Richtwerte. Charakterwerte in der Stadt plus Kartenmods prüfen.",
@@ -3483,12 +3526,12 @@
       {
         "id": "sustain",
         "label": "Tablet Sustain & Farm",
-        "setup": "Run up to three Irradiated Tablets in the Map Device; use the fourth on an eligible City map with Industrial Improvements.",
+        "setup": "Run up to three Irradiated Tablets in the Map Device; on City maps the History of the Precursors choice allows a fourth at 25% less tablet effect.",
         "basis": [
           "Start with a safe Waystone and one available tablet slot. The Cartographer roll helps replace the Waystone you spend.",
           "Use Mountain Mastery and Propagating Secrets for Tablet drops. Use more slots once you can clear the additional difficulty.",
           "3–4 Irradiated copies on a safe rare. Prioritise Waystones for the map pool and add Rares/Effectiveness only at stable clear speed.",
-          "For tablet drops, use Mountain Mastery on Mountains or Propagating Secrets for 8% per affecting tablet. Propagating Secrets requires the Burning Monolith and applies to level 75+ areas. For a fourth slot, look for a City map with Industrial Improvements active.",
+          "For tablet drops, take 60% more Tablets found at Mountain Mastery, or Uncommon Alliances for a 5% chance of Rogue Exiles to drop an extra Tablet. For a fourth slot, take the extra tablet at History of the Precursors on a City map; tablet modifiers then work 25% weaker.",
           "Use Jado's Partial Translations for 0–40% increased explicit Tablet effect. Doryani's Disengaged Safeties supplies Irradiation for a mixed setup.",
           "Ocean and Island nodes can count as another biome. Check the node's secondary biome before choosing a route."
         ],
@@ -3613,7 +3656,7 @@
             "basis": [
               "Start with three Ritual Tablets. Build on Tribute and cheaper rerolls, then buy extra rerolls only if you can actually pay for them at the altar. Add Omen chance so valuable Omens can offset some of the cost while you look for Tier 0 Uniques.",
               "Freedom of Faith doubles the available rerolls and makes Favours cost more Tribute. Consider it before paying for high extra-reroll rolls on several rare Tablets.",
-              "For the next upgrade, use eligible City maps with Industrial Improvements to open a fourth Tablet slot. The Rite of the Nameless is optional. Its map options can help fund the extra rerolls, especially when you can combine a City map and four Tablets.",
+              "For the next upgrade, take the extra tablet at History of the Precursors for a fourth slot on City maps; every tablet then works 25% weaker. The Rite of the Nameless is optional. Its map options can help fund the extra rerolls, especially when you can combine a City map and four Tablets.",
               "For a named Mageblood Favour, defeat the King in the Mists, take his head to Caer Tarth and start the Rite of the Nameless. Allocate Hour of the Nameless when unlocked. If the preview names Mageblood, reserve enough Tribute to buy it from that map's first Favour list before rerolling.",
               "Extra rerolls can make each map expensive, and several maps can go by without a big hit. Test what the Omens actually recover before paying for the maximum setup. Mageblood can also drop as random loot on a normal map."
             ],
@@ -4161,7 +4204,7 @@
       "Extra Damage + Reduced Recovery.": "Zusätzlicher Schaden zusammen mit verringerter Erholung.",
       "T7 for resists. T9 bosses or T10 rares reach iLvl 75 for +3 amulets.": "T7 für Einzelwiderstände. T9-Bosse oder seltene Gegner in T10 erreichen Gegenstandsstufe 75 für +3-Amulette.",
       "Use rare Waystones when your clear and boss kills are consistent. Keep a lower-risk batch for hard Atlas paths.": "Spiele seltene Wegsteine, wenn du Karten und Bosse zuverlässig abschließt. Halte eine sichere Auswahl für schwere Atlasrouten zurück.",
-      "A six-mod Waystone opens three tablet slots. Industrial Improvements can add a fourth on an eligible City map.": "Sechs Mods öffnen drei Tafelfächer. Industrielle Fortschritte kann auf passenden Stadtkarten ein viertes hinzufügen.",
+      "A six-mod Waystone opens three tablet slots. On City maps the History of the Precursors choice adds a fourth; all tablet modifiers then work 25% weaker.": "Sechs Mods öffnen drei Tafelfächer. Auf Stadtkarten fügt die Wahl bei „Geschichte der Wegbereiter“ ein viertes hinzu, dann wirken alle Tafel-Mods 25 % schwächer.",
       "Keep good T15s for progression. Vaal Orbs on spare T15s can produce T16; check every corrupted outcome.": "Behalte gute T15-Steine für den Fortschritt. Eine Vaalsphäre auf T15 kann T16 erzeugen. Lies jedes verderbte Ergebnis vor dem Einsatz.",
       "Push safe net XP/h on familiar layouts. Start with pack size or magic packs; add Effectiveness only with clear-speed headroom.": "Netto-EP pro Stunde auf bekannten Karten verbessern. Erst Gruppengröße oder magische Gruppen, dann bei stabilem Tempo Schlagkraft ergänzen.",
       "Use direct Map Device stacks. Leave bonus damage, penetration, reduced recovery and nasty crit combinations out of the XP batch.": "Tafeln direkt in der Kartenapparat kombinieren. Zusatzschaden, Durchdringung, weniger Erholung und gefährliche Krit-Kombinationen für EP-Farmen aussortieren.",
@@ -4481,7 +4524,7 @@
       "Tier 0 Uniques and Mageblood": "Tier-0-Unikate und Magierblut",
       "Start with three Ritual Tablets. Build on Tribute and cheaper rerolls, then buy extra rerolls only if you can actually pay for them at the altar. Add Omen chance so valuable Omens can offset some of the cost while you look for Tier 0 Uniques.": "Starte mit drei Ritual-Tafeln. Sichere mehr Tribut und günstigere Neuwürfe. Kaufe dann zusätzliche Neuwürfe ein, die du am Altar auch bezahlen kannst. Nimm Chance auf Omen mit, damit teure Omen einen Teil der Tafelkosten decken können, während du auf Tier-0-Unikate gehst.",
       "Freedom of Faith doubles the available rerolls and makes Favours cost more Tribute. Consider it before paying for high extra-reroll rolls on several rare Tablets.": "Freiheit des Glaubens verdoppelt die verfügbaren Neuwürfe und erhöht die Tributkosten der Gaben. Prüfe diese Option, bevor du mehrere seltene Tafeln mit hohen Rollen für zusätzliche Neuwürfe kaufst.",
-      "For the next upgrade, use eligible City maps with Industrial Improvements to open a fourth Tablet slot. The Rite of the Nameless is optional. Its map options can help fund the extra rerolls, especially when you can combine a City map and four Tablets.": "Für den vierten Tafelplatz wähle passende Stadtkarten mit „Industrielle Fortschritte“. Der Ritus der Namenlosen ist optional. Seine Kartenoptionen können mehr Tribut für die Neuwürfe liefern. Besonders viel Spielraum hast du, wenn Ritus und Stadtkarte mit vier Tafeln zusammenpassen.",
+      "For the next upgrade, take the extra tablet at History of the Precursors for a fourth slot on City maps; every tablet then works 25% weaker. The Rite of the Nameless is optional. Its map options can help fund the extra rerolls, especially when you can combine a City map and four Tablets.": "Für den vierten Tafelplatz wähle auf Stadtkarten die zusätzliche Tafel bei „Geschichte der Wegbereiter“, dann wirkt jede Tafel 25 % schwächer. Der Ritus der Namenlosen ist optional. Seine Kartenoptionen können mehr Tribut für die Neuwürfe liefern. Besonders viel Spielraum hast du, wenn Ritus und Stadtkarte mit vier Tafeln zusammenpassen.",
       "For a named Mageblood Favour, defeat the King in the Mists, take his head to Caer Tarth and start the Rite of the Nameless. Allocate Hour of the Nameless when unlocked. If the preview names Mageblood, reserve enough Tribute to buy it from that map's first Favour list before rerolling.": "Für Magierblut als angekündigte Gabe besiege den König in den Nebeln, bring seinen Kopf nach Caer Tarth und beginne den Ritus der Namenlosen. Belege nach der Freischaltung „Die Stunde der Namenlosen“. Steht Magierblut in der Vorschau, plane genug Tribut für den Kauf in der ersten Gabenliste dieser Karte ein.",
       "Extra rerolls can make each map expensive, and several maps can go by without a big hit. Test what the Omens actually recover before paying for the maximum setup. Mageblood can also drop as random loot on a normal map.": "Zusätzliche Neuwürfe können jede Karte teuer machen. Auch mehrere Karten ohne großen Treffer sind möglich. Prüfe, wie viel die Omen tatsächlich einspielen, bevor du das volle Setup bezahlst. Magierblut kann auch in einer gewöhnlichen Karte als Zufallsdrop fallen.",
       "Three Ritual Tablets. Combine Tribute and cheaper rerolls with only as many extra rerolls as you can afford. Include Omen chance.": "Drei Ritual-Tafeln. Mehr Tribut und günstigere Neuwürfe mit bezahlbaren zusätzlichen Neuwürfen kombinieren. Chance auf Omen mitnehmen.",
@@ -4490,7 +4533,7 @@
       "Budget for several maps without a Tier 0 hit. Review Omen proceeds before adding expensive rerolls.": "Plane mehrere Karten ohne Tier-0-Treffer ein. Omen-Ertrag prüfen, bevor du teure zusätzliche Neuwürfe kaufst.",
       "Cheaper Favour deferrals": "Günstigeres Aufbewahren von Gaben",
       "Tablet Sustain & Farm": "Tafel-Nachschub & Farmen",
-      "Run up to three Irradiated Tablets in the Map Device; use the fourth on an eligible City map with Industrial Improvements.": "Setze im Kartenapparat bis zu drei Bestrahlte Tafeln ein. Auf passenden Stadtkarten erlaubt Industrielle Fortschritte eine vierte.",
+      "Run up to three Irradiated Tablets in the Map Device; on City maps the History of the Precursors choice allows a fourth at 25% less tablet effect.": "Setze im Kartenapparat bis zu drei Bestrahlte Tafeln ein. Auf Stadtkarten erlaubt die Wahl bei „Geschichte der Wegbereiter“ eine vierte, bei 25 % weniger Tafelwirkung.",
       "Start with a safe Waystone and one available tablet slot. The Cartographer roll helps replace the Waystone you spend.": "Starte mit einem sicheren Wegstein und einem freien Tafelfach. Ein Mod für gefundene Wegsteine hilft, den verbrauchten Stein zu ersetzen.",
       "Use Mountain Mastery and Propagating Secrets for Tablet drops. Use more slots once you can clear the additional difficulty.": "Nutze Atlas-Passive für gefundene Tafeln. Belege mehr Fächer, sobald du die zusätzliche Schwierigkeit beherrschst.",
       "3–4 Irradiated copies on a safe rare. Prioritise Waystones for the map pool and add Rares/Effectiveness only at stable clear speed.": "3–4 Bestrahlte Tafeln auf sicherem seltenem Wegstein. Für Nachschub Menge der Wegsteine priorisieren, dann seltene Gegner oder Schlagkraft ergänzen.",
@@ -4591,7 +4634,7 @@
       "Find Abyss Tablets that increase the chance for an Abyss to lead to the Abyssal Depths.": "Finde Abgrund-Tafeln mit erhöhter Chance auf Abgründige Tiefen.",
       "Breach Pack Size": "Riss-Gruppengröße",
       "Find Breach Tablets whose modifier adds larger monster packs inside Breaches.": "Finde Riss-Tafeln mit erhöhter Gruppengröße innerhalb der Risse.",
-      "Industrial Improvements grants an additional tablet slot on City maps in level 75+ areas. The passive requires completing the Burning Monolith. With three regular slots you can use four tablets.": "Industrielle Fortschritte gewährt auf Stadtkarten ab Gebietsstufe 75 einen zusätzlichen Tafelplatz. Die Atlasfertigkeit setzt den Abschluss des Brennenden Monolithen voraus. Sind drei reguläre Plätze frei, kannst du vier Tafeln einsetzen.",
+      "On City maps, History of the Precursors offers the choice of an additional tablet. Explicit modifiers on tablets then have 25% reduced effect. It is one of three choices of the node.": "Auf Stadtkarten bietet „Geschichte der Wegbereiter“ die Wahl einer zusätzlichen Tafel. Explizite Modifikatoren auf Tafeln wirken dann 25 % schwächer. Es ist eine von drei Wahlen der Atlasfertigkeit.",
       "Pick the lowest safe tier that can drop your target base at the required item level. For example, a tier 15 map is area level 79. Irradiation adds one monster level and a unique boss drop adds two item levels, so the boss can drop item level 82 boots. That unlocks the 35% movement speed roll on eligible boots without guaranteeing it.": "Wähle eine Kartenstufe, die du sicher spielen kannst und auf der die benötigte Basis mit der passenden Gegenstandsstufe fallen kann. Beispiel: Eine Karte der Stufe 15 hat Gebietsstufe 79. Bestrahlung erhöht die Monsterstufe um eins, der Fund eines einzigartigen Bosses die Gegenstandsstufe um zwei. So kann der Boss Stiefel der Gegenstandsstufe 82 fallen lassen. Auf geeigneten Stiefeln sind damit 35 % Bewegungsgeschwindigkeit möglich.",
       "Aim for 0% or better as a gearing target.": "Peile als Ausrüstungsziel mindestens 0 % an.",
       "In the Ziggurat Refuge, ask Doryani for a Waystone. Identify it, read the modifiers and open a connected map. Defeat its boss to complete it.": "Sprich in der Zikkurat-Zuflucht mit Doryani. Identifiziere deinen Wegstein, lies seine Modifikatoren und öffne eine verbundene Karte. Besiege den Kartenboss, um sie abzuschließen.",
@@ -4620,7 +4663,7 @@
       "Temple Tablet": "Tempel-Tafel",
       "Basic Tablet": "Basistafel",
       "This tablet uses the shared pool of general modifiers. To find Basic Tablets yourself, unlock their drops on the Atlas passive tree.": "Diese Tafel nutzt den gemeinsamen Vorrat allgemeiner Modifikatoren. Damit Basistafeln bei dir fallen können, musst du ihren Fund im Atlasbaum freischalten.",
-      "For tablet drops, use Mountain Mastery on Mountains or Propagating Secrets for 8% per affecting tablet. Propagating Secrets requires the Burning Monolith and applies to level 75+ areas. For a fourth slot, look for a City map with Industrial Improvements active.": "Für mehr Tafelfunde nutze die Gebirgsmeisterschaft in Gebirgen oder die Atlasfertigkeit für 8 % mehr Tafeln je aktiver Tafel. Letztere setzt den Brennenden Monolithen voraus und wirkt ab Gebietsstufe 75. Den vierten Platz erhältst du auf geeigneten Stadtkarten mit Industrielle Fortschritte.",
+      "For tablet drops, take 60% more Tablets found at Mountain Mastery, or Uncommon Alliances for a 5% chance of Rogue Exiles to drop an extra Tablet. For a fourth slot, take the extra tablet at History of the Precursors on a City map; tablet modifiers then work 25% weaker.": "Für mehr Tafelfunde nimm bei „Meisterschaft: Gebirge“ 60 % mehr gefundene Tafeln oder „Ungewöhnliche Allianzen“ für 5 % Chance auf eine zusätzliche Tafel von Abtrünnigen Verbannten. Den vierten Platz gibt auf Stadtkarten die Wahl bei „Geschichte der Wegbereiter“, dann wirken Tafel-Mods 25 % schwächer.",
       "Start with pack size and magic monsters. Compare experience gained divided by time played across several maps of similar layouts. Include deaths and time spent between maps when comparing two setups.": "Beginne mit Gruppengröße und magischen Monstern. Vergleiche für mehrere ähnliche Karten den tatsächlichen Erfahrungsgewinn pro Spielstunde. Zähle für beide Varianten auch Tode und die Zeit zwischen den Karten mit.",
       "Reverse Transcription requires completing the Burning Monolith. Partial Translation requires defeating the Precursor Fortress pinnacle boss. Either allocated passive enables rare tablet crafting. With one you can craft up to three explicit modifiers; with both, up to four.": "Umgekehrte Transkription setzt den Abschluss des Brennenden Monolithen voraus. Teilübersetzung setzt den Sieg über den Endboss der Wegbereiter-Festung voraus. Jede der beiden zugewiesenen Fertigkeiten erlaubt die Herstellung seltener Tafeln. Mit einer sind bis zu drei explizite Modifikatoren möglich, mit beiden bis zu vier.",
       "Useful tablet modifiers": "Nützliche Tafelmodifikatoren",
@@ -4716,7 +4759,7 @@
       "Extra Damage + Reduced Recovery.": "Extra Damage zusammen mit Reduced Recovery.",
       "T7 for resists. T9 bosses or T10 rares reach iLvl 75 for +3 amulets.": "T7 für Einzelwiderstände. T9-Bosse oder seltene Gegner in T10 erreichen Itemlevel 75 für +3-Amulette.",
       "Use rare Waystones when your clear and boss kills are consistent. Keep a lower-risk batch for hard Atlas paths.": "Spiele seltene Waystones, wenn du Karten und Bosse zuverlässig abschließt. Halte eine sichere Auswahl für schwere Atlasrouten zurück.",
-      "A six-mod Waystone opens three tablet slots. Industrial Improvements can add a fourth on an eligible City map.": "Sechs Mods öffnen drei Tafelfächer. Industrial Improvements kann auf passenden Stadtkarten ein viertes hinzufügen.",
+      "A six-mod Waystone opens three tablet slots. On City maps the History of the Precursors choice adds a fourth; all tablet modifiers then work 25% weaker.": "Sechs Mods öffnen drei Tafelfächer. Auf City Maps fügt die Wahl bei History of the Precursors ein viertes hinzu, dann wirken alle Tablet-Mods 25 % schwächer.",
       "Keep good T15s for progression. Vaal Orbs on spare T15s can produce T16; check every corrupted outcome.": "Behalte gute T15-Steine für den Fortschritt. Eine Vaal Orb auf T15 kann T16 erzeugen. Lies jedes verderbte Ergebnis vor dem Einsatz.",
       "Push safe net XP/h on familiar layouts. Start with pack size or magic packs; add Effectiveness only with clear-speed headroom.": "Netto-EP pro Stunde auf bekannten Karten verbessern. Erst Pack Size oder magische Gruppen, dann bei stabilem Tempo Effectiveness ergänzen.",
       "Use direct Map Device stacks. Leave bonus damage, penetration, reduced recovery and nasty crit combinations out of the XP batch.": "Tablets direkt in der Map Device kombinieren. Zusatzschaden, Durchdringung, weniger Erholung und gefährliche Krit-Kombinationen für EP-Farmen aussortieren.",
@@ -4837,7 +4880,7 @@
       "Tier 0 Uniques and Mageblood": "Tier-0-Uniques und Mageblood",
       "Start with three Ritual Tablets. Build on Tribute and cheaper rerolls, then buy extra rerolls only if you can actually pay for them at the altar. Add Omen chance so valuable Omens can offset some of the cost while you look for Tier 0 Uniques.": "Starte mit drei Ritual Tablets. Sichere mehr Tribute und günstigere Rerolls. Kaufe dann Extra-Rerolls ein, die du am Altar auch bezahlen kannst. Nimm Omen Chance mit, damit teure Omens einen Teil der Tablet-Kosten decken können, während du auf Tier-0-Uniques gehst.",
       "Freedom of Faith doubles the available rerolls and makes Favours cost more Tribute. Consider it before paying for high extra-reroll rolls on several rare Tablets.": "Freedom of Faith verdoppelt die verfügbaren Rerolls und erhöht die Tribute-Kosten der Favours. Prüfe diese Option, bevor du mehrere rare Tablets mit hohen Extra-Reroll-Rolls kaufst.",
-      "For the next upgrade, use eligible City maps with Industrial Improvements to open a fourth Tablet slot. The Rite of the Nameless is optional. Its map options can help fund the extra rerolls, especially when you can combine a City map and four Tablets.": "Für den nächsten Ausbau nimm geeignete City Maps mit Industrial Improvements für den vierten Tablet Slot. Der Rite of the Nameless ist optional. Seine Map-Optionen können mehr Tribute für die Rerolls liefern. Besonders viel Spielraum hast du bei einem Rite auf einer City Map mit vier Tablets.",
+      "For the next upgrade, take the extra tablet at History of the Precursors for a fourth slot on City maps; every tablet then works 25% weaker. The Rite of the Nameless is optional. Its map options can help fund the extra rerolls, especially when you can combine a City map and four Tablets.": "Für den nächsten Ausbau nimm auf City Maps das zusätzliche Tablet bei History of the Precursors für Slot vier, dann wirkt jedes Tablet 25 % schwächer. Der Rite of the Nameless ist optional. Seine Map-Optionen können mehr Tribute für die Rerolls liefern. Besonders viel Spielraum hast du bei einem Rite auf einer City Map mit vier Tablets.",
       "For a named Mageblood Favour, defeat the King in the Mists, take his head to Caer Tarth and start the Rite of the Nameless. Allocate Hour of the Nameless when unlocked. If the preview names Mageblood, reserve enough Tribute to buy it from that map's first Favour list before rerolling.": "Für Mageblood als angekündigten Favour besiege den King in the Mists, bring seinen Kopf nach Caer Tarth und beginne den Rite of the Nameless. Belege nach der Freischaltung Hour of the Nameless. Steht Mageblood in der Vorschau, plane genug Tribute für den Kauf in der ersten Favour-Liste dieser Map ein.",
       "Extra rerolls can make each map expensive, and several maps can go by without a big hit. Test what the Omens actually recover before paying for the maximum setup. Mageblood can also drop as random loot on a normal map.": "Extra-Rerolls können jede Map teuer machen. Auch mehrere Maps ohne großen Treffer sind möglich. Prüfe, wie viel die Omens tatsächlich einspielen, bevor du das volle Setup bezahlst. Mageblood kann auch in einer normalen Map als World Drop fallen.",
       "Three Ritual Tablets. Combine Tribute and cheaper rerolls with only as many extra rerolls as you can afford. Include Omen chance.": "Drei Ritual Tablets. Mehr Tribute und günstigere Rerolls mit bezahlbaren Extra-Rerolls kombinieren. Omen Chance mitnehmen.",
@@ -4846,7 +4889,7 @@
       "Budget for several maps without a Tier 0 hit. Review Omen proceeds before adding expensive rerolls.": "Plane mehrere Maps ohne Tier-0-Treffer ein. Omen-Ertrag prüfen, bevor du teure Extra-Rerolls kaufst.",
       "Cheaper Favour deferrals": "Günstigeres Defer von Favours",
       "Tablet Sustain & Farm": "Tablet-Nachschub & Farmen",
-      "Run up to three Irradiated Tablets in the Map Device; use the fourth on an eligible City map with Industrial Improvements.": "Setze im Map Device bis zu drei Irradiated Tablets ein. Auf passenden Stadtkarten erlaubt Industrial Improvements eine vierte.",
+      "Run up to three Irradiated Tablets in the Map Device; on City maps the History of the Precursors choice allows a fourth at 25% less tablet effect.": "Setze im Map Device bis zu drei Irradiated Tablets ein. Auf City Maps erlaubt die Wahl bei History of the Precursors ein viertes, bei 25 % weniger Tablet-Wirkung.",
       "Start with a safe Waystone and one available tablet slot. The Cartographer roll helps replace the Waystone you spend.": "Starte mit einem sicheren Waystone und einem freien Tafelfach. Ein Mod für gefundene Waystones hilft, den verbrauchten Stein zu ersetzen.",
       "Use Mountain Mastery and Propagating Secrets for Tablet drops. Use more slots once you can clear the additional difficulty.": "Nutze Atlas-Passive für gefundene Tablets. Belege mehr Fächer, sobald du die zusätzliche Schwierigkeit beherrschst.",
       "3–4 Irradiated copies on a safe rare. Prioritise Waystones for the map pool and add Rares/Effectiveness only at stable clear speed.": "3–4 Irradiated Tablets auf sicherem seltenem Waystone. Für Nachschub Menge der Waystones priorisieren, dann seltene Gegner oder Effectiveness ergänzen.",
@@ -4882,7 +4925,7 @@
       "Find Ritual Tablets whose modifier increases the chance for Ritual Favours to be Omens.": "Finde Ritual-Tablets mit erhöhter Chance, dass Ritual Favours Omen sind.",
       "Find Abyss Tablets that increase the chance for an Abyss to lead to the Abyssal Depths.": "Finde Abgrund-Tablets mit erhöhter Chance auf Abyssal Depths.",
       "Find Breach Tablets whose modifier adds larger monster packs inside Breaches.": "Finde Riss-Tablets mit erhöhter Pack Size innerhalb der Risse.",
-      "Industrial Improvements grants an additional tablet slot on City maps in level 75+ areas. The passive requires completing the Burning Monolith. With three regular slots you can use four tablets.": "Industrial Improvements gewährt auf City Maps ab Area Level 75 einen zusätzlichen Tablet Slot. Der Node setzt den Abschluss des Burning Monolith voraus. Sind drei reguläre Slots offen, kannst du vier Tablets einsetzen.",
+      "On City maps, History of the Precursors offers the choice of an additional tablet. Explicit modifiers on tablets then have 25% reduced effect. It is one of three choices of the node.": "Auf City Maps bietet History of the Precursors die Wahl eines zusätzlichen Tablets. Explicit Mods auf Tablets wirken dann 25 % schwächer. Es ist eine von drei Wahlen des Nodes.",
       "Pick the lowest safe tier that can drop your target base at the required item level. For example, a tier 15 map is area level 79. Irradiation adds one monster level and a unique boss drop adds two item levels, so the boss can drop item level 82 boots. That unlocks the 35% movement speed roll on eligible boots without guaranteeing it.": "Wähle ein sicheres Map Tier, auf dem deine Base das benötigte Item Level erreichen kann. Beispiel: Eine T15 Map hat Area Level 79. Irradiation gibt +1 Monster Level, ein Unique Boss Drop +2 Item Level. So sind iLvl-82-Boots möglich. Auf einer passenden Base kannst du damit 35 % Movement Speed rollen.",
       "Aim for 0% or better as a gearing target.": "Peile als Gearing-Ziel mindestens 0 % an.",
       "In the Ziggurat Refuge, ask Doryani for a Waystone. Identify it, read the modifiers and open a connected map. Defeat its boss to complete it.": "Sprich im Ziggurat Refuge mit Doryani. Identifiziere deinen Waystone, lies die Mods und öffne eine verbundene Map. Besiege den Map Boss für den Abschluss.",
@@ -4902,7 +4945,7 @@
       "An Overseer Tablet empowers the map boss. Unlock its drops on the Atlas passive tree if you want to find it yourself. Try a familiar boss before adding rolls for extra Azmeri Spirits.": "Das Overseer Tablet verstärkt den Map Boss. Für eigene Drops musst du das Tablet im Atlas Tree freischalten. Teste einen bekannten Boss, bevor du zusätzliche Azmeri Spirits einplanst.",
       "In 0.5.5 these tablets can drop in Standard and Forbidden Rites, but not in Runes of Aldur. One adds an Expedition. The second adds a Verisium Remnant and 35% density, the third adds an Expedition, and the fourth adds another Remnant and another 35% density.": "In 0.5.5 können Expedition Tablets in Standard und Forbidden Rites droppen. In Runes of Aldur droppen sie nicht. Ein Tablet fügt eine Expedition hinzu. Das zweite bringt einen Verisium Remnant und 35 % Expedition Density, das dritte eine weitere Expedition und das vierte einen weiteren Remnant sowie weitere 35 % Density.",
       "This tablet uses the shared pool of general modifiers. To find Basic Tablets yourself, unlock their drops on the Atlas passive tree.": "Dieses Tablet nutzt den gemeinsamen Pool allgemeiner Mods. Für eigene Basic Tablet Drops musst du den Fund im Atlas Tree freischalten.",
-      "For tablet drops, use Mountain Mastery on Mountains or Propagating Secrets for 8% per affecting tablet. Propagating Secrets requires the Burning Monolith and applies to level 75+ areas. For a fourth slot, look for a City map with Industrial Improvements active.": "Für Tablet Drops nutze Mountain Mastery in Mountains oder Propagating Secrets für 8 % je aktivem Tablet. Propagating Secrets setzt den Burning Monolith voraus und wirkt ab Area Level 75. Für Slot vier suchst du eine City Map mit Industrial Improvements.",
+      "For tablet drops, take 60% more Tablets found at Mountain Mastery, or Uncommon Alliances for a 5% chance of Rogue Exiles to drop an extra Tablet. For a fourth slot, take the extra tablet at History of the Precursors on a City map; tablet modifiers then work 25% weaker.": "Für Tablet Drops nimm bei Mountain Mastery 60 % mehr gefundene Tablets oder Uncommon Alliances für 5 % Chance auf ein zusätzliches Tablet von Rogue Exiles. Für Slot vier wähle auf einer City Map das zusätzliche Tablet bei History of the Precursors, dann wirken Tablet-Mods 25 % schwächer.",
       "Start with pack size and magic monsters. Compare experience gained divided by time played across several maps of similar layouts. Include deaths and time spent between maps when comparing two setups.": "Starte mit Pack Size und Magic Monsters. Vergleiche bei mehreren Maps mit ähnlichen Layouts die gewonnenen XP pro Stunde. Rechne bei beiden Setups Tode und die Zeit zwischen den Maps mit.",
       "Reverse Transcription requires completing the Burning Monolith. Partial Translation requires defeating the Precursor Fortress pinnacle boss. Either allocated passive enables rare tablet crafting. With one you can craft up to three explicit modifiers; with both, up to four.": "Für Reverse Transcription musst du den Burning Monolith abschließen. Für Partial Translation musst du den Pinnacle Boss der Precursor Fortress besiegen. Jeder belegte Node erlaubt Rare Tablet Crafting. Mit einem kannst du bis zu drei explizite Mods herstellen, mit beiden bis zu vier.",
       "Useful tablet modifiers": "Nützliche Tablet Mods",
@@ -4936,7 +4979,7 @@
     "Stack one mechanic. Save Tribute to defer valuable Ritual rewards.": "Stack the selected mechanic on a reliable rare. Sequence Ritual rerolls with enough Tribute to defer a jackpot.",
     "Save heavy Delirium for dedicated maps.": "Match Delirium mirrors to your route; save stacked fog and empowered bosses for dedicated runs.",
     "Target extra rares with Breach, Abyss or Azmeri Spirits.": "Breach stabilisation is +1–2 rares in 0.5.5f. Abyss of Champions is +2–3 rares. Use eligible Overseer rolls for Azmeri Spirits.",
-    "Industrial Improvements grants an additional tablet slot on City maps in level 75+ areas. The passive requires completing the Burning Monolith. With three regular slots you can use four tablets.": "Industrial Improvements grants a fourth slot on eligible City maps with three baseline slots.",
+    "On City maps, History of the Precursors offers the choice of an additional tablet. Explicit modifiers on tablets then have 25% reduced effect. It is one of three choices of the node.": "History of the Precursors can grant a fourth slot on City maps, with 25% less tablet effect.",
     "Pick the lowest safe tier that can drop your target base at the required item level. For example, a tier 15 map is area level 79. Irradiation adds one monster level and a unique boss drop adds two item levels, so the boss can drop item level 82 boots. That unlocks the 35% movement speed roll on eligible boots without guaranteeing it.": "Repeat fresh maps at the fastest safe tier that can drop the base you need. Check its item level before crafting. Reaching the threshold adds a possible roll.",
     "In the Ziggurat Refuge, ask Doryani for a Waystone. Identify it, read the modifiers and open a connected map. Defeat its boss to complete it.": "Reach The Ziggurat Refuge, speak to Doryani, and open your first map.",
     "Reach your first Precursor Tower and activate its beacon. Follow the newly revealed route towards the Precursor Fortress.": "Complete a Precursor Tower and activate its beacon to reveal nearby routes and start the Fortress progression.",
@@ -4952,7 +4995,7 @@
     "An Overseer Tablet empowers the map boss. Unlock its drops on the Atlas passive tree if you want to find it yourself. Try a familiar boss before adding rolls for extra Azmeri Spirits.": "Empowers Map Bosses. Use spirit-focused rolls on known layouts where you can control the possession target.",
     "In 0.5.5 these tablets can drop in Standard and Forbidden Rites, but not in Runes of Aldur. One adds an Expedition. The second adds a Verisium Remnant and 35% density, the third adds an Expedition, and the fourth adds another Remnant and another 35% density.": "Available in Standard and Forbidden Rites in 0.5.5. Additional copies add encounters and Remnants.",
     "This tablet uses the shared pool of general modifiers. To find Basic Tablets yourself, unlock their drops on the Atlas passive tree.": "Use the same generic value rolls for clear speed, Waystone sustain or XP.",
-    "For tablet drops, use Mountain Mastery on Mountains or Propagating Secrets for 8% per affecting tablet. Propagating Secrets requires the Burning Monolith and applies to level 75+ areas. For a fourth slot, look for a City map with Industrial Improvements active.": "For actual Tablet sustain: Mountain Mastery (+50% in Mountains) and Propagating Secrets (+8% per affecting Tablet). Route to eligible Cities for slot four.",
+    "For tablet drops, take 60% more Tablets found at Mountain Mastery, or Uncommon Alliances for a 5% chance of Rogue Exiles to drop an extra Tablet. For a fourth slot, take the extra tablet at History of the Precursors on a City map; tablet modifiers then work 25% weaker.": "For actual Tablet sustain: Mountain Mastery (+50% in Mountains) and Propagating Secrets (+8% per affecting Tablet). Route to eligible Cities for slot four.",
     "Start with pack size and magic monsters. Compare experience gained divided by time played across several maps of similar layouts. Include deaths and time spent between maps when comparing two setups.": "Start with pack size and magic monsters. Compare how quickly you finish maps before adding tougher monsters.",
     "Reverse Transcription requires completing the Burning Monolith. Partial Translation requires defeating the Precursor Fortress pinnacle boss. Either allocated passive enables rare tablet crafting. With one you can craft up to three explicit modifiers; with both, up to four.": "Reverse Transcription and Partial Translation each grant +1 max modifier and enable rare crafting when allocated. Defeat Ash on the way to those nodes."
   },
@@ -4971,183 +5014,6 @@
       "de": "Gegenstandsstufe 41: +2 Kreaturen auf Helmen, +2 Nahkampf auf Handschuhen, +2 Zauber auf Foki. Mittlere Fertigkeitswürfe auf Waffen ab 55.",
       "hybrid": "iLvl 41: +2 Minion auf Helm, +2 Melee auf Handschuhen, +2 Spell auf Focus. Mittlere +Skill-Rolls auf Waffen ab 55.",
       "en": "iLvl 41: +2 Minion helmets, +2 Melee gloves, +2 Spell foci. Mid-tier weapon skill mods from iLvl 55."
-    }
-  },
-  "quest_step_compact": {
-    "atlas-precursors.start": {
-      "de": "Wegstein bei Doryani in der Zikkurat-Zuflucht holen → erreichbare Karte öffnen.",
-      "hybrid": "Waystone bei Doryani im Ziggurat Refuge holen → erreichbare Map öffnen.",
-      "en": "Doryani at Ziggurat Refuge → take a Waystone and open a connected map."
-    },
-    "atlas-precursors.tower": {
-      "de": "Ersten Wegbereiter-Turm abschließen → über die Uralte Pforte zum Brennenden Monolithen.",
-      "hybrid": "Ersten Precursor Tower abschließen → Ancient Gateway → Burning Monolith.",
-      "en": "Clear your first Precursor Tower → Ancient Gateway → Burning Monolith."
-    },
-    "atlas-precursors.western": {
-      "de": "Westroute → bei der Niederlage von Graf Geonor in der Westlichen Rätselkammer dabei sein → Uraltes Krisenfragment.",
-      "hybrid": "Westroute → bei Geonors Kill in der Western Enigma Chamber dabei sein → Ancient Crisis Fragment.",
-      "en": "West route → be present for Count Geonor’s defeat → collect the Ancient Crisis Fragment."
-    },
-    "atlas-precursors.eastern": {
-      "de": "Ostroute → bei Doryanis Niederlage in der Östlichen Rätselkammer dabei sein → Verwittertes Krisenfragment.",
-      "hybrid": "Ostroute → bei Doryanis Kill in der Eastern Enigma Chamber dabei sein → Weathered Crisis Fragment.",
-      "en": "East route → be present for Doryani’s defeat → collect the Weathered Crisis Fragment."
-    },
-    "atlas-precursors.ash": {
-      "de": "Monolith → beide Fragmente → Richter der Asche besiegen → Viertes Edikt → Aufzug zu Doryani.",
-      "hybrid": "Burning Monolith → beide Fragments → Arbiter of Ash → Fourth Edict → Aufzug zu Doryani.",
-      "en": "Both fragments at the Monolith → defeat the Arbiter of Ash → Fourth Edict → lift to Doryani."
-    },
-    "atlas-precursors.patriarch": {
-      "de": "Turm → Hallen des Patriarchen → Phyx besiegen → an der Uralten Kuriosität den Funken holen.",
-      "hybrid": "Origin Tower → Patriarch Halls → Phyx besiegen → Origin Spark an der Ancient Curiosity.",
-      "en": "Origin Tower → Patriarch Halls → defeat Phyx → Origin Spark at the Ancient Curiosity."
-    },
-    "atlas-precursors.matriarch": {
-      "de": "Turm → Hallen der Matriarchin → bei Phyas Niederlage dabei sein → Wiege des Ursprungs.",
-      "hybrid": "Origin Tower → Matriarch Halls → bei Phyas Kill dabei sein → Origin Cradle.",
-      "en": "Origin Tower → Matriarch Halls → be present for Phya’s defeat → Origin Cradle."
-    },
-    "atlas-precursors.divinity": {
-      "de": "Reaktor → Kern des Ursprungs herstellen → oben im Turm den Richter der Göttlichkeit besiegen.",
-      "hybrid": "Reactor → Origin Core herstellen → oben im Tower den Arbiter of Divinity besiegen.",
-      "en": "Combine both parts at the reactor → use the Origin Core atop the tower → defeat the Arbiter of Divinity."
-    },
-    "atlas-doryani.nexus": {
-      "de": "Verderbter Nexus → Quelle der Verderbtheit zerstören → bei Doryani die Meisterreihe starten.",
-      "hybrid": "Corrupted Nexus → Verderbnisquelle zerstören → Master-Pfad bei Doryani starten.",
-      "en": "Corrupted Nexus → destroy the source → speak to Doryani to start his Master quest."
-    },
-    "atlas-doryani.next": {
-      "de": "Zwei weitere Nexusgebiete → beide Quellen zerstören → zu Doryani zurück.",
-      "hybrid": "Zwei weitere Nexus-Maps → beide Quellen zerstören → zu Doryani zurück.",
-      "en": "Destroy the sources in two more Nexus areas → report to Doryani."
-    },
-    "atlas-doryani.fury": {
-      "de": "Markierte Energiequelle aufsuchen → Fleischgewordenen Zorn besiegen.",
-      "hybrid": "Markierte Energiequelle → Immured Fury besiegen.",
-      "en": "Reach the marked energy source → defeat the Immured Fury."
-    },
-    "atlas-hilda.camp": {
-      "de": "Hildas Lagerplatz südwestlich des Starts → Jagd bei Hilda annehmen.",
-      "hybrid": "Hilda’s Campsite südwestlich vom Start → Jagd annehmen.",
-      "en": "Hilda’s Campsite southwest of the start → accept her hunt."
-    },
-    "atlas-hilda.hunt": {
-      "de": "Vier Große Bestien nacheinander besiegen. Zwischen den Jagden mit Hilda sprechen.",
-      "hybrid": "Vier Great Beasts besiegen. Zwischen den Jagden zu Hilda zurück.",
-      "en": "Defeat four Great Beasts. Speak to Hilda between hunts."
-    },
-    "atlas-jado.vault": {
-      "de": "Versiegeltes Gewölbe nahe dem Start → Anomaliekarte abschließen → zu Jado.",
-      "hybrid": "Sealed Vault nahe dem Start → Anomaly Map abschließen → zu Jado.",
-      "en": "Sealed Vault near the start → clear the anomaly map → speak to Jado."
-    },
-    "atlas-jado.others": {
-      "de": "Jadeinseln, Heiliges Reservoir und Verfallenes Herrenhaus abschließen. Rest im Journal prüfen.",
-      "hybrid": "Jade Isles, Sacred Reservoir und Derelict Mansion abschließen. Rest im Questlog prüfen.",
-      "en": "Clear Jade Isles, Sacred Reservoir and Derelict Mansion. Check the journal for remaining objectives."
-    },
-    "atlas-delirium.madox": {
-      "de": "Ältesten Madox befreien → Deliriumspiegel überstehen → an der Verwelkten Weide den seltsamen Baum untersuchen → mit Madox sprechen.",
-      "hybrid": "Elder Madox befreien → Delirium Mirror überstehen → an der Withered Willow den Strange Tree untersuchen → mit Madox sprechen.",
-      "en": "Free Elder Madox → survive the Delirium Mirror → inspect the Strange Tree at The Withered Willow → speak to Madox."
-    },
-    "atlas-delirium.bosses": {
-      "de": "Delirium-Tafel bei Madox holen → fünf deliriöse Kartenbosse besiegen → zurück zu Madox.",
-      "hybrid": "Delirium Tablet holen → fünf Delirious Map Bosses → zurück zu Madox.",
-      "en": "Get Madox’s Delirium Tablet → defeat five Delirious map bosses → return."
-    },
-    "atlas-delirium.instill": {
-      "de": "Karaffe des Wahnsinns → Amulett und drei Flüssige Emotionen einsetzen → Rezept prüfen und weihen.",
-      "hybrid": "Decanter of Madness → Amulet und drei Liquid Emotions einsetzen → Rezept prüfen und Anoint bestätigen.",
-      "en": "Decanter of Madness → insert an eligible amulet and three Liquid Emotions → check and confirm the recipe."
-    },
-    "atlas-delirium.mirror": {
-      "de": "Großer Spiegel → Kartenboss und Spiegelbild besiegen → Nebelgebiet am Spiegel wählen.",
-      "hybrid": "Grand Mirror → Map Boss und Spiegelbild besiegen → Fog-Gebiet am Mirror wählen.",
-      "en": "Grand Mirror → defeat the map boss and its reflection → pick an Atlas area to shroud."
-    },
-    "atlas-delirium.raven": {
-      "de": "Nebelkarten → Simulakrum-Wellen überstehen → Reflexion des Rabens am Spiegel der Weide einsetzen → Rabenschwindler im Parakosmos.",
-      "hybrid": "Fog-Maps → Simulacrum-Waves überstehen → Raven’s Reflection am Mirror der Willow einsetzen → Raven Trickster im Paracosm.",
-      "en": "Run fog maps → survive Simulacrum waves → use Raven’s Reflection at the Willow’s mirror → fight the Raven Trickster."
-    },
-    "atlas-ritual.aoife": {
-      "de": "Aoife treffen → Kartenrituale abschließen → Caer Tarth westlich vom Start.",
-      "hybrid": "Aoife treffen → Map-Rituals abschließen → Caer Tarth westlich vom Start.",
-      "en": "Meet Aoife → finish a map’s rituals → Caer Tarth west of the start."
-    },
-    "atlas-ritual.king": {
-      "de": "Audienz mit dem König → Kern des Nichts aufdecken → König in den Nebeln besiegen → Kopf zum Abbild in Caer Tarth.",
-      "hybrid": "An Audience with the King → Crux of Nothingness → King in the Mists besiegen → Kopf zum Effigy in Caer Tarth.",
-      "en": "Earn An Audience with the King → Crux of Nothingness → defeat the King in the Mists → head to Caer Tarth’s effigy."
-    },
-    "atlas-ritual.effigy": {
-      "de": "Fünf Karten am Abbild wählen → Ritualteile sammeln und einsetzen → zum Bodach.",
-      "hybrid": "Fünf Maps am Effigy wählen → Teile aus Rituals einsetzen → zum Bodach.",
-      "en": "Choose five maps at the effigy → gather and return ritual pieces → reach the Bodach."
-    },
-    "atlas-breach.ailith": {
-      "de": "Riss mit Ailith stabilisieren und Gegner besiegen → Kloster der Hüter im Süden → Fruchtkeim am Genesisbaum.",
-      "hybrid": "Breach mit Ailith stabilisieren → Monastery of the Keepers im Süden → Wombgift am Genesis Tree.",
-      "en": "Stabilise Ailith’s Breach and defeat the enemies → Monastery of the Keepers south → Wombgift at the Genesis Tree."
-    },
-    "atlas-breach.stone": {
-      "de": "Fünf Risse stabilisieren → Ailiths Riss-Stein in die Riss-Stadt → Schwarmgeborene bekämpfen.",
-      "hybrid": "Fünf Breaches stabilisieren → mit Ailiths Breachstone zur Breach City → gegen Hiveborn kämpfen.",
-      "en": "Stabilise five Breaches → use Ailith’s Breachstone to reveal the Breach city → fight the Hiveborn."
-    },
-    "atlas-breach.cocoon": {
-      "de": "Schwarmfestung → Esh und Tul besiegen → Kokon zum Träumer → Xesht im Verzerrten Reich.",
-      "hybrid": "Hive Fortress → Esh und Tul besiegen → Breachlord Sac zum Dreamer → Xesht in der Twisted Domain.",
-      "en": "Hive Fortress → defeat Esh and Tul’s remnants → Sac to the Dreamer → Xesht in the Twisted Domain."
-    },
-    "atlas-abyss.well": {
-      "de": "Lauernde Kreatur → Brunnen der Seelen → nördliche Abgründige Wunden schließen → Dunkles Reich.",
-      "hybrid": "Lurking Creature → Well of Souls → nördliche Abyssal Wounds schließen → Dark Domain.",
-      "en": "Lurking Creature → Well of Souls → close northern Abyssal Wounds → Dark Domain."
-    },
-    "atlas-abyss.vandroth": {
-      "de": "Vandroth besiegen → zum Brunnen zurück → südliche und östliche Wunden schließen → Tasgul in der Lichtlosen Leere.",
-      "hybrid": "Vandroth besiegen → zum Well zurück → südliche und östliche Wounds schließen → Tasgul im Lightless Void.",
-      "en": "Defeat Vandroth → return to the Well → close south and east wounds → Tasgul in the Lightless Void."
-    },
-    "atlas-abyss.kulemak": {
-      "de": "Nach Tasgul Kulemaks Einladung mitnehmen → am Brunnen der Seelen zum Gefäß von Kulemak.",
-      "hybrid": "Nach Tasgul Kulemak’s Invitation mitnehmen → am Well of Souls zum Vessel of Kulemak.",
-      "en": "After Tasgul, take Kulemak’s Invitation → Well of Souls → Vessel of Kulemak."
-    },
-    "atlas-expedition.kingsmarch": {
-      "de": "Farrow in der Zikkurat-Zuflucht → Ruinen von Königsmark im Südosten → Makorus Logbuch.",
-      "hybrid": "Farrow im Ziggurat Refuge → Ruins of Kingsmarch im Südosten → Makoru’s Logbook.",
-      "en": "Farrow at Ziggurat Refuge → Ruins of Kingsmarch southeast of the start → Makoru’s Logbook."
-    },
-    "atlas-expedition.islands": {
-      "de": "Logbuch → Inselroute → Gwennen suchen. Bossfolge: Medved → Vorana → Uhtred → Olroth.",
-      "hybrid": "Logbook → Inselroute → Gwennen suchen. Bossfolge: Medved → Vorana → Uhtred → Olroth.",
-      "en": "Logbook → island route → find Gwennen. Bosses: Medved → Vorana → Uhtred → Olroth."
-    },
-    "atlas-expedition.meteor": {
-      "de": "Nach Olroth Triskelion bei Dannig richten → Barriere öffnen → Abnormität am Meteoriten besiegen → zurück zu Dannig.",
-      "hybrid": "Nach Olroth Shattered Triskelion bei Dannig richten → Barriere öffnen → Aberration am Meteoriten besiegen → zurück zu Dannig.",
-      "en": "After Olroth, have Dannig restore the Triskelion → remove barrier → defeat the meteor’s Aberration → return."
-    },
-    "atlas-temple.lira": {
-      "de": "Tempelreihe kann in der Kampagne starten. Im Atlas: Lira Vaal im Nordosten → Leuchtfeuer für die Tempelkonsole.",
-      "hybrid": "Tempelreihe kann in der Kampagne starten. Im Atlas: Lira Vaal im Nordosten → Beacons für die Temple Console.",
-      "en": "May start in campaign. In Atlas: Lira Vaal northeast → gather Vaal Beacon energy for the Temple Console."
-    },
-    "atlas-temple.architect": {
-      "de": "An der Konsole Route zu Xipocado planen → ihn im Tempel ab Gebietsstufe 75 besiegen → Königliches Vorzimmer platzieren.",
-      "hybrid": "An der Console Route zu Xipocado planen → im Temple ab Area Level 75 besiegen → Royal Access Chamber platzieren.",
-      "en": "Plan a route to Xipocado → defeat him in a level 75+ Temple → place the Royal Access Chamber at his console."
-    },
-    "atlas-temple.atziri": {
-      "de": "Königliches Vorzimmer → Atziris Kammer → Atziri folgen → Gewölbe mit Medaillon öffnen.",
-      "hybrid": "Royal Access Chamber → Atziri folgen → Vault mit Medallion öffnen.",
-      "en": "Royal Access Chamber → follow Atziri through the fight → open the vault with her medallion."
     }
   }
 }

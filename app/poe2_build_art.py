@@ -20,6 +20,8 @@ TOPIC_PACK = PACK.with_name("poe2_topic_art.zip")
 MARKET_PACK = PACK.with_name("poe2_market_art.zip")
 MARKET_ITEM_PACK = PACK.with_name("poe2_market_item_art.zip")
 ATLAS_PACK = PACK.with_name("poe2_atlas_art.zip")
+# Icons of the game's interface from the client, e.g. the pencil of the Atlas planning mode (tools/add_topic_art.py).
+UI_PACK = PACK.with_name("poe2_ui_art.zip")
 # Artwork of the switchable 1.0 preview (tools/import_preview.py); missing without app/preview.
 PREVIEW_PACK = PACK.parent / "preview" / "poe2-1.0-art.zip"
 _CACHE_LIMIT = 256
@@ -74,6 +76,11 @@ def _atlas_pack():
 
 
 @lru_cache(maxsize=1)
+def _ui_pack():
+    return _read_pack(UI_PACK)
+
+
+@lru_cache(maxsize=1)
 def _preview_pack():
     return _read_pack(PREVIEW_PACK)
 
@@ -87,8 +94,16 @@ def _read_pack(path):
         raise
 
 
+# Uniques the item pack lacks, with the picture the Runbook shows for them elsewhere (Fabi, 19.12.2026: the Heart of
+# the Well showed its Diamond base in the item check and not its own picture in the lexicon).
+EXTRA_ITEM_ART = {"heart of the well": "preview/unique/heart-of-the-well",
+                  "herz des abgrunds": "preview/unique/heart-of-the-well"}
+
+
 def item_art_ref(name, base=""):
     """Resolve either a unique item or its base, in English or German."""
+    if isinstance(name, str) and (extra := EXTRA_ITEM_ART.get(name.strip().casefold())):
+        return extra
     try:
         index = _pack()[1]["items"]
     except (BadZipFile, OSError, KeyError, ValueError):
@@ -215,6 +230,14 @@ def _portrait(pixels):
     return result
 
 
+def _crop_middle(pixels, source, side):
+    """The middle side × side square of a square picture of source pixels."""
+    start = (source - side) // 2
+    stride = source * 4
+    return b"".join(bytes(pixels[(start + row) * stride + start * 4:(start + row) * stride + (start + side) * 4])
+                    for row in range(side))
+
+
 def _clip_circle(pixels, size):
     """Round artwork the way the website clips it: Tk cannot clip images itself."""
     result = bytearray(pixels)
@@ -234,6 +257,8 @@ def _source(ref):
         read_pack = _atlas_pack
     elif ref.startswith("preview/"):
         read_pack = _preview_pack
+    elif ref.startswith("ui/"):
+        read_pack = _ui_pack
     else:
         read_pack = _pack
     try:
@@ -248,10 +273,12 @@ def _source(ref):
     return read_pack, key
 
 
-def build_icon(master, ref, size=32, *, shade=1.0, circle=False):
+def build_icon(master, ref, size=32, *, shade=1.0, circle=False, limit=None, zoom=1.0):
     """Return a filtered square PhotoImage; unknown art stays optional.
 
-    shade < 1 darkens the colours, circle cuts the picture to a disc. A PORTRAIT ref shows faint art opaque.
+    shade < 1 darkens the colours, circle cuts the picture to a disc. A PORTRAIT ref shows faint art opaque. `limit`
+    lifts the largest size, for a picture that leads a window on a 4K screen. zoom > 1 shows only the middle of the
+    picture, so a scene or an emblem with a margin fills its disc (Fabi, 18.12.2026).
     """
     if not ref or not isinstance(ref, str):
         return None
@@ -260,18 +287,25 @@ def build_icon(master, ref, size=32, *, shade=1.0, circle=False):
     read_pack, key = _source(ref)
     if not key:
         return None
-    limit = 224 if ref.startswith("art/tree/") else 108
+    limit = limit or (224 if ref.startswith("art/tree/") else 108)
     size = max(1, min(limit, int(size)))
     root = master._root()
     cache = getattr(root, "_poe2_build_icon_cache", None)
     if cache is None:
         root._poe2_build_icon_cache = cache = OrderedDict()
-    entry = key, size, shade, circle, portrait
+    zoom = max(1.0, float(zoom or 1))
+    entry = key, size, shade, circle, portrait, zoom
     if entry not in cache:
         try:
             images = _pixels(key, read_pack)
-            source = next((k for k in images if k >= size), max(images))
-            pixels = images[source] if source == size else _resize(images[source], source, size)
+            if zoom > 1:
+                source = max(images)
+                side = max(1, round(source / zoom))
+                pixels = _crop_middle(images[source], source, side)
+                pixels = pixels if side == size else _resize(pixels, side, size)
+            else:
+                source = next((k for k in images if k >= size), max(images))
+                pixels = images[source] if source == size else _resize(images[source], source, size)
             if portrait:
                 pixels = _portrait(pixels)
             if shade < 1:
@@ -427,23 +461,25 @@ def _rgb(colour):
     return tuple(int(colour[i:i + 2], 16) for i in (1, 3, 5))
 
 
-def socket_icon(master, ref, size, *, ring, hollow):
+def socket_icon(master, ref, size, *, ring, hollow, rim=.1, art=.72):
     """A rune socket as the game draws it: a dark hollow in a metal ring, with the socketed art inside.
 
     ref is the art of the rune, soul core or idol; "" draws an empty socket and None a filled one whose rune is
-    unknown. ring and hollow are "#rrggbb" colours. Edges are smoothed over 4 × 4 samples per pixel.
+    unknown. ring and hollow are "#rrggbb" colours. rim and art are the ring's width and the art's size as parts
+    of size; the hollow cuts the art. Edges are smoothed over 4 × 4 samples per pixel.
     """
     size = max(8, min(108, int(size)))
     root = master._root()
     cache = getattr(root, "_poe2_build_icon_cache", None)
     if cache is None:
         root._poe2_build_icon_cache = cache = OrderedDict()
-    entry = "socket", ref, size, ring, hollow
+    entry = "socket", ref, size, ring, hollow, rim, art
     if entry in cache:
         cache.move_to_end(entry)
         return cache[entry]
+    inner = max(4, round(size * art))
+    width = rim
     art = None
-    inner = max(4, round(size * .72))
     if ref:
         read_pack, key = _source(ref)
         if key:
@@ -455,7 +491,7 @@ def socket_icon(master, ref, size, *, ring, hollow):
                 art = None
     metal, dark = _rgb(ring), _rgb(hollow)
     centre, outer = size / 2, size / 2 - .25
-    rim = max(1.4, size * .1)
+    rim = max(1.4, size * width)
     offset = (size - inner) // 2
     pixels = bytearray(size * size * 4)
     steps = (.125, .375, .625, .875)

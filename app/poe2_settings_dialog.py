@@ -5,31 +5,32 @@ from __future__ import annotations
 import time
 import tkinter as tk
 import webbrowser
-from tkinter import ttk
+from tkinter import font as tkfont, ttk
 
 import server
 from plattform import IS_LINUX, IS_WINDOWS
 from poe2_boss_clips import BossClipStore
 from poe2_build_import_interface_controls import PlanLooks, photo, surface_grid
-from poe2_experience import EXPERIENCE_LEVELS
+from poe2_experience import EXPERIENCE_LEVELS, PRICE_VIEW
 from poe2_game_panels import BOSS_FIGHT, CONTROLLER_PANEL, CONTROLLER_PANEL_NAME, PANEL_NAMES, PANEL_STATUS
 from poe2_hotkeys import (HIDEOUT_ACTION, HUD_HOTKEYS, ITEM_CHECK_ACTION, MODIFIER_KEYSYMS, PadCapture,
                           display_hotkey, pad_text, pressed_hotkey)
 from poe2_hud_icons import hud_icon
 from poe2_language import LANGUAGES, ui_text
 from poe2_overlay_base import (
-    BUTTON_BG, CAMPAIGN_CONTEXT_TIPS_LABEL, CARD_ACCENTS, CARD_BACKGROUNDS, ERROR_LOG, FONT_STYLES, GUIDE_SECTIONS,
+    BASE_DIR, BUTTON_BG, CAMPAIGN_CONTEXT_TIPS_LABEL, CARD_ACCENTS, CARD_BACKGROUNDS, ERROR_LOG, FONT_STYLES, GUIDE_SECTIONS,
     HUD_HEIGHT_LIMIT, HUD_LAYOUTS, HUD_QUICK, HUD_TABS, MENU_BACKGROUNDS, MENU_LAYOUT_SETTLE_MS, MODE_LABELS,
     PANEL_EDGE, PANEL_VISIBILITY_MODES, PREVIEW_BG, ROUTE_STAGE_LIMIT_MS, ROUTE_STAGE_POLL_MS, SEARCH_BAR_SECTIONS,
     SETTINGS_TABS, THEMES, TOP_BAR_EDGES, VERTICAL_PAGE_HEIGHTS, theme_label,
 )
 from poe2_overlay_controls import AutoHideScrollbar, BrassSlider, FlowRow, SettingsSearch, SettingsSwitch, bind_wheel
-from poe2_overlay_layout import HUD_MIN_SIZE
+from poe2_overlay_layout import HUD_MIN_SIZE, TEXT_BOOST
 from poe2_overlay_lookup import game_settings_guide, search_text
 from poe2_overlay_theme_art import (
     CHRISTMAS_MOTIF, CLASSIC, mix_color, paint_christmas_ornaments, paint_christmas_scene, paint_rule,
 )
-from poe2_overlay_version import APP_NAME, BUILD_LABEL, PACKAGE_CHANNEL
+from poe2_overlay_version import APP_NAME, DISPLAY_LABEL, PACKAGE_CHANNEL
+from poe2_round_art import CARD_RADIUS, disc, pill_image
 from poe2_second_character import SECOND_CHARACTER_LABEL, second_character_summary
 
 
@@ -161,7 +162,7 @@ class SettingsDialogMixin:
         def plan_style(tone, ground, bold, prefix="Settings."):
             # The interface's rounded button in the settings' own pixel font size, whatever Tk's point scaling.
             name = prefix + plan["looks"].button(tone, ground, size=10, bold=bold)
-            style.configure(name, font=(plan["family"], -px(13), "bold" if bold else "normal"))
+            style.configure(name, font=(plan["family"], -fpx(13), "bold" if bold else "normal"))
             return name
 
         def dress_button(button, tone, ground, bold):
@@ -177,6 +178,11 @@ class SettingsDialogMixin:
         guide = self.current
         layout = guide.layout
         px = layout.px
+
+        def fpx(size):
+            # Text in the options a size larger, like the HUD (Fabi, 18.12.2026).
+            return px(size * TEXT_BOOST)
+
         left, top, right, bottom = layout._work_area(layout.x, layout.y, layout.width, layout.height)
         width = min(px(900), right - left - px(24))
         default_height = min(px(700), bottom - top - px(40))
@@ -282,7 +288,7 @@ class SettingsDialogMixin:
             scroll.set(first, last)
             if float(first) > 0 or float(last) < 1:
                 if not scroll.winfo_manager():
-                    scroll.place(in_=viewport, relx=1, x=-px(2), rely=0.02, relheight=0.96, anchor="ne")
+                    scroll.place(in_=viewport, relx=1, x=-fpx(2), rely=0.02, relheight=0.96, anchor="ne")
                     scroll.lift()
             elif scroll.winfo_manager():
                 scroll.place_forget()
@@ -297,6 +303,9 @@ class SettingsDialogMixin:
         timer_options = self.allows("timers")
         experimental_options = self.allows("experimental")
         footer_buttons = []
+        # "Hotkeys speichern" stands in the footer beside "Feedback geben" while the shortcuts page shows: the list
+        # has grown so long that a button below it needed scrolling (Fabi, 18.12.2026).
+        hotkey_save = feedback_button = None
         hotkey_rows = []
         column_count = None
         action_columns = None
@@ -335,7 +344,7 @@ class SettingsDialogMixin:
         status_rule.grid(row=1, column=0, columnspan=2, sticky="ew", padx=px(10))
         nav_status = tk.Frame(nav, padx=px(10), pady=px(9), bd=0)
         nav_status.grid(row=2, column=0, columnspan=2, sticky="ew")
-        status_version = tk.Label(nav_status, text=BUILD_LABEL, bd=0, padx=0, pady=0)
+        status_version = tk.Label(nav_status, text=DISPLAY_LABEL, bd=0, padx=0, pady=0)
         status_version.pack(fill="x", pady=(0, px(3)))
         update_button = plan_button(nav_status, "plain", "rail", compound="left", padding=(px(8), px(4)),
                                     textvariable=caption(
@@ -363,7 +372,7 @@ class SettingsDialogMixin:
         section_labels = []
         page_markers = {}
         page_icons = {"general": "home", "hud": "modifier", "design": "ritual", "hotkeys": "keyboard",
-                      "campaign": "quest", "website": "external"}
+                      "campaign": "quest", "price": "currency", "website": "external"}
 
         def draw_sidebar_christmas():
             nonlocal sidebar_scene_visible
@@ -422,7 +431,8 @@ class SettingsDialogMixin:
             nonlocal compact_nav
             if width <= 1:
                 return
-            full_width = px(176)
+            # The rail grows with the larger text, so "Nach Updates suchen" keeps to it (Fabi, 18.12.2026).
+            full_width = px(round(176 * TEXT_BOOST))
             compact = width < full_width + px(10) + gap + px(510)
             if compact == compact_nav:
                 return
@@ -447,17 +457,21 @@ class SettingsDialogMixin:
             if looks is None:
                 return
             rail = colors.rail
+            sand = self.theme.primary_color
             for key, button in page_buttons.items():
                 selected = key == active_page
-                icon = hud_icon(button, page_icons[key], px(15), colors.accent if selected else colors.muted)
+                # The price check, the Runbook's main feature, keeps its sand mark and bold name (Dom, 19.12.2026).
+                feature = key == "price"
+                icon = hud_icon(button, page_icons[key], px(15),
+                                colors.accent if selected else sand if feature else colors.muted)
                 button.nav_icon = icon
                 # A row of the rail: text from the left, a narrow rail shows the icon alone.
-                name = plan_style("selected" if selected else "page", rail, selected,
+                name = plan_style("selected" if selected else "page", rail, selected or feature,
                                   "Icon.Settings." if compact_nav else "Nav.Settings.")
                 style.configure(name, anchor="center" if compact_nav else "w",
                                 padding=(px(6), px(6)) if compact_nav else (px(10), px(6)))
                 button.configure(image=icon, style=name)
-                page_markers[key].configure(bg=colors.accent if selected else rail)
+                page_markers[key].configure(bg=sand if feature else self.theme.signal_color if selected else rail)
 
         page_subtitles = {
             "general": ("Sprache, Funktionsumfang und was beim Start passiert.",
@@ -467,6 +481,9 @@ class SettingsDialogMixin:
             "design": ("Passe Darstellung, Größe und Farben des HUDs an.",
                        "Adjust the in-game view’s appearance, size, and colors."),
             "hotkeys": ("Lege Tastenkürzel für das Runbook fest.", "Set keyboard shortcuts for Runbook."),
+            "price": ("Die Hauptfunktion: Item im Spiel anfahren, Taste drücken, Preis sehen. Ohne Trade-Seite, "
+                      "ohne Tippen.", "The main feature: point at an item in the game, press the key, see the price. "
+                      "No trade site, no typing."),
             "campaign": ("Stelle Kampagnenansicht, Gebietserkennung und Verhalten der Spielansicht ein.",
                          "Set the campaign view, area detection, and in-game view behavior."),
             "website": ("Verwalte Website-Inhalte und Boss-Clips im Runbook.",
@@ -534,8 +551,16 @@ class SettingsDialogMixin:
             show_page(key)
 
         def show_page(key):
-            nonlocal active_page
+            nonlocal active_page, action_columns
             settings_search.clear_highlight()
+            if hotkey_save is not None and (key == "hotkeys") != (hotkey_save in footer_buttons):
+                if key == "hotkeys":
+                    footer_buttons.insert(footer_buttons.index(feedback_button), hotkey_save)
+                else:
+                    footer_buttons.remove(hotkey_save)
+                    hotkey_save.grid_forget()
+                action_columns = None
+                arrange_actions(footer.winfo_width())
             if active_page is not None:
                 settings_pages[active_page].pack_forget()
             active_page = key
@@ -550,7 +575,8 @@ class SettingsDialogMixin:
         dialog.select_page = select_page
 
         row = 0
-        for name, keys_in_section in (("Runbook", ("general",)),
+        # The price check stands right under "Allgemein": the feature people come for (Dom and Fabi, 19.12.2026).
+        for name, keys_in_section in (("Runbook", ("general", "price")),
                                       (("Controls" if self.language == "en" else "Bedienung"), ("hud", "design", "hotkeys")),
                                       ("PoE2", ("campaign", "website"))):
             label = tk.Label(page_nav, text="\u2009".join(name.upper()), anchor="w", bd=0)
@@ -676,14 +702,17 @@ class SettingsDialogMixin:
                 return
             action_columns = columns
             single_row = columns == len(footer_buttons)
-            for col in range(len(footer_buttons)):
-                expanding = col == columns - 1 if single_row else col < columns
+            # On one row the save and feedback buttons keep to the right, the others to the left.
+            right = [button for button in footer_buttons if button in (hotkey_save, feedback_button)]
+            first_right = footer_buttons.index(right[0]) if right else columns - 1
+            for col in range(max(len(footer_buttons), 5)):
+                expanding = col == first_right if single_row else col < columns
                 footer.columnconfigure(col, weight=int(expanding),
                                        uniform="actions" if col < columns and not single_row else "")
             for i, button in enumerate(footer_buttons):
                 row, column = divmod(i, columns)
                 span = columns - column if button is feedback_button else 1
-                anchor = ("e" if button is feedback_button else "w") if single_row else "nsew"
+                anchor = ("e" if button in right else "w") if single_row else "nsew"
                 button.grid(row=row, column=column, columnspan=span, sticky=anchor, padx=px(4), pady=px(1))
 
         def arrange_footer(event):
@@ -709,9 +738,8 @@ class SettingsDialogMixin:
                                pady=row_gap)
                     entry.grid(row=row, column=column+1, sticky="ew", pady=row_gap)
                 keys.columnconfigure(3, weight=int(wide))
-                hotkey_hint.grid(row=hotkey_split, column=0, columnspan=columns, sticky="w", pady=(layout.px(6), 0))
-                hotkey_save.grid(row=hotkey_split + 1, column=0, columnspan=columns, sticky="e",
-                                 pady=(gap, row_gap))
+                hotkey_hint.grid(row=hotkey_split, column=0, columnspan=columns, sticky="w",
+                                 pady=(layout.px(6), row_gap))
             viewport.itemconfigure(sheet_window, width=max(1, width - px(4)))
             update_region()
         sheet.bind("<Configure>", update_region)
@@ -769,10 +797,6 @@ class SettingsDialogMixin:
 
         frame = settings_pages["hud"]
         arrangement = detail_group(lambda _: "In-game view layout" if self.language == "en" else "Anordnung der Spielansicht")
-        price_view = detail_group(
-            lambda _: "Price check view" if self.language == "en" else "Preis-Check-Ansicht",
-            explanation=("So sieht das Fenster aus, das der Preis-Check-Hotkey öffnet.",
-                         "How the window the price check hotkey opens looks."))
         arrangement_box = settings_dropdown(arrangement, width=24)
         arrangement_box.pack(fill="x")
         edge_controls = tk.Frame(arrangement)
@@ -837,32 +861,190 @@ class SettingsDialogMixin:
         switch(arrangement, variable=second_monitor,
                textvariable=caption(lambda _: "Second monitor mode" if self.language == "en" else "Zweitmonitor-Modus"),
                command=lambda: self.set_second_monitor_mode(second_monitor.get())).pack(fill="x", pady=row_gap)
+
+        # Everything about the price check has its own page (Fabi, 17.12.2026): the view, when its window closes
+        # and whether the HUD stays hidden.
+        frame = settings_pages["price"]
+        # The page sells the feature (Dom and Fabi, 19.12.2026): three steps with the hotkey right beside them, saved
+        # as soon as a key is pressed in its field, and the verdict view as the recommended one with its picture.
+        price_start = detail_group(lambda _: "How it works" if self.language == "en" else "So geht's")
+        price_start.columnconfigure(0, weight=1)
+        price_steps = tk.Frame(price_start)
+        price_steps.grid(row=0, column=0, sticky="new")
+        price_steps.columnconfigure(1, weight=1)
+        price_numbers, price_muted = [], []
+        item_key = self._allows_hotkey(ITEM_CHECK_ACTION)
+
+        def item_check_key(language):
+            return display_hotkey(self.keys.get(ITEM_CHECK_ACTION, ""), language == "en") if item_key else ""
+
+        steps = (
+            lambda language: "Point at an item in the game" if language == "en" else "Maus im Spiel auf ein Item legen",
+            lambda language: (f"Press {item_check_key(language) or 'the hotkey'}" if language == "en"
+                              else f"{item_check_key(language) or 'Den Hotkey'} drücken"),
+            lambda language: ("See the price, a selling suggestion and open affixes" if language == "en"
+                              else "Preis, Verkaufsvorschlag und freie Affixe sehen"),
+        )
+        for number, words in enumerate(steps, 1):
+            # Not "mark": that name is the brand image in the bar, painted in color_settings.
+            step_number = tk.Label(price_steps, text=str(number), width=2, anchor="center")
+            step_number.grid(row=number, column=0, sticky="w", pady=px(3))
+            price_numbers.append(step_number)
+            step = tk.Label(price_steps, anchor="w", justify="left", textvariable=caption(
+                lambda _, words=words: words(self.language)))
+            step.grid(row=number, column=1, sticky="ew", padx=(px(8), 0), pady=px(3))
+            step.bind("<Configure>", lambda event: event.widget.configure(
+                wraplength=event.width) if event.width > 1 else None)
+        price_key = price_key_text = None
+        if item_key:
+            price_box = tk.Frame(price_start)
+            price_box.grid(row=0, column=1, sticky="ne", padx=(px(16), 0))
+            price_key_label = tk.Label(price_box, anchor="w", textvariable=caption(
+                lambda _: "YOUR HOTKEY" if self.language == "en" else "DEIN HOTKEY"))
+            price_key_label.pack(fill="x")
+            price_key_text = tk.StringVar(dialog, item_check_key(self.language))
+            price_key = ttk.Entry(price_box, textvariable=price_key_text, width=11, justify="center")
+            price_key.pack(fill="x", pady=(px(4), px(4)))
+            plan_entries.append(price_key)
+            self._capture_hotkey(price_key)
+            price_key_hint = tk.Label(price_box, anchor="w", justify="left", wraplength=px(190), textvariable=caption(
+                lambda _: "Click the field and press the new key. It works right away, in the game too."
+                if self.language == "en" else
+                "Ins Feld klicken und die neue Taste drücken. Gilt sofort, auch im Spiel."))
+            price_key_hint.pack(fill="x")
+            price_muted.append(price_key_hint)
+            price_save = {"job": None}
+
+            def save_price_key():
+                # The key goes through the shortcuts page's own fields and check: a key already taken is refused
+                # there with its message, and the field shows the saved key again.
+                price_save["job"] = None
+                if not dialog.winfo_exists():
+                    return
+                wanted = price_key_text.get().strip()
+                if not wanted or wanted == item_check_key(self.language):
+                    return
+                fields = getattr(dialog, "hotkey_fields", None)
+                if not fields or ITEM_CHECK_ACTION not in fields:
+                    return
+                fields[ITEM_CHECK_ACTION].delete(0, "end")
+                fields[ITEM_CHECK_ACTION].insert(0, wanted)
+                self.save_hotkeys(fields)
+                saved = item_check_key(self.language)
+                if saved != wanted:
+                    fields[ITEM_CHECK_ACTION].delete(0, "end")
+                    fields[ITEM_CHECK_ACTION].insert(0, saved)
+                    price_key_text.set(saved)
+                update_labels()
+
+            def queue_price_key(*_):
+                if price_save["job"] is not None:
+                    dialog.after_cancel(price_save["job"])
+                price_save["job"] = dialog.after(250, save_price_key)
+
+            price_key_text.trace_add("write", queue_price_key)
+            # A key saved on the shortcuts page shows here, too.
+            frame.bind("<Map>", lambda _: price_key_text.set(item_check_key(self.language))
+                       if dialog.focus_get() is not price_key else None, add="+")
+            inline_button(price_box, command=lambda: select_page("hotkeys", staged=True), textvariable=caption(
+                lambda _: "All shortcuts" if self.language == "en" else "Alle Tastenkürzel")).pack(
+                    anchor="w", pady=(px(5), 0))
+        price_view = detail_group(
+            lambda _: "Price check view" if self.language == "en" else "Preis-Check-Ansicht",
+            explanation=("So sieht das Fenster aus, das der Preis-Check-Hotkey öffnet.",
+                         "How the window the price check hotkey opens looks."))
+        price_window = detail_group(lambda _: "Window" if self.language == "en" else "Fenster")
+        # Off unless switched on: Escape and × close the window (Fabi, 18.12.2026).
+        close_on_leave = tk.BooleanVar(dialog, self.prefs.get("item_check_close_on_leave", False) is True)
+        switch(price_window, variable=close_on_leave,
+               textvariable=caption(lambda _: "Close when clicking outside" if self.language == "en"
+                                    else "Beim Klick daneben schließen"),
+               descriptionvariable=caption(
+                   lambda _: "A click beside the window, for example back into the game, closes it. Without this, "
+                             "Escape and × close it." if self.language == "en" else
+                             "Ein Klick neben das Fenster, etwa zurück ins Spiel, schließt es. Ohne diese Option "
+                             "schließen Escape und ×."),
+               command=lambda: self.save_preferences(item_check_close_on_leave=close_on_leave.get())).pack(
+            fill="x", pady=row_gap)
         price_check_only = tk.BooleanVar(dialog, self.price_check_only)
-        switch(arrangement, variable=price_check_only,
+        switch(price_window, variable=price_check_only,
                textvariable=caption(lambda _: "Price check only (no HUD)" if self.language == "en"
                                     else "Nur Preis-Check (ohne HUD)"),
+               descriptionvariable=caption(
+                   lambda _: "The in-game view stays hidden; the hotkey still opens the price check."
+                   if self.language == "en" else
+                   "Die Spielansicht bleibt verborgen, der Hotkey öffnet weiter den Preis-Check."),
                command=lambda: self.set_price_check_only(price_check_only.get())).pack(fill="x", pady=row_gap)
+        frame = settings_pages["hud"]
 
         from poe2_price_views import view_choices, view_key
 
-        price_view_box = settings_dropdown(price_view, width=24)
+        price_view.columnconfigure(1, weight=1)
+        price_shot = tk.Label(price_view, bd=0)
+        try:
+            price_picture = tk.PhotoImage(master=dialog, file=str(BASE_DIR / "images" / "settings-price-verdict.png"))
+            if px(100) < 175:
+                price_picture = price_picture.subsample(2, 2)
+            price_shot.configure(image=price_picture)
+            price_shot.picture = price_picture
+            price_shot.grid(row=0, column=0, sticky="nw", padx=(0, px(14)), pady=(0, row_gap))
+        except tk.TclError:
+            pass
+        price_side = tk.Frame(price_view)
+        price_side.grid(row=0, column=1, sticky="new")
+        price_recommend = tk.Label(price_side, anchor="w", justify="left", textvariable=caption(
+            lambda _: "Recommended: Verdict" if self.language == "en" else "Empfohlen: Verdikt"))
+        price_recommend.pack(fill="x", pady=(0, px(4)))
+        price_view_box = settings_dropdown(price_side, width=24)
         price_view_box.pack(fill="x")
-        price_view_text = tk.Label(price_view, justify="left", anchor="w", textvariable=caption(
+        price_view_text = tk.Label(price_side, justify="left", anchor="w", textvariable=caption(
             lambda _: next(text for key, _, text in view_choices(self.language) if key == view_key(self))))
         price_view_text.pack(fill="x", pady=(px(5), row_gap))
         price_view_text.bind("<Configure>", lambda event: price_view_text.configure(
             wraplength=event.width) if event.width > 1 else None)
+        price_use = FlowRow(price_side, bg=self.theme.control, gap=px(7))
+
+        def recommended(key, name):
+            if key != PRICE_VIEW:
+                return name
+            return f"{name} (recommended)" if self.language == "en" else f"{name} (empfohlen)"
 
         def update_price_view_choices():
             choices = view_choices(self.language)
-            price_view_box.configure(values=[name for _, name, _ in choices])
+            price_view_box.configure(values=[recommended(key, name) for key, name, _ in choices])
             price_view_box.current([key for key, _, _ in choices].index(view_key(self)))
+            # Another view than the recommended one: one click brings the verdict back.
+            if view_key(self) == PRICE_VIEW:
+                price_use.pack_forget()
+            elif not price_use.winfo_manager():
+                price_use.pack(fill="x", pady=(px(4), 0))
+
+        def use_price_view(key):
+            self.save_preferences(item_check_view=key)
+            update_price_view_choices()
+            update_labels()
+
+        inline_button(price_use, command=lambda: use_price_view(PRICE_VIEW), textvariable=caption(
+            lambda _: "Use Verdict" if self.language == "en" else "Verdikt verwenden"))
 
         def select_price_view(_event):
             index = price_view_box.current()
             if index >= 0:
-                self.save_preferences(item_check_view=view_choices(self.language)[index][0])
-                update_labels()
+                use_price_view(view_choices(self.language)[index][0])
+
+        def paint_price_page(colors, family, heading_family):
+            sand = self.theme.primary_color
+            for step_number in price_numbers:
+                step_number.configure(fg=sand, font=(heading_family, -fpx(15), "bold"))
+            for label in price_muted:
+                label.configure(fg=colors.muted, font=(family, -fpx(12)))
+            price_recommend.configure(fg=sand, font=(family, -fpx(13), "bold"))
+            if price_key is not None:
+                price_key_label.configure(fg=colors.muted, font=(family, -fpx(11), "bold"))
+                price_key.configure(font=(heading_family, -fpx(22), "bold"))
+            for panel in (price_start, price_view, price_window):
+                dialog.nametowidget(str(panel.cget("labelwidget"))).configure(
+                    bg=colors.card, fg=colors.text, font=(heading_family, -fpx(15), "bold"), padx=px(11), pady=px(5))
 
         update_price_view_choices()
         price_view_box.bind("<<ComboboxSelected>>", select_price_view)
@@ -950,7 +1132,9 @@ class SettingsDialogMixin:
         frame = settings_pages["design"]
         display = detail_group("Anzeige")
         rect = self.native.display_bounds(guide.window) if self.native else layout._screen()
-        resolution = tk.Label(display, text=f"{rect[2]-rect[0]} × {rect[3]-rect[1]}   ·   {layout.dpi} DPI")
+        # Design C: screen size and DPI as two round chips, drawn again with every theme.
+        resolution = tk.Canvas(display, width=1, height=1, highlightthickness=0, bd=0)
+        resolution.chip_texts = (f"{rect[2]-rect[0]} × {rect[3]-rect[1]}", f"{layout.dpi} DPI")
         resolution.grid(row=0, columnspan=3, sticky="w", pady=(0, layout.px(4)))
 
         def dimension_ranges():
@@ -1123,25 +1307,33 @@ class SettingsDialogMixin:
 
         update_menu_choices()
         menu_choices.bind("<<ComboboxSelected>>", select_menu_background)
+        # An opaque ground for the whole HUD, for players whom the game behind it distracts (Fabi, 18.12.2026).
+        solid_ground = tk.BooleanVar(dialog, value=self.solid_hud_background)
+        switch(display, variable=solid_ground,
+               textvariable=caption(lambda _: "Opaque HUD background (for focus)" if self.language == "en"
+                                    else "Deckender HUD-Hintergrund (zum Konzentrieren)"),
+               command=lambda: self.set_solid_hud_background(solid_ground.get())).grid(
+                   row=len(sliders)+6, column=0, columnspan=3, sticky="ew", pady=row_gap)
         if experimental_options and self.can_mirror_background:
             shaped = tk.BooleanVar(dialog, self.prefs.get("linux_transparent", True) is True)
             switch(display, variable=shaped,
                    textvariable=caption(lambda _: "See-through background (after restart)" if self.language == "en"
                                         else "Durchsichtiger Hintergrund (nach Neustart)"),
                    command=lambda: self.set_mirrored_background(shaped.get())).grid(
-                       row=len(sliders)+6, column=0, columnspan=3, sticky="ew", pady=row_gap)
+                       row=len(sliders)+7, column=0, columnspan=3, sticky="ew", pady=row_gap)
         if first_steps:
             for widget in display.grid_slaves():
                 if widget is not red_green_control and int(widget.grid_info()["row"]) > len(sliders):
                     widget.grid_remove()
         overlay_display_widgets = tuple(widget for widget in display.grid_slaves()
-                                        if int(widget.grid_info()["row"]) in {1, 3, 4, len(sliders)+1, len(sliders)+5})
+                                        if int(widget.grid_info()["row"]) in {1, 3, 4, len(sliders)+1, len(sliders)+5,
+                                                                              len(sliders)+6})
         desktop_window_hint = tk.Label(
             display, justify="left", anchor="w", wraplength=layout.px(288), textvariable=caption(
                 lambda _: "Resize the window at its edges or corners. The window and cards are opaque."
                 if self.language == "en" else "Die Fenstergröße lässt sich an Kanten und Ecken ändern. "
                                               "Fenster und Kacheln sind deckend."))
-        desktop_window_hint.grid(row=len(sliders)+7, column=0, columnspan=3, sticky="ew", pady=(0, row_gap))
+        desktop_window_hint.grid(row=len(sliders)+8, column=0, columnspan=3, sticky="ew", pady=(0, row_gap))
         sync_hud_layout()
         display.columnconfigure(1, weight=1)
         themes = group(frame, "Themes")
@@ -1335,6 +1527,16 @@ class SettingsDialogMixin:
             switch(sections, variable=boss,
                    textvariable=caption("Boss-Guide in bekannten Boss-Gebieten automatisch öffnen"),
                    command=lambda: self.set_auto_boss(boss.get())).pack(fill="x", pady=(layout.px(5), row_gap))
+        map_tips = tk.BooleanVar(dialog, self.prefs.get("map_tip_frequency") != "off")
+        switch(sections, variable=map_tips,
+               textvariable=caption(lambda _: "Map tips in the hideout and town" if self.language == "en"
+                                    else "Map-Tipps im Versteck und in der Stadt"),
+               command=lambda: self.save_preferences(map_tip_frequency="often" if map_tips.get() else "off")).pack(
+                   fill="x", pady=row_gap)
+        # Tips hidden with their crossed-out eye, such as the Well helper (poe2_well_endgame_view), come back.
+        inline_button(sections, command=self.show_hidden_tips, textvariable=caption(
+            lambda _: "Show hidden tips again" if self.language == "en" else "Ausgeblendete Tipps wieder zeigen")).pack(
+                anchor="w", pady=row_gap)
 
         location = detail_group(lambda _: "Area detection" if self.language == "en" else "Gebietserkennung",
                                 not first_steps)
@@ -1716,6 +1918,8 @@ class SettingsDialogMixin:
                       textvariable=caption(lambda _: "Open welcome" if self.language == "en" else "Willkommen öffnen"))
         inline_button(welcome_actions, command=self.open_tutorial,
                       textvariable=caption(lambda _: "Open tutorial" if self.language == "en" else "Tutorial öffnen"))
+        inline_button(welcome_actions, command=self.open_news,
+                      textvariable=caption(lambda _: "What's new" if self.language == "en" else "Neuerungen öffnen"))
         frame = settings_pages["hotkeys"]
         keys = detail_group("Hotkeys")
         fields = {}
@@ -1749,8 +1953,9 @@ class SettingsDialogMixin:
             return f"{example}\n{advice}"
 
         hotkey_hint = tk.Label(keys, textvariable=caption(hotkey_help), anchor="w", justify="left")
-        hotkey_save = inline_button(keys, "primary", textvariable=caption("Hotkeys speichern"),
-                                    command=lambda: self.save_hotkeys(fields))
+        dialog.hotkey_fields = fields
+        hotkey_save = plan_button(footer, "selected", "bar", bold=True, padding=(px(14), px(5)),
+                                  textvariable=caption("Hotkeys speichern"), command=lambda: self.save_hotkeys(fields))
         reference_button(
             frame, ("PoE-2-Tastenbelegung", "PoE 2 key bindings"),
             lambda: open_reference("shortcuts", subcategory="game"),
@@ -1762,7 +1967,8 @@ class SettingsDialogMixin:
         footer_buttons.append(plan_button(footer, "plain", "bar", textvariable=caption(
             lambda _: "Reset settings" if self.language == "en" else "Einstellungen zurücksetzen"),
             command=self.reset_options, padding=(px(12), px(5))))
-        feedback_button = plan_button(footer, "primary", "bar", bold=True, command=self.open_feedback,
+        # The Buildschmiede's blue instead of white (Fabi, 18.12.2026).
+        feedback_button = plan_button(footer, "selected", "bar", bold=True, command=self.open_feedback,
                                       padding=(px(14), px(5)),
                                       textvariable=caption(lambda _: "Send feedback ↗" if self.language == "en"
                                                            else "Feedback geben ↗"))
@@ -1776,7 +1982,7 @@ class SettingsDialogMixin:
                 if isinstance(child, BrassSlider):
                     child.apply_theme(theme._replace(panel=surface))
                 if isinstance(child, (tk.Label, tk.LabelFrame, tk.Radiobutton, tk.Checkbutton, tk.Scale, tk.Button)):
-                    child.configure(bg=child_surface, fg=theme.text, font=(family, -px(40 / 3)))
+                    child.configure(bg=child_surface, fg=theme.text, font=(family, -fpx(40 / 3)))
                 if isinstance(child, SettingsSwitch):
                     child.apply_theme(theme, family)
                 elif isinstance(child, tk.Frame):
@@ -1788,19 +1994,19 @@ class SettingsDialogMixin:
                     edge = plan["looks"].edge_soft(colors.card)
                     child.configure(bd=0, relief="flat", highlightthickness=1,
                                     highlightbackground=edge, highlightcolor=edge, padx=px(14), pady=px(9))
-                    card_corners(child, colors.card, edge, surface, plan["looks"].px(8), corner_images)
+                    card_corners(child, colors.card, edge, surface, plan["looks"].px(CARD_RADIUS), corner_images)
                 if isinstance(child, tk.Button):
                     child.configure(relief="flat", bd=0, bg=theme.control, highlightthickness=1,
                                     highlightbackground=theme.edge, highlightcolor=theme.accent, takefocus=True)
                 if isinstance(child, (tk.Button, tk.Checkbutton)):
-                    child.configure(activebackground=theme.active, activeforeground=theme.text)
+                    child.configure(activebackground=theme.signal_hover, activeforeground=theme.text)
                 if isinstance(child, (tk.Checkbutton, tk.Radiobutton)):
                     child.configure(selectcolor=PREVIEW_BG)
                 if isinstance(child, (ttk.Checkbutton, ttk.Radiobutton)):
                     child.bind("<ButtonPress-1>", press_toggle)
                 if type(child) is tk.Entry:
                     child.configure(bg=theme.field_color,
-                                    fg=theme.text, insertbackground=theme.text, font=(family, -px(40 / 3)),
+                                    fg=theme.text, insertbackground=theme.text, font=(family, -fpx(40 / 3)),
                                     relief="flat", bd=0, highlightthickness=1,
                                     highlightbackground=theme.edge, highlightcolor=theme.accent)
                 style_panel(child, child_surface, family)
@@ -1829,12 +2035,12 @@ class SettingsDialogMixin:
             for item in plan_buttons:
                 dress_button(*item)
             for box in dropdown_boxes:
-                box.configure(style=looks.combobox(surface), font=(family, -px(40 / 3)))
+                box.configure(style=looks.combobox(surface), font=(family, -fpx(40 / 3)))
                 looks.dropdown(box, size=10)
             entry_style = "Settings." + looks.entry(surface)
             style.configure(entry_style, padding=(px(6), px(3)))
             for entry in plan_entries:
-                entry.configure(style=entry_style, font=(family, -px(40 / 3)))
+                entry.configure(style=entry_style, font=(family, -fpx(40 / 3)))
             scroll.configure(style=looks.scrollbar(shell))
             nav_scroll.configure(style=looks.scrollbar(rail))
             style.configure("Settings.Vertical.TScrollbar", troughcolor=surface, background=colors.field,
@@ -1845,24 +2051,39 @@ class SettingsDialogMixin:
             for line in (bar_line, footer_line):
                 line.configure(bg=card_edge)
             mark.configure(bg=top)
-            title.configure(bg=top, fg=colors.accent, font=(heading_family, -px(52 / 3), "bold"))
+            title.configure(bg=top, fg=colors.accent, font=(heading_family, -fpx(52 / 3), "bold"))
             # A plain line under the bar, as in the Build Import Interface.
             trim.pack_forget()
-            port.configure(bg=top, fg=muted, font=(family, -px(12)))
+            port.configure(bg=top, fg=muted, font=(family, -fpx(12)))
             footer.configure(bg=top, highlightthickness=0)
             sheet.configure(bg=shell)
             viewport.configure(bg=shell)
             manual_panel.configure(bg=surface)
-            swatches.configure(bg=surface)
+            # Design C: the theme's three colours as round discs.
+            swatches.configure(bg=surface, height=px(22))
             swatches.delete("all")
             swatch = theme.edge if treatment == CLASSIC else theme.accent
-            for i, shade in enumerate((theme.panel, swatch, theme.text)):
-                x = i * px(25)
-                swatches.create_rectangle(x+1, 1, x+px(22), px(16), fill=shade, outline=card_edge)
+            swatches.discs = [disc(swatches, px(21), shade, card_edge) for shade in (theme.panel, swatch, theme.text)]
+            for i, image in enumerate(swatches.discs):
+                swatches.create_image(i * px(25) + 1, 0, image=image, anchor="nw")
+            resolution.configure(bg=surface)
+            resolution.delete("all")
+            chip_font = (family, -fpx(12))
+            measure = tkfont.Font(root=resolution, font=chip_font)
+            x, height = 0, measure.metrics("linespace") + px(6)
+            resolution.chips = []
+            for text in resolution.chip_texts:
+                width = measure.measure(text) + px(16)
+                image = pill_image(resolution, width, height, mix_color(surface, theme.text, .1))
+                resolution.chips.append(image)
+                resolution.create_image(x, 0, image=image, anchor="nw")
+                resolution.create_text(x + width / 2, height / 2, text=text, font=chip_font, fill=muted)
+                x += width + px(6)
+            resolution.configure(width=x, height=height)
             style_panel(sheet, shell, family)
             experience_description.configure(fg=muted)
             for toggle in (welcome_toggle, tutorial_toggle):
-                toggle.description.configure(fg=muted, font=(family, -px(12)))
+                toggle.description.configure(fg=muted, font=(family, -fpx(12)))
             focus_hint.configure(fg=muted)
             settings_body.configure(bg=shell)
             pane.configure(bg=shell)
@@ -1874,16 +2095,16 @@ class SettingsDialogMixin:
             nav_divider.configure(bg=rail_line)
             status_rule.configure(bg=rail_line)
             nav_status.configure(bg=rail)
-            status_version.configure(bg=rail, fg=muted, font=(family, -px(11)))
+            status_version.configure(bg=rail, fg=muted, font=(family, -fpx(11)))
             update_button.status_icon = hud_icon(update_button, "refresh", px(14), colors.accent)
             update_button.configure(image=update_button.status_icon)
-            nav_hint.configure(bg=surface, fg=colors.text, highlightbackground=card_edge, font=(family, -px(13)))
+            nav_hint.configure(bg=surface, fg=colors.text, highlightbackground=card_edge, font=(family, -fpx(13)))
             page_heading.configure(bg=shell)
-            page_title.configure(bg=shell, font=(heading_family, -px(25), "bold"),
+            page_title.configure(bg=shell, font=(heading_family, -fpx(25), "bold"),
                                  fg=colors.text if treatment.motif == CHRISTMAS_MOTIF else colors.accent)
-            page_subtitle.configure(bg=shell, fg=muted, font=(family, -px(12)))
+            page_subtitle.configure(bg=shell, fg=muted, font=(family, -fpx(12)))
             for label in section_labels:
-                label.configure(bg=rail, fg=mix_color(muted, rail, 0.25), font=(family, -px(10), "bold"))
+                label.configure(bg=rail, fg=mix_color(muted, rail, 0.25), font=(family, -fpx(10), "bold"))
             field_edge = looks.edge_soft(theme.field_color)
             settings_search.on_ring = lambda color: card_corners(
                 settings_search.search_box, theme.field_color, color, shell, px(7), corner_images)
@@ -1894,11 +2115,12 @@ class SettingsDialogMixin:
                 button.configure(image=button.reference_icon)
             place_game_settings_link()
             style_page_buttons()
+            paint_price_page(colors, family, heading_family)
             for panel in (experience, arrangement, hud_controls, search_controls, quick_controls, display, themes, font_panel, language_card, mode_box,
                           campaign_display, checklist, sections, interaction, location, collapse, website, clips, level_box,
                           startup, keys):
                 dialog.nametowidget(str(panel.cget("labelwidget"))).configure(
-                    bg=surface, fg=colors.text, font=(heading_family, -px(15), "bold"), padx=px(11), pady=px(5))
+                    bg=surface, fg=colors.text, font=(heading_family, -fpx(15), "bold"), padx=px(11), pady=px(5))
             queue_fit()
             if event is not None:
                 arrange_actions(footer.winfo_width())

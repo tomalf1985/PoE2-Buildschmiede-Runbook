@@ -11,7 +11,7 @@ from urllib.parse import quote
 from poe2_build_art import build_icon
 from poe2_language import display_label
 from poe2_market import (
-    FALLBACK_LEAGUES, MARKET_ICONS, PAGE_SIZE as MARKET_PAGE_SIZE, MARKET_START_TYPES, MARKET_TYPES, MARKET_UNITS,
+    FALLBACK_LEAGUES, MARKET_ICONS, PAGE_SIZE as MARKET_PAGE_SIZE, MARKET_TYPES, MARKET_UNITS,
     MarketLeague, MarketState, format_price, market_active_league, market_art, market_league_matrix,
     market_league_options, market_rows, market_unit_art, market_url,
 )
@@ -19,6 +19,7 @@ from poe2_market_history_ui import open_market_history, render_row_trend, row_se
 from poe2_overlay_controls import FlowRow
 from poe2_overlay_lookup import QUERY_LIMIT, catalogue_entries, lexicon_terms_and_items, search_text
 from poe2_overlay_theme_art import mix_color
+from poe2_round_art import PILL_RADIUS, disc_icon, pill_image
 
 
 class MarketViewMixin:
@@ -26,7 +27,11 @@ class MarketViewMixin:
 
     def _open_market_item_check(self, item_text=None):
         from poe2_item_actions_ui import open_trade_dialog
+        from poe2_map_tips_ui import remember_waystone
 
+        if item_text:
+            # A copied Waystone tells the map card the tier of the next map (Fabi, 18.12.2026).
+            remember_waystone(self.app, item_text)
         open_trade_dialog(self.window, self.theme, self.display_language, self.layout.px, self.app,
                           item_text=item_text)
 
@@ -34,19 +39,19 @@ class MarketViewMixin:
         return ("Check item" if language == "en" else "Item prüfen", "lookup", None, self._open_market_item_check)
 
     def _market_tiles(self, language, *, start=False):
-        for market in MARKET_START_TYPES if start else MARKET_TYPES:
+        # The start page shows every category, so it needs no "Alle Kategorien" tile (Fabi, 18.12.2026, L48).
+        for market in MARKET_TYPES:
             label = display_label(MARKET_TYPES[market], language)
             if start and market == "Fragments":
                 label = "Endgame"
             elif start and market == "LineageSupportGems" and language == "de":
                 label = "Abstammung"
+            elif start and market == "PrecursorTablets":
+                label = "Tafeln" if language == "de" else "Tablets"
             yield (label, MARKET_ICONS[market], None,
                    lambda market=market: self._set_lookup("market", subcategory=market),
                    None, f"topics/market/{market}")
-        if start:
-            yield ("All categories" if language == "en" else "Alle Kategorien", "detailed", None,
-                   lambda: self._set_lookup("market"))
-        elif self.desktop_mode and self.allows("endgame"):
+        if not start and self.desktop_mode and self.allows("endgame"):
             yield self._market_item_check_tile(language)
 
     def _market_view(self, *, online, refresh=False):
@@ -110,14 +115,16 @@ class MarketViewMixin:
 
     def _market_choice_colors(self, selected):
         theme = self.theme
+        # Colour direction B (Fabi, 18.12.2026): no frame, the chosen pill in the theme's active colour.
         if selected:
-            return theme.active, theme.accent, theme.accent
-        return theme.control, mix_color(theme.edge, theme.text, .10), theme.text
+            return theme.active, theme.active, theme.text
+        return theme.control, theme.control, theme.text
 
     def _market_choice(self, parent, label, action, selected=False):
         theme, px = self.theme, self.layout.px
         fill, border, text = self._market_choice_colors(selected)
-        surface = self.card_shell(parent, fill=fill, border=border, radius=px(4), inset=px(2))
+        # Design C: league and currency choices are round pills.
+        surface = self.card_shell(parent, fill=fill, border=border, radius=px(PILL_RADIUS + 2), inset=px(2))
         button = self.small_button(surface.body, label, action)
         button.configure(bg=surface.fill, fg=text, activebackground=surface.fill,
                          activeforeground=theme.accent, highlightthickness=0, padx=px(4), pady=px(3),
@@ -171,9 +178,13 @@ class MarketViewMixin:
                 button.bind("<Configure>", fit_label)
                 tile = button.market_surface
                 badge_color = mix_color(theme.control, tint, .42)
-                badge = tk.Label(tile.body, text=mode, bg=self._card_surface(badge_color), fg=theme.text,
-                                 font=self.ui_font(7, "bold"), padx=px(3), pady=px(1), cursor="hand2")
-                badge.card_backdrop_color = badge_color
+                font = self.ui_font(7, "bold")
+                # A round chip: its capsule is a picture behind the text.
+                pill = pill_image(tile.body, font.measure(mode) + 2 * px(5), font.metrics("linespace") + 2 * px(1),
+                                  self._card_surface(badge_color))
+                badge = tk.Label(tile.body, text=mode, image=pill, compound="center", bg=tile.fill, fg=theme.text,
+                                 font=font, padx=0, pady=0, bd=0, cursor="hand2")
+                badge.pill = pill
                 badge.pack(side="left", padx=(px(3), 0))
                 badge.bind("<ButtonRelease-1>", lambda _, button=button: button.invoke())
                 tile.grid(row=row, column=column, sticky="nsew", padx=px(2), pady=px(2))
@@ -274,7 +285,13 @@ class MarketViewMixin:
             unit_controls.append(button)
             unit_tiles[unit] = button
 
-        full = max(unit_font.measure(button.cget("text")) for button in unit_controls) + unit_icon_size + px(17)
+        # The sign comes beside the name only where the whole button fits: measured with the sign, plus the round
+        # pill's inset on both sides.
+        for button in unit_controls:
+            button.configure(compound="left")
+        full = max(button.winfo_reqwidth() for button in unit_controls) + 2 * px(2) + px(2)
+        for button in unit_controls:
+            button.configure(compound="none")
 
         def fit_unit_labels(event):
             count = len(unit_controls)
@@ -393,14 +410,17 @@ class MarketViewMixin:
         update_results(state)
 
     def _render_market_reference_rates(self, parent, rates, language):
+        # Only the exchange factors, without the word "Richtkurs", in larger bold figures: so "Alle Items zeigen" fits
+        # beside them (Fabi, 18.12.2026: "Hier verschwenden wir zu viel Platz").
         px, theme = self.layout.px, self.theme
         line = FlowRow(parent, bg=self.hud_bg, gap=px(4))
-        ink = mix_color(theme.text, self.hud_bg, .18)
-        title = "Reference rate" if language == "en" else "Richtkurs"
-        size = self._icon_pixels(15)
-        prefixes = (f"{title} · ", "≈ ", "· ", "· ")
+        line.market_rates = True
+        ink = mix_color(theme.text, self.hud_bg, .08)
+        size = self._icon_pixels(16)
+        font = self.ui_font(10, "bold")
+        prefixes = ("", "≈ ", "· ", "· ")
         for prefix, (unit, value) in zip(prefixes, ((self.market_unit, 1), *rates)):
-            cell = tk.Label(line, text=prefix + format_price(value, language, unit), font=self.ui_font(9),
+            cell = tk.Label(line, text=prefix + format_price(value, language, unit), font=font,
                             bg=self.hud_bg, fg=ink, compound="right", padx=px(2), pady=px(1), anchor="w")
             cell.image = build_icon(cell, market_unit_art(unit), size)
             if cell.image:
@@ -492,15 +512,17 @@ class MarketViewMixin:
         # A graph column only when one row of the page has a line, then for every row so the prices stay aligned.
         show_trends = any(len(series) >= 2 for series in trends.values())
         trend_actions = []
-        quotes = self._market_panel(parent) if page_rows else None
         lexicon_links = self.lookup_category_available("lexicon")
-        if quotes is not None:
-            quotes.pack(fill="x")
+        list_frame = tk.Frame(parent, bg=parent.cget("bg"))
+        if page_rows:
+            list_frame.pack(fill="x")
         for index, item in enumerate(page_rows):
-            if index:
-                tk.Frame(quotes.body, bg=self._card_border(theme.edge) or quotes.fill, height=px(1)).pack(fill="x")
+            # Design C: every price is a round card of its own.
+            quotes = self.card_shell(list_frame, fill=theme.control, border=theme.edge, radius=px(12), inset=px(3))
+            quotes.pack(fill="x", pady=(0, px(4)))
             row = tk.Frame(quotes.body, bg=quotes.fill)
             row.pack(fill="x", pady=px(1))
+            row.market_card = quotes
             label = item.label(language)
             if self.favorites_visible:
                 self.favorite_button(row, ("market", self.market_type, item.id), label).pack(side="left")
@@ -518,12 +540,17 @@ class MarketViewMixin:
                     trend_actions.append((chart, hint))
             artwork = tk.Label(row, bg=quotes.fill, bd=0)
             icon_size = self._icon_pixels(24)
-            artwork.image = build_icon(artwork, market_art(item), icon_size)
+            # The item's picture sits in a dark disc with a thin gold ring.
+            ground, edge = mix_color(theme.control, "#000000", .3), mix_color(theme.control, theme.accent, .4)
+            artwork.image = disc_icon(artwork, self._icon_pixels(30), art=market_art(item), ground=ground, edge=edge) \
+                if build_icon(artwork, market_art(item), icon_size) else None
             if artwork.image:
                 artwork.configure(image=artwork.image)
             else:
-                self._set_hud_icon(artwork, MARKET_ICONS[self.market_type], icon_size, theme.accent,
-                                   artwork=f"topics/market/{self.market_type}")
+                fallback = MARKET_ICONS[self.market_type]
+                artwork.image = disc_icon(artwork, self._icon_pixels(30), art=f"topics/market/{self.market_type}",
+                                          glyph=fallback, color=theme.accent, ground=ground, edge=edge)
+                artwork.configure(image=artwork.image)
             artwork.pack(side="left", padx=(px(2), px(4)))
             if lexicon_links:
                 self._market_name_link(row, label, item, quotes.fill)

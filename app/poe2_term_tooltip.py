@@ -250,9 +250,12 @@ def tooltip_terms(lexicon, language, *, include_ids=False):
     titles, catalogue_aliases, published_aliases, forms = [], [], [], []
     exact = {}
     ignored = AMBIGUOUS_NAMES["*"] | (set() if language == "en" else AMBIGUOUS_NAMES["de"])
+    map_names = []
     for ident, entry in (lexicon or {}).items():
         # Map and boss names (Forge, Port, Spring) are ordinary words; they link only through their own entries.
+        # Inside such a name no part shows a tooltip either: "Divine Heights" is no Divine Orb.
         if entry.get("section") == "maps":
+            map_names.extend((entry.get("title") or {}).values())
             continue
         article = _article(entry, language)
         if not article:
@@ -288,7 +291,8 @@ def tooltip_terms(lexicon, language, *, include_ids=False):
         if capitalised or source in CAPITALISED_ONLY:
             exact[key] = {spelling[:1].upper() + spelling[1:]}
     terms = dict(index)
-    phrases = (*map(term_key, BLOCKED_PHRASES), *map(_bare, _area_names())) if terms else ()
+    phrases = dict.fromkeys((*map(term_key, BLOCKED_PHRASES), *map(_bare, _area_names()),
+                             *map(_bare, map_names))) if terms else ()
     for key in phrases:
         if key not in terms and any(term_matches(key, terms)):
             index[key] = None
@@ -401,8 +405,10 @@ class TermTooltips:
         key = term_key(phrase)
         article = self._article_by_id(term_refs.get(key)) or index.get(key)
         if article:
+            from poe2_prose import term_art
+
             title, summary, ident = article
-            return title, summary, ident, tooltip_art_ref(self.lexicon[ident])
+            return title, summary, ident, term_art(self.lexicon[ident])
         return None
 
     def spans(self, text, term_refs=None):
@@ -504,6 +510,40 @@ class TermTooltips:
         text.append(value[cursor:])
         return "".join(text), moved
 
+    def target_art(self, target):
+        """The picture of a gem, passive or glossary term a text marks, or "" (also the small sign before the word in
+        a build guide's text)."""
+        kind, ident = target
+        if kind == "gem":
+            return tooltip_art_ref(gem_record(ident) or {})
+        if kind == "node":
+            return tooltip_art_ref({}, node_id=ident)
+        if kind == "term":
+            from poe2_prose import term_art
+
+            # A league mechanic without a picture of its own shows its Atlas picture (Breach, 19.12.2026).
+            return term_art((self.app.website_lexicon() or {}).get(ident, {}))
+        return ""
+
+    def title_color(self, target):
+        """The ink of a tooltip's title: a glossary term in its colour as the HUD's texts show it (a league mechanic in
+        its league's accent, Breach pink), a gem in its gem colour; None keeps the theme's."""
+        if not isinstance(target, tuple) or len(target) != 2:
+            return None
+        kind, ident = target
+        try:
+            if kind == "term":
+                from poe2_prose import term_color
+
+                return term_color((self.app.website_lexicon() or {}).get(ident, {}))
+            if kind == "gem" and gem_record(ident):
+                from poe2_overlay_base import LEXICON_ROLE_COLORS
+
+                return LEXICON_ROLE_COLORS["support" if ident in catalogue()["supports"] else "gem"]
+        except (AttributeError, KeyError, TypeError, ValueError):
+            return None
+        return None
+
     def build_lexicon_entry(self, target):
         kind, ident = target
         language = self.app.language
@@ -595,7 +635,8 @@ class TermTooltips:
                 continue
             cx, cy = x - canvas.winfo_rootx(), y - canvas.winfo_rooty()
             if 0 <= cx < canvas.winfo_width() and 0 <= cy < canvas.winfo_height():
-                viewport = guide.route_canvas
+                # A canvas in another scrolled view names it, such as the Atlas tree in the Endgame reader.
+                viewport = getattr(canvas, "detail_viewport", None) or guide.route_canvas
                 if details or str(canvas).startswith(str(viewport) + "."):
                     vx, vy = x - viewport.winfo_rootx(), y - viewport.winfo_rooty()
                     if not (0 <= vx < viewport.winfo_width() and 0 <= vy < viewport.winfo_height()):
@@ -727,7 +768,10 @@ class TermTooltips:
         frame.pack(fill="both", expand=True)
         window.title_label = tk.Label(frame, anchor="w", justify="left", compound="left")
         window.title_label.pack(anchor="w")
-        window.body_label = tk.Label(frame, anchor="w", justify="left")
+        from poe2_prose import ProseLabel
+
+        # The text in the term look of the HUD: terms in their colour with their small picture (Fabi, 19.12.2026).
+        window.body_label = ProseLabel(frame)
         window.action_label = tk.Label(frame, anchor="w")
         window.frame = frame
         window.card = None
@@ -753,26 +797,32 @@ class TermTooltips:
             self.window = self._build()
         window = self.window
         if target and not icon_ref:
-            kind, ident = target
-            if kind == "gem":
-                icon_ref = tooltip_art_ref(gem_record(ident) or {})
-            elif kind == "node":
-                icon_ref = tooltip_art_ref({}, node_id=ident)
-            elif kind == "term":
-                icon_ref = tooltip_art_ref((app.website_lexicon() or {}).get(ident, {}))
-        card = self.card_for(entry[4] if len(entry) > 4 else target)
+            icon_ref = self.target_art(target)
+        source = entry[4] if len(entry) > 4 else target
         if window.card is not None:
             window.card.destroy()
             window.card = None
+        if hasattr(source, "build_card"):
+            # A card the source draws itself in the game's look, such as a node of the Atlas tree.
+            from poe2_item_frame import CARD
+
+            window.frame.pack_forget()
+            window.configure(bg=CARD["border"], padx=1, pady=1)
+            window.card = source.build_card(window, app.current.layout.px, app.theme_font())
+            window.card.pack(fill="both", expand=True)
+            window.link_target = None
+            self._place(window, x, y, anchor, ())
+            return
+        card = self.card_for(source)
         if card:
             window.frame.pack_forget()
             self._fill_card(window, card, icon_ref, link)
         else:
             window.frame.pack(fill="both", expand=True)
-            self._fill_plain(window, title, summary, icon_ref, link)
+            self._fill_plain(window, title, summary, icon_ref, link, source)
         self._place(window, x, y, anchor, link)
 
-    def _fill_plain(self, window, title, summary, icon_ref, link):
+    def _fill_plain(self, window, title, summary, icon_ref, link, source=None):
         app = self.app
         layout = app.current.layout
         theme = app.theme
@@ -780,15 +830,23 @@ class TermTooltips:
         window.configure(bg=theme.edge, padx=1, pady=1)
         window.frame.configure(bg=theme.control)
         window.icon = build_icon(window, icon_ref, layout.px(26)) if icon_ref else None
-        window.title_label.configure(text=title, bg=theme.control, fg=theme.accent,
+        window.title_label.configure(text=title, bg=theme.control, fg=self.title_color(source) or theme.accent,
                                      image=window.icon or "", padx=layout.px(3) if window.icon else 0,
                                      wraplength=layout.px(MAX_WIDTH - (30 if window.icon else 0)),
                                      font=(app.theme_font(heading=True), 10, "bold"))
         article = bool(link and link[0][0] in ("gem", "term", "node", "item"))
         navigation = bool(link and not article)
+        if navigation:
+            markup = None
+        else:
+            from poe2_prose import prose
+
+            # The title's picture stands there already; the text shows each other one once.
+            seen = (icon_ref,) if icon_ref and window.icon else ()
+            markup = lambda value: prose(value, self.term_entries, seen=seen)  # noqa: E731
         window.body_label.configure(text=summary, bg=theme.control, fg=theme.accent if navigation else theme.text,
                                     font=(family, 10, "underline") if navigation else (family, 10),
-                                    wraplength=layout.px(MAX_WIDTH))
+                                    wraplength=layout.px(MAX_WIDTH), markup=markup)
         if summary:
             window.body_label.pack(anchor="w", pady=(layout.px(3), 0), after=window.title_label)
         else:

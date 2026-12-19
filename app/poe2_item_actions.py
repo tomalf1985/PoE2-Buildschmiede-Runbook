@@ -11,14 +11,18 @@ import base64
 import gzip
 from http.client import HTTPSConnection, HTTPException
 import json
+import logging
 from math import ceil, isfinite
 from pathlib import Path
 import re
+import tempfile
 from threading import Lock, Thread
+import time
 from time import monotonic, sleep
 from urllib.parse import quote, urlencode
 
 from poe2_affix_catalog import AffixFilters, profile_keys
+from poe2_affinities import affinity_of_line, is_affinity_stat
 from poe2_build_items import (NUMBERS, RANGE, RARITY_HEADER, RUNE_LINE, SECTIONS, SOCKET_LINE,
                               _gear_data, _items, _parsed_source, _socketed_lines, canonical_base, game_base, imported_runes,
                               item_card)
@@ -61,6 +65,7 @@ MAX_OFFER_IDS = 100
 # Exalted listing on 13.12.2026 while 1 Chaos was worth about four Exalted Orbs, so a second search for Exalted and
 # Divine prices brings the listings GGG ranks too far back. A search that returns at most two pages is read whole.
 RANKED_EXTRA = "exalted_divine"
+RANKED_CURRENCIES = ("Exalted Orb", "Divine Orb")
 RANKED_WHOLE = 2 * OFFER_PAGE_SIZE
 # Search IDs are base64 text since 1.0 (H4sI…), listing IDs 64 hex digits.
 TRADE_SEARCH_ID = re.compile(r"[A-Za-z0-9+/=_-]{1,2048}")
@@ -68,13 +73,22 @@ TRADE_LISTED = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z")
 TRADE_LISTING_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
 # Longest pause before a request that GGG's limits still allow; a longer one answers "busy".
 TRADE_WAIT = 2.0
-# Share of each GGG limit the Runbook uses. Four fifths, Fabi's choice of 13.12.2026: a check over all currencies
-# costs two searches, so 24 of GGG's 30 searches in five minutes allow 12 checks and leave 6 for the trade site in
-# the browser. GGG's answers count the browser's searches too, and a window GGG counted full is waited out, which
-# keeps its penalties (30 minutes for 30 searches in 5 minutes) away.
-TRADE_BUDGET = 0.8
+# Share of each GGG limit the Runbook uses: all of it, as Exiled Exchange 2 does, so players run into the limit less
+# often (Fabi, 19.12.2026; four fifths since 13.12.2026 before). A check costs one search, two only where GGG's order
+# over all currencies hid every Exalted and Divine listing (RANKED_EXTRA). GGG's answers count the browser's searches
+# too, and a window GGG counted full is waited out, which keeps its penalties (30 minutes for 30 searches in 5
+# minutes) away.
+TRADE_BUDGET = 1.0
+# While a research script of tools/trade_recherche.py asks GGG on this computer (its lock file is fresh), the Runbook
+# keeps to four fifths again and the script to the fifth left, so both together stay within every rule.
+TRADE_SHARED_BUDGET = 0.8
+TRADE_RESEARCH_LOCK = Path(tempfile.gettempdir()) / "buildschmiede-trade-recherche.lock"
+# A research lock nobody touched for this long belongs to a script that is gone.
+TRADE_RESEARCH_STALE = 15 * 60
 # Added to every window: GGG counts a request when it arrives, a little after it left here.
 TRADE_LATENCY = 1.0
+# One line per Trade request in the Runbook's log: what it was for and what GGG counted (18.12.2026).
+TRADE_LOG = logging.getLogger("poe2.trade")
 # Pause after a failed answer without Retry-After: 401/403 can mean a block, 5xx maintenance or overload.
 TRADE_BACKOFF = {401: 300, 403: 300}
 TRADE_SERVER_BACKOFF = 60
@@ -94,6 +108,10 @@ TRADE_STATS = Path(__file__).with_name("poe2_trade_stats.json.gz")
 # GGG's German Trade texts under the same ids (tools/import_trade_stats.py --language de).
 TRADE_STATS_DE = Path(__file__).with_name("poe2_trade_stats_de.json.gz")
 RARITIES = {"normal": "Normal", "magic": "Magic", "rare": "Rare", "unique": "Unique", "relic": "Relic"}
+# Advanced item text marks a modifier the game does not scale (ClientStrings DescriptionLabelFixedValueStat): "86(50-100)%
+# increased effect of Socketed Augment Items — Unscalable Value" on Darkness Enthroned (Fabi, 18.12.2026). GGG's
+# Trade lists the stat without it.
+FIXED_VALUE = re.compile(r"\s*[—–-]\s*(?:Unscalable Value|Nicht skalierbarer Wert)\s*$")
 GAME_TAG = re.compile(r" (?P<tag>\((?:implicit|enchant|rune|fractured|crafted|desecrated|mutated)\))$")
 NUMERIC = re.compile(r"[+-]?\d+(?:\.\d+)?")
 LOCAL_NUMBER = re.compile(r"[+-]?\d+(?:[.,]\d+)?")
@@ -117,6 +135,14 @@ TRADE_CATEGORY = {
 ENDGAME_CATEGORY = {"tablet": "map.tablet", "waystone": "map.waystone", "relic": "sanctum.relic", "barya": "map.barya"}
 # Categories whose search starts on the item's own base rather than on every base of its class.
 OWN_BASE_FIRST = frozenset({"map.tablet", "map.waystone", "map.barya"})
+# Normal and magic items sell by their base and item level (Fabi, 17.12.2026: a normal Greatsword read 1 Regal Orb
+# among all Two Hand Swords and 8 Exalted Orbs among Greatswords): their search starts on their own base, as a
+# unique's does, and gear compares with listings of at least its own item level.
+BASE_RARITIES = frozenset({"normal", "magic"})
+BASE_LEVEL_CLASSES = ("armour.", "weapon.", "accessory.")
+# Classes whose base sets what a normal or magic item can become: gear, jewels, flasks and charms. A relic sells by
+# its Sanctum stats whatever its shape.
+BASE_FIRST_CLASSES = (*BASE_LEVEL_CLASSES, "jewel", "flask.")
 MARKET_CLASS_NAMES = {
     "accessory.amulet": ("Amulette", "amulets"), "accessory.belt": ("Gürtel", "belts"),
     "accessory.ring": ("Ringe", "rings"), "armour.chest": ("Körperrüstungen", "body armours"),
@@ -253,6 +279,34 @@ def _known_english_stat(line, patterns):
     return re.sub(r"\+?#", substitute, template)
 
 
+def _flavour_lines(raw, card):
+    """Numbers of the lines of a unique's flavour text in advanced item text. There every modifier stands under its
+    "{ … Modifier }" header; a later block without one, without captions, tags or states is the quote ("Kulemak sat
+    triumphant, raising the crown." on Darkness Enthroned, Fabi 18.12.2026) and no modifier to search for."""
+    if card.rarity not in ("unique", "relic"):
+        return set()
+    blocks, block = [], []
+    for number, line in enumerate(raw.splitlines()):
+        if line.strip().startswith("--"):
+            blocks.append(block)
+            block = []
+        else:
+            block.append((number, line.strip()))
+    blocks.append(block)
+    headed = [any(ADVANCED_HEADER.match(line) for _, line in rows) for rows in blocks]
+    if True not in headed:
+        return set()
+    found = set()
+    for index in range(headed.index(True) + 1, len(blocks)):
+        rows = [(number, line) for number, line in blocks[index] if line]
+        if headed[index] or not rows or any(
+                ":" in line or line.startswith("{") or GAME_TAG.search(line) or line.casefold() in STATE_LINES
+                for _, line in rows):
+            continue
+        found.update(number for number, _ in rows)
+    return found
+
+
 def _english_sections(gear, card, base):
     raw = _raw_item(gear)
     if not raw:
@@ -260,7 +314,11 @@ def _english_sections(gear, card, base):
         return {key: list(sections.get(labels[1], ())) for key, labels in SECTIONS.items()}
     lines = []
     header_group = ""
-    for line in raw.splitlines():
+    flavour = _flavour_lines(raw, card)
+    for number, line in enumerate(raw.splitlines()):
+        if number in flavour:
+            continue
+        line = FIXED_VALUE.sub("", line)
         plain = line.strip()
         if header := ADVANCED_HEADER.match(plain):
             header_group = _header_traits(header["kind"])[1]
@@ -494,6 +552,8 @@ class TradeItem:
     dps: tuple[tuple[str, str], ...] = ()
     # A waystone's properties as GGG's map filters, ((filter, value), ...); see MAP_FILTERS.
     map_values: tuple[tuple[str, str], ...] = ()
+    # A skill gem's level: the Trade search asks for at least this level (misc filter "gem_level").
+    gem_level: int | None = None
 
 
 @dataclass(frozen=True)
@@ -580,6 +640,22 @@ def _item_levels(gear, groups):
     return item_level, required
 
 
+# Stack and gem level of a copied currency item, in both client languages: "Stack Size: 3/20", "Stapelgröße: 3/20".
+STACK_SIZE = re.compile(r"^(?:Stack Size|Stapelgröße): ([\d.,]+)\s*/", re.M)
+GEM_LEVEL = re.compile(r"^(?:Level|Stufe): (\d+)\s*$", re.M)
+
+
+def market_price_lookup(item, raw):
+    """What the market prices may know a copied item by: (English name, gem level or None, stack size). None for
+    equipment, waystones, tablets and uniques, which the Trade search prices by their own lines."""
+    if item is None or item.category or item.unique:
+        return None
+    raw = raw or ""
+    level, stack = GEM_LEVEL.search(raw), STACK_SIZE.search(raw)
+    count = int(re.sub(r"[.,]", "", stack[1]) or 1) if stack else 1
+    return item.base, int(level[1]) if level else None, max(1, count)
+
+
 def item_levels(gear):
     """Levels of a listed item; unknown values are None."""
     card = item_card(gear, "en")
@@ -587,11 +663,50 @@ def item_levels(gear):
     return _item_levels(gear, _english_sections(gear, card, base)) if base else (None, None)
 
 
+@lru_cache(maxsize=1)
+def _gem_names():
+    """search key of each skill and support gem name, English and German -> English name."""
+    from poe2_overlay_lookup import search_text
+
+    data = catalogue()
+    names = {}
+    for rows in (data["skills"], data["supports"]):
+        for row in rows.values():
+            if english := row.get("name"):
+                for label in (english, row.get("de")):
+                    if label:
+                        names.setdefault(search_text(label), english)
+    return names
+
+
+# A copied gem in either client language, and its level ("Level: 20 (Max)").
+GEM_RARITY = re.compile(r"^(?:Rarity|Seltenheit): (?:Gem|Gemme)\s*$", re.M)
+GEM_ITEM_LEVEL = re.compile(r"^(?:Level|Stufe): (\d+)", re.M)
+
+
+def _gem_item(gear, card):
+    """A copied skill or support gem (also a Kalguuran gem from the Runeshape book): GGG's Trade lists it by its name
+    and gem level. None for anything else."""
+    from poe2_overlay_lookup import search_text
+
+    raw = _raw_item(gear)
+    if not GEM_RARITY.search(raw):
+        return None
+    names = _gem_names()
+    name = next((names[key] for label in (gear.get("sourceName"), card.title)
+                 if label and (key := search_text(label)) in names), None)
+    if name is None:
+        return None
+    level = GEM_ITEM_LEVEL.search(raw)
+    return TradeItem(name, name, "", "", (), 0, "", states=market_item_states(raw),
+                     gem_level=int(level[1]) if level else None)
+
+
 def trade_item(gear):
     card = item_card(gear, "en")
     base = game_base(card.base or card.title)
     if not base or (base not in _gear_data()["bases"] and base not in _items()):
-        return None
+        return _gem_item(gear, card)
     category = _trade_category(base)
     unique = card.title if card.rarity in ("unique", "relic") else ""
     if unique and card.title not in _gear_data()["uniques"] and _items().get(card.title, {}).get("kind") != "unique":
@@ -599,7 +714,8 @@ def trade_item(gear):
     groups = _english_sections(gear, card, base)
     filters = []
     seen = set()
-    if _raw_item(gear) and not gear.get("editedImport"):
+    # Armour, evasion and the like of equipment; a rune's "Armour: 20% increased Armour …" is no such property.
+    if category and _raw_item(gear) and not gear.get("editedImport"):
         for line in groups.get("properties", ()):
             prop, sep, value = line.partition(": ")
             filter_id = EQUIPMENT_FILTERS.get(prop)
@@ -626,6 +742,8 @@ def trade_item(gear):
             text = _comparison_text(line)
             ids = {ident for ident, name in candidates.get("explicit" if group == "mutated" else group, ())
                    if _trade_matcher(name).fullmatch(text)}
+            if affinity := affinity_of_line(line):
+                ids = {affinity["trade"]}
             values = NUMERIC.findall(line)
             value = values[0] if len(values) == 1 and Decimal(values[0]) > 0 else ""
             pseudo = PSEUDO_PATTERNS.get(key)
@@ -762,7 +880,7 @@ def trade_url(item, league, selected, percentage=80, *, exact_base=True):
         raise ValueError("invalid_percentage")
     query = {"status": {"option": "securable"}, "stats": [{"type": "and", "filters": []}], "filters": {}}
     if exact_base or not item.category or item.unique:
-        query["type"] = item.base
+        query["type"] = market_trade_type(item.base)
     else:
         query["filters"]["type_filters"] = {"filters": {"category": {"option": item.category}}}
     if item.unique:
@@ -778,7 +896,9 @@ def trade_url(item, league, selected, percentage=80, *, exact_base=True):
                 equipment[row.id] = limit
         else:
             ident, separator, option = row.id.partition("|")
-            if separator:
+            if is_affinity_stat(row.id):
+                ident, limit = row.id, {}
+            elif separator:
                 limit = {"option": int(option) if option.isdecimal() else option}
             query["stats"][0]["filters"].append({"id": ident, **({"value": limit} if limit else {})})
     if equipment:
@@ -794,12 +914,60 @@ def _market_base_name(name):
     return name
 
 
+def market_trade_type(base):
+    """The name GGG's Trade knows a base by. The catalogue keys some bases by their 0.5 name and keeps the 1.0 name
+    in name10 (Regalia Longsword → Twilight Longsword); Trade only finds listings under the 1.0 name."""
+    return _gear_data()["bases"].get(base, {}).get("name10") or base
+
+
+# Armour bases by attribute: their defences follow it, Armour Strength, Evasion Dexterity, Energy Shield Intelligence.
+# (attribute, defence filter, German, short form for English and Hybrid)
+BASE_ATTRIBUTES = (("str", "ar", "Stärke", "Str"), ("dex", "ev", "Geschick", "Dex"), ("int", "es", "Intelligenz", "Int"))
+# A base choice of every base of one attribute type, "attributes:dex" or "attributes:str+int".
+ATTRIBUTE_BASES = "attributes:"
+
+
+BASE_DEFENCE_LINES = {"ar": "Armour:", "ev": "Evasion:", "es": "Energy Shield:"}
+
+
+def _base_defences(base):
+    """The defence filters a base has, ("ev",) for a Dexterity helmet."""
+    stats = _gear_data()["bases"].get(base, {}).get("stats") or ()
+    return tuple(defence for _, defence, *_ in BASE_ATTRIBUTES
+                 if any(str(line).startswith(BASE_DEFENCE_LINES[defence]) for line in stats))
+
+
+def market_attribute_defences(choice):
+    """GGG's equipment filters for a base choice of one attribute type: at least 1 of its defences, none of the
+    others. Listings without a defence count as 0 there, so a Dexterity search leaves out Strength/Dexterity."""
+    if not choice.startswith(ATTRIBUTE_BASES):
+        return {}
+    wanted = set(choice.removeprefix(ATTRIBUTE_BASES).split("+"))
+    return {defence: {"min": 1} if attribute in wanted else {"max": 0} for attribute, defence, *_ in BASE_ATTRIBUTES}
+
+
+def _attribute_choices(bases, everything, language):
+    """Base choices by attribute type, ("attributes:dex", "Alle Helme (Geschick)"), for the types the class has in
+    more than one kind: one, then two attributes, in the order Strength, Dexterity, Intelligence."""
+    order = {defence: index for index, (_, defence, *_) in enumerate(BASE_ATTRIBUTES)}
+    kinds = {kind for base in bases if 0 < len(kind := _base_defences(base)) < 3}
+    if len(kinds) < 2:
+        return ()
+    words = {defence: (german if language == "de" else short, attribute)
+             for attribute, defence, german, short in BASE_ATTRIBUTES}
+    choices = []
+    for kind in sorted(kinds, key=lambda kind: (len(kind), [order[defence] for defence in kind])):
+        label = "/".join(words[defence][0] for defence in kind)
+        choices.append((ATTRIBUTE_BASES + "+".join(words[defence][1] for defence in kind), f"{everything} ({label})"))
+    return tuple(choices)
+
+
 @lru_cache(maxsize=128)
 def market_trade_bases(item, language):
     """Return selectable Trade bases and their display labels for the item's class."""
     names = _gear_data()["deNames"] if language == "de" else {}
     def label(base):
-        return names.get(base) or (_items().get(base, {}).get("de") if language == "de" else "") or base
+        return names.get(base) or (_items().get(base, {}).get("de") if language == "de" else "") or market_trade_type(base)
 
     if not item.category or item.unique:
         return ((item.base, label(item.base)),)
@@ -814,12 +982,16 @@ def market_trade_bases(item, language):
                     key=lambda option: (_items().get(option[0], {}).get("mapTier", 0), option[1].casefold(), option[0]))
     german, english = MARKET_CLASS_NAMES[item.category]
     everything = ("", f"Alle {german}" if language != "en" else f"All {english}")
-    if item.category in OWN_BASE_FIRST or item.rarity in ("unique", "relic"):
+    # "Only Dexterity helmets": every base of one attribute type, whichever base exactly.
+    types = _attribute_choices(bases, everything[1], language)
+    if item.category in OWN_BASE_FIRST or item.rarity in ("unique", "relic") or (
+            item.rarity in BASE_RARITIES and item.category.startswith(BASE_FIRST_CLASSES)):
         # A Delirium Tablet sells unlike a Ritual Tablet and a waystone by its tier: the search starts on the base.
-        # So does a unique whose name is unknown (unidentified): its base tells which uniques it can be.
+        # So does a unique whose name is unknown (unidentified): its base tells which uniques it can be. And so do
+        # normal and magic items, whose base is most of what they sell for.
         own = next(option for option in labels if option[0] == _market_base_name(item.base))
-        return (own, everything, *(option for option in labels if option is not own))
-    return (everything, *labels)
+        return (own, everything, *types, *(option for option in labels if option is not own))
+    return (everything, *types, *labels)
 
 
 @lru_cache(maxsize=1)
@@ -949,6 +1121,13 @@ def _german_trade_stats():
     return exact, loose
 
 
+def warm_trade_tables():
+    """The trade tables only some items read (waystones and tablets go by loose and by GGG's German texts), loaded
+    ahead of the first such item. Touches no widget."""
+    _german_trade_stats()
+    _loose_trade_stats()
+
+
 def _german_stat_ids(line, group):
     """Trade ids of a German endgame line by GGG's German texts: the exact text and the text without numbers,
     articles and inflection ("Karte enthält 2 zusätzliche Schreine", "Karte enthält einen zusätzlichen Schrein")."""
@@ -1020,6 +1199,10 @@ def _market_modifier(group, printed, category):
 def _market_modifier_text(group, printed, category):
     """The trade filter of a printed modifier line by its text alone; _market_modifier makes it local."""
     line = RANGE.sub("1", _market_roll_text(printed))
+    if affinity := affinity_of_line(line):
+        # Pale Sovereign's Demand: each affinity is a stat of its own, also those the saved stats lack (Greater 1, 2,
+        # 11 and 12 on 19.12.2026).
+        return TradeFilter(affinity["trade"], printed, selected=True)
     key = _stat_template(line)
     group = "explicit" if group == "mutated" else group
     if category in SANCTUM_CATEGORIES and group == "explicit":
@@ -1452,7 +1635,7 @@ def market_key_rows(item):
         if row.id.partition(".")[0] not in (*EXPLICIT_GROUPS, "implicit", "enchant") or "|" in row.id:
             continue
         roll = market_trade_bounds(row, 0)[0]
-        if key_modifier(item.category, trade_stat_name(row.id) or row.text, roll):
+        if key_modifier(item.category, trade_stat_name(row.id) or row.text, roll, row.id):
             keys.add(row.id)
     return frozenset(keys)
 
@@ -1512,9 +1695,27 @@ MAP_FILTERS = (("map_bonus", "Waystone Drop Chance", "Chance auf fallen gelassen
                ("map_revives", "Revives Available", "Wiederbelebungen verfügbar"))
 TOTAL_LABELS.update({key: tuple(f"{label}: #" + ("" if key == "map_revives" else "%") for label in (english, german))
                      for key, english, german in MAP_FILTERS})
-# Checked from the start, as in Exiled Exchange 2: total elemental resistance, total life and a weapon's total DPS;
-# on a waystone its drop chance for waystones.
+# An armour piece's defences as GGG's equipment filters, the totals of all its lines: (filter, English, German).
+DEFENCE_FILTERS = (("ar", "Armour", "Rüstung"), ("ev", "Evasion Rating", "Ausweichwert"),
+                   ("es", "Energy Shield", "Energieschild"))
+TOTAL_LABELS.update({key: (f"{english}: #", f"{german}: #") for key, english, german in DEFENCE_FILTERS})
+# The item's own lines each defence total counts: flat and increased, also the hybrid increases.
+DEFENCE_LINES = {
+    "ar": re.compile(r"# to Armour \(Local\)|#% increased (?:Armour \(Local\)|Armour and Evasion"
+                     r"|Armour and Energy Shield|Armour, Evasion and Energy Shield)"),
+    "ev": re.compile(r"# to Evasion Rating \(Local\)|#% increased (?:Evasion Rating \(Local\)|Armour and Evasion"
+                     r"|Evasion and Energy Shield|Armour, Evasion and Energy Shield)"),
+    "es": re.compile(r"# to maximum Energy Shield \(Local\)|#% increased (?:Energy Shield|Armour and Energy Shield"
+                     r"|Evasion and Energy Shield|Armour, Evasion and Energy Shield)"),
+}
+# Checked from the start, as in Exiled Exchange 2: total elemental resistance, total life and a weapon's DPS (of the
+# kind market_dps_choice picks); on a waystone its drop chance for waystones.
 PRESELECTED_TOTALS = ("dps", "pseudo.pseudo_total_elemental_resistance", "pseudo.pseudo_total_life", "map_bonus")
+WEAPON_DPS_KEYS = frozenset(key for key, _, _ in WEAPON_FILTERS)
+# A weapon whose DPS comes to this share from one kind of damage is compared by that kind alone (Fabi, 19.12.2026: a
+# dagger of nearly 500 DPS, almost all of it physical, compared by total DPS with daggers of mixed damage, came out
+# "reliable" at a fraction of its worth; by physical DPS it came to 10-11 Divine Orbs, as he listed it).
+DPS_SHARE = .8
 # Weapon lines that total DPS counts (added damage, increased physical damage, attack speed); chaos damage it does not.
 DPS_LINES = re.compile(r"Adds # to # (?:Physical|Fire|Cold|Lightning) Damage|#% increased (?:Physical Damage|Attack Speed)")
 
@@ -1584,6 +1785,24 @@ def market_weapon_filters(item):
                  for key, english, _ in WEAPON_FILTERS if key in values)
 
 
+def market_defence_filters(item):
+    """The armour piece's Armour, Evasion and Energy Shield as Trade filters of GGG's equipment filters: the defence
+    the item has in total, whichever modifiers give it. Unchecked at first."""
+    values = {row.id: row.value for row in item.filters if row.group == "equipment"}
+    return tuple(TradeFilter(key, f"{english}: {values[key]}", group="defence", at_least=True)
+                 for key, english, _ in DEFENCE_FILTERS if values.get(key))
+
+
+def market_defence_covers(item, key):
+    """Filter ids of the item's own lines that the defence total `key` already counts; checked, the total stands in
+    for them, as total DPS does on a weapon."""
+    pattern = DEFENCE_LINES.get(key)
+    if pattern is None:
+        return ()
+    return tuple(row.id for row in market_trade_filters(item)
+                 if pattern.fullmatch(trade_stat_name(row.id) or "") and row.id.partition(".")[0] != "implicit")
+
+
 def market_map_filters(item):
     """The waystone's properties as Trade filters of GGG's map filters."""
     values = dict(item.map_values)
@@ -1595,8 +1814,32 @@ def market_preselected_totals(item):
     """Ids of the DPS and pseudo filters checked from the start. A unique keeps its search by name."""
     if item.unique or item.market_modifiers is None:
         return frozenset()
+    chosen = market_dps_choice(item)
     return frozenset(row.id for row in (*market_total_filters(item), *market_map_filters(item))
-                     if row.id in PRESELECTED_TOTALS)
+                     if row.id == chosen or row.id in PRESELECTED_TOTALS and row.id not in WEAPON_DPS_KEYS)
+
+
+def market_dps_shares(item):
+    """(physical, elemental) share of the weapon's DPS as GGG indexes it, None without DPS."""
+    values = {key: Decimal(value) for key, value in item.dps or ()}
+    physical, elemental = values.get("pdps", Decimal(0)), values.get("edps", Decimal(0))
+    whole = physical + elemental
+    return (physical / whole, elemental / whole) if whole > 0 else None
+
+
+def market_dps_choice(item):
+    """The DPS filter a weapon is compared by: physical or elemental DPS where nearly all of its damage is of that kind
+    (DPS_SHARE), else the total. A weapon of one kind only has no total (GGG indexes none); then its kind. A normal
+    weapon has its base's DPS and trades by its base: none."""
+    shares = market_dps_shares(item)
+    if shares is None or item.rarity == "normal":
+        return None
+    physical, elemental = shares
+    if physical >= DPS_SHARE:
+        return "pdps"
+    if elemental >= DPS_SHARE:
+        return "edps"
+    return "dps"
 
 
 def market_dps_covers(item):
@@ -1609,7 +1852,8 @@ def market_dps_covers(item):
 
 def market_total_filters(item):
     """Weapon DPS and pseudo totals: filters computed from the item rather than read from one of its lines."""
-    return (*market_weapon_filters(item), *(total.row for total in market_pseudo_totals(item)))
+    return (*market_weapon_filters(item), *market_defence_filters(item),
+            *(total.row for total in market_pseudo_totals(item)))
 
 
 def market_total_label(row, language):
@@ -1720,7 +1964,8 @@ def market_search_payload(item, selected, tolerance=10, *, base=None, status="an
     `states` asks for listings that are corrupted, twice corrupted or sanctified like the item.
     `uncorrupted` leaves corrupted listings out (market_corruption_scope).
     `sockets` and `quality` are optional (minimum, maximum) ranges of rune sockets and quality in percent.
-    Selected weapon DPS (market_weapon_filters) goes to GGG's equipment filters, selected pseudo totals
+    Selected weapon DPS (market_weapon_filters) and defence totals (market_defence_filters) go to GGG's equipment
+    filters, selected pseudo totals
     (market_pseudo_totals) to the stats like modifiers.
     """
     if (status not in MARKET_STATUSES or sort not in ("asc", "desc") or rarity and rarity not in MARKET_RARITIES
@@ -1735,8 +1980,8 @@ def market_search_payload(item, selected, tolerance=10, *, base=None, status="an
     exact = next(iter(names)) if base is None else base
     if exact not in names:
         raise ValueError("invalid_base")
-    if exact:
-        query["type"] = _market_base_name(exact)
+    if exact and not exact.startswith(ATTRIBUTE_BASES):
+        query["type"] = market_trade_type(_market_base_name(exact))
     if item.unique:
         query["name"] = item.unique
     filters = {}
@@ -1751,11 +1996,12 @@ def market_search_payload(item, selected, tolerance=10, *, base=None, status="an
         type_filters["quality"] = quality
     if type_filters:
         filters["type_filters"] = {"filters": type_filters}
-    equipment = {}
+    # A base choice of one attribute type: its defences. A checked defence total below takes its place.
+    equipment = market_attribute_defences(exact)
     if sockets := market_level_bounds(sockets, 0, 6):
         # Rune sockets count filled and empty sockets alike.
         equipment["rune_sockets"] = sockets
-    for row in market_weapon_filters(item):
+    for row in (*market_weapon_filters(item), *market_defence_filters(item)):
         if row.id in selected:
             override = bounds.get(row.id) if bounds else None
             if value := _market_bounds(*(override if override is not None else market_trade_bounds(row, percent))):
@@ -1785,6 +2031,8 @@ def market_search_payload(item, selected, tolerance=10, *, base=None, status="an
     if trade_filters:
         filters["trade_filters"] = {"filters": trade_filters}
     misc = {state: {"option": "true"} for state in states}
+    if gem_level := getattr(item, "gem_level", None):
+        misc["gem_level"] = {"min": gem_level}
     if uncorrupted:
         misc["corrupted"] = {"option": "false"}
     if misc:
@@ -1797,7 +2045,9 @@ def market_search_payload(item, selected, tolerance=10, *, base=None, status="an
         if row.id not in selected and row.id not in added:
             continue
         ident, separator, option = row.id.partition("|")
-        if separator:
+        if is_affinity_stat(row.id):
+            ident, value = row.id, {}
+        elif separator:
             value = {"option": int(option) if option.isdecimal() else option}
         else:
             override = bounds.get(row.id) if bounds else None
@@ -1814,6 +2064,8 @@ def market_search_payload(item, selected, tolerance=10, *, base=None, status="an
 
 def _alternative_filter(alternative, value):
     ident, separator, option = alternative.partition("|")
+    if is_affinity_stat(alternative):
+        return {"id": alternative}
     if separator:
         return {"id": ident, "value": {"option": int(option) if option.isdecimal() else option}}
     return {"id": ident, **({"value": value} if value else {})}
@@ -1884,12 +2136,13 @@ class TradeOffer:
 
 
 def listing_age(listed, language, now=None):
-    """How long ago GGG indexed a listing, e.g. "vor 3 Std." or "3 h ago"; "" if unknown."""
+    """How long ago GGG indexed a listing, e.g. "vor 3 Std." or "3 h ago"; "" if unknown. German in Hybrid, too: it
+    is no game term."""
     moment = _listing_moment(listed)
     if moment is None:
         return ""
     seconds = max(0, ((now or datetime.now(timezone.utc)) - moment).total_seconds())
-    german = language == "de"
+    german = language != "en"
     for limit, size, de_unit, en_unit in ((3600, 60, "Min.", "min"), (86400, 3600, "Std.", "h"),
                                           (14 * 86400, 86400, ("Tag", "Tagen"), ("day", "days")),
                                           (61 * 86400, 7 * 86400, ("Woche", "Wochen"), ("week", "weeks"))):
@@ -1939,6 +2192,8 @@ class RankedSource:
     # GGG returned every listing of the search, so nothing follows its last ID.
     complete: bool
     waiting: tuple[TradeOffer, ...] = ()
+    # A small complete search is read whole at once to order it; the main search only a page at a time.
+    eager: bool = True
 
 
 @dataclass(frozen=True)
@@ -1967,6 +2222,31 @@ class TradeOfferError(ValueError):
         super().__init__(code)
 
 
+@dataclass(frozen=True)
+class TradeLimitState:
+    """Where one of GGG's trade limits stands for this computer: `used` of the `allowed` requests the Runbook
+    sends in `seconds` (GGG's own limit is `hits`), `free_in` seconds until that window is empty again, `wait`
+    seconds until the next request may go, `blocked` seconds of a restriction or Retry-After. `kind` is "search"
+    or "fetch". `others`: GGG counted more requests than the Runbook sent, so other programs or the browser search
+    on this connection too. `cause` names what blocks: ("restricted", hits, seconds) for a rule GGG locked,
+    ("full", hits, seconds) for a rule GGG counted full, ("retry", seconds, 0) or ("status", code, 0)."""
+    kind: str
+    used: int
+    allowed: int
+    hits: int
+    seconds: int
+    free_in: float
+    wait: float = 0.0
+    blocked: float = 0.0
+    others: bool = False
+    cause: tuple = ()
+
+    @property
+    def near(self):
+        """A fifth of the allowed requests or fewer are left, at least the last one."""
+        return self.allowed > 0 and self.allowed - self.used <= max(1, self.allowed // 5)
+
+
 def _rate_triples(value):
     """Read "5:10:60,15:60:300" from an X-Rate-Limit header as (hits, seconds, penalty) triples."""
     triples = []
@@ -1977,23 +2257,42 @@ def _rate_triples(value):
     return triples
 
 
+# (monotonic time of the last look at the research lock, whether a research script was running then)
+_research_seen = [float("-inf"), False]
+
+
+def trade_budget():
+    """TRADE_BUDGET, or TRADE_SHARED_BUDGET while a research script holds a fresh lock; looked up every 5 seconds."""
+    now = monotonic()
+    if now - _research_seen[0] > 5:
+        try:
+            running = time.time() - TRADE_RESEARCH_LOCK.stat().st_mtime < TRADE_RESEARCH_STALE
+        except OSError:
+            running = False
+        _research_seen[:] = [now, running]
+    return TRADE_SHARED_BUDGET if _research_seen[1] else TRADE_BUDGET
+
+
 class TradeRateLimit:
-    """Keep one of GGG's request policies well below its published limits and honour its penalties.
+    """Keep one of GGG's request policies within its published limits and honour its penalties.
 
     Every request is counted here before it leaves. The answer's X-Rate-Limit headers then replace the
     limits and report the hits GGG counted for this IP, including those of other tools and the browser.
-    The Runbook uses only TRADE_BUDGET of each limit and pads each window by TRADE_LATENCY.
+    The Runbook uses trade_budget() of each limit and pads each window by TRADE_LATENCY.
     """
 
     def __init__(self, rules):
         self.rules = tuple(rules)
         self._sent = []
         self._blocked_until = 0.0
+        self._cause = ()
+        # The hits GGG last reported per window, with the moment of its answer: (hits, monotonic time).
+        self._counted = {}
         self._lock = Lock()
 
     @staticmethod
     def _allowed(hits):
-        return max(1, int(hits * TRADE_BUDGET))
+        return max(1, int(hits * trade_budget()))
 
     def reserve(self):
         """Count a request and return 0 when it may go now, else the seconds until it may."""
@@ -2016,7 +2315,7 @@ class TradeRateLimit:
     def update(self, header):
         """Read the answer's limits, GGG's own count and any restriction or Retry-After."""
         names = header("X-Rate-Limit-Rules")
-        rules, wait = [], 0
+        rules, wait, counted, cause = [], 0, {}, ()
         for name in names.split(",") if isinstance(names, str) else ():
             name = name.strip()
             if not name.isalnum():
@@ -2024,29 +2323,65 @@ class TradeRateLimit:
             limits = _rate_triples(header(f"X-Rate-Limit-{name}"))
             rules += [(hits, seconds) for hits, seconds, _ in limits if hits and seconds]
             allowed = {seconds: self._allowed(hits) for hits, seconds, _ in limits if hits}
+            published = {seconds: hits for hits, seconds, _ in limits if hits}
             for hits, seconds, restricted in _rate_triples(header(f"X-Rate-Limit-{name}-State")):
-                wait = max(wait, restricted)
+                counted[seconds] = max(hits, counted.get(seconds, 0))
+                if restricted > wait:
+                    wait, cause = restricted, ("restricted", published.get(seconds, 0), seconds)
                 # GGG counted this window full: wait it out rather than guess when its hits expire.
-                if seconds in allowed and hits >= allowed[seconds]:
-                    wait = max(wait, seconds + TRADE_LATENCY)
+                if seconds in allowed and hits >= allowed[seconds] and seconds + TRADE_LATENCY > wait:
+                    wait, cause = seconds + TRADE_LATENCY, ("full", published.get(seconds, 0), seconds)
         retry = header("Retry-After")
-        if isinstance(retry, str) and retry.strip().isdecimal():
-            wait = max(wait, int(retry.strip()))
+        if isinstance(retry, str) and retry.strip().isdecimal() and int(retry.strip()) > wait:
+            wait, cause = int(retry.strip()), ("retry", int(retry.strip()), 0)
         with self._lock:
             if rules:
                 self.rules = tuple(rules)
+            if counted:
+                now = monotonic()
+                self._counted = {seconds: (hits, now) for seconds, hits in counted.items()}
         if wait:
-            self.hold(wait)
+            self.hold(wait, cause)
 
-    def hold(self, seconds):
-        """Send nothing for the given seconds."""
+    def hold(self, seconds, cause=()):
+        """Send nothing for the given seconds; `cause` as TradeLimitState names it."""
         with self._lock:
-            self._blocked_until = max(self._blocked_until, monotonic() + seconds)
+            until = monotonic() + seconds
+            if until > self._blocked_until:
+                self._blocked_until, self._cause = until, tuple(cause)
 
     def blocked(self):
         """Seconds until GGG accepts requests again after a restriction."""
         with self._lock:
             return max(0.0, self._blocked_until - monotonic())
+
+    def state(self, kind="search"):
+        """The limit nearest its end as TradeLimitState, counting the Runbook's requests and the hits GGG reported
+        (the browser's and other tools' among them); None while nothing counts and nothing blocks."""
+        with self._lock:
+            now = monotonic()
+            blocked = max(0.0, self._blocked_until - now)
+            nearest, wait, others = None, blocked, False
+            for hits, seconds in self.rules:
+                allowed, window = self._allowed(hits), seconds + TRADE_LATENCY
+                recent = [moment for moment in self._sent if moment > now - window]
+                used, free = len(recent), (recent[-1] + window - now if recent else 0.0)
+                if len(recent) >= allowed:
+                    wait = max(wait, recent[-allowed] + window - now)
+                counted, at = self._counted.get(seconds, (0, now))
+                if counted and now - at < window:
+                    used, free = max(used, counted), max(free, at + window - now)
+                    if counted >= allowed:
+                        wait = max(wait, at + window - now)
+                    # More than the Runbook sent in that window up to GGG's answer.
+                    others = others or counted > sum(1 for moment in self._sent if at - window < moment <= at)
+                if used and (nearest is None or (used / allowed, free) > (nearest.used / nearest.allowed,
+                                                                            nearest.free_in)):
+                    nearest = TradeLimitState(kind, used, allowed, hits, seconds, free)
+            cause = self._cause if blocked else ()
+            if nearest is None:
+                return TradeLimitState(kind, 0, 0, 0, 0, 0.0, wait, blocked, others, cause) if blocked else None
+            return replace(nearest, wait=wait, blocked=blocked, others=others, cause=cause)
 
 
 # Starting limits as GGG published them for the 1.0 launch; every answer brings the current ones.
@@ -2054,13 +2389,49 @@ TRADE_SEARCH_LIMIT = TradeRateLimit(((5, 10), (15, 60), (30, 300), (600, 21600))
 TRADE_FETCH_LIMIT = TradeRateLimit(((12, 4), (16, 12), (50, 300), (1000, 21600)))
 
 
-def _trade_request(limit, method, path, body=None, errors=None):
-    """Send one request to the Trade API from this computer and return its JSON object."""
+def trade_limit_state():
+    """The trade limit nearest its end, searches before fetches at the same level; None while neither counts."""
+    states = [state for state in (TRADE_SEARCH_LIMIT.state("search"), TRADE_FETCH_LIMIT.state("fetch")) if state]
+    return max(states, key=lambda state: (state.wait, state.used / max(1, state.allowed), state.kind == "search"),
+               default=None)
+
+
+def _ggg_count(header):
+    """GGG's policy and own count from an answer's headers for the log:
+    "Policy trade-search-request-limit, GGG zählt 3/5 in 10 s, 8/30 in 300 s (gesperrt 1800 s)"."""
+    parts = []
+    names = header("X-Rate-Limit-Rules")
+    for name in names.split(",") if isinstance(names, str) else ():
+        name = name.strip()
+        if not name.isalnum():
+            continue
+        limits = {seconds: hits for hits, seconds, _ in _rate_triples(header(f"X-Rate-Limit-{name}"))}
+        for hits, seconds, restricted in _rate_triples(header(f"X-Rate-Limit-{name}-State")):
+            part = f"{hits}/{limits.get(seconds, '?')} in {seconds} s"
+            parts.append(part + (f" (gesperrt {restricted} s)" if restricted else ""))
+    retry = header("Retry-After")
+    if isinstance(retry, str) and retry.strip():
+        parts.append(f"Retry-After {retry.strip()} s")
+    policy = header("X-Rate-Limit-Policy")
+    policy = f"Policy {policy.strip()}, " if isinstance(policy, str) and policy.strip().isprintable() else ""
+    return policy + ("GGG zählt " + ", ".join(parts) if parts else "ohne Zähler")
+
+
+def trade_search_rules():
+    """GGG's search limits as (hits, seconds), shortest window first."""
+    return tuple(sorted(TRADE_SEARCH_LIMIT.rules, key=lambda rule: rule[1]))
+
+
+def _trade_request(limit, method, path, body=None, errors=None, reason=""):
+    """Send one request to the Trade API from this computer and return its JSON object. Each request leaves a line
+    in the log with its `reason` and what GGG counted, so a lockout can be traced to the requests behind it."""
+    kind = "Suche" if method == "POST" else "Abruf"
     wait = limit.reserve()
     if 0 < wait <= TRADE_WAIT:
         sleep(wait)
         wait = limit.reserve()
     if wait:
+        TRADE_LOG.info("GGG-Trade %s (%s) nicht gesendet: Runbook-Grenze, noch %s s", kind, reason or "-", ceil(wait))
         raise TradeOfferError("busy", ceil(wait))
     headers = {"Accept": "application/json", "User-Agent": f"Buildschmiede Runbook/{BUILD_LABEL}"}
     if body is not None:
@@ -2071,11 +2442,15 @@ def _trade_request(limit, method, path, body=None, errors=None):
             response = connection.getresponse()
             status = response.status
             limit.update(response.getheader)
+            counted = _ggg_count(response.getheader)
             raw = response.read(MAX_OFFER_BYTES + 1)
+        held = limit.blocked()
+        TRADE_LOG.info("GGG-Trade %s (%s): HTTP %s, %s%s", kind, reason or "-", status, counted,
+                       f", Runbook wartet {ceil(held)} s" if held >= 1 else "")
         if status == 429:
             raise TradeOfferError("busy", ceil(limit.blocked()) or None)
         if status in TRADE_BACKOFF or status >= 500:
-            limit.hold(TRADE_BACKOFF.get(status, TRADE_SERVER_BACKOFF))
+            limit.hold(TRADE_BACKOFF.get(status, TRADE_SERVER_BACKOFF), ("status", status, 0))
         if status != 200:
             raise TradeOfferError((errors or {}).get(status, "source_unavailable"))
         if len(raw) > MAX_OFFER_BYTES:
@@ -2084,6 +2459,7 @@ def _trade_request(limit, method, path, body=None, errors=None):
     except TradeOfferError:
         raise
     except (OSError, HTTPException, ValueError, RecursionError) as error:
+        TRADE_LOG.info("GGG-Trade %s (%s): keine lesbare Antwort (%s)", kind, reason or "-", type(error).__name__)
         raise TradeOfferError("source_unavailable") from error
     if not isinstance(data, dict) or "error" in data or not isinstance(data.get("result"), list):
         raise TradeOfferError("source_unavailable")
@@ -2262,12 +2638,12 @@ def _offer_record(record, trade_url):
                       trade_url, listed, instant, _offer_affixes(item))
 
 
-def _trade_search(league, payload):
+def _trade_search(league, payload, reason=""):
     body = json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
     if len(body.encode("utf-8")) > 16_000:
         raise TradeOfferError("query")
     data = _trade_request(TRADE_SEARCH_LIMIT, "POST", f"{TRADE_SEARCH_PATH}/{quote(league, safe='')}", body,
-                          {400: "query"})
+                          {400: "query"}, reason)
     search_id, found = data.get("id"), data["result"]
     if not isinstance(search_id, str) or not TRADE_SEARCH_ID.fullmatch(search_id):
         raise TradeOfferError("source_unavailable")
@@ -2280,30 +2656,31 @@ def _trade_search(league, payload):
     return TradeOfferCursor(league, search_id, ids, 0), complete
 
 
-def fetch_trade_offers(league, payload, cursor=None, rates=None):
+def fetch_trade_offers(league, payload, cursor=None, rates=None, reason=""):
     """Search GGG's official Trade API from this computer and read one page of up to ten listings.
 
     Without a cursor this runs the search; the page's next_cursor reads the next ten of its listing IDs.
     `rates` gives the value of each currency by name, such as {"Exalted Orb": 0.0157, "Divine Orb": 1}. With them
-    and no currency chosen in the query, listings of every currency come ordered by that value.
+    and no currency chosen in the query, listings of every currency come ordered by that value. `reason` names
+    what the requests are for in the log, such as "Prüfung geöffnet".
     """
     league = _market_league(league)
     if isinstance(cursor, RankedOfferCursor):
         if cursor.league != league:
             raise TradeOfferError("query")
-        return _ranked_page(cursor)
+        return _ranked_page(cursor, reason)
     if cursor is None and (ranked := _ranked_rates(rates)) and _rankable(payload):
-        return _ranked_offers(league, payload, ranked)
+        return _ranked_offers(league, payload, ranked, reason)
     if cursor is None:
-        cursor, _ = _trade_search(league, payload)
+        cursor, _ = _trade_search(league, payload, reason)
     elif (not isinstance(cursor, TradeOfferCursor) or cursor.league != league
           or not 0 <= cursor.offset < len(cursor.ids)):
         raise TradeOfferError("query")
-    offers, following = _read_page(cursor)
+    offers, following = _read_page(cursor, reason)
     return TradeOfferPage(offers, following)
 
 
-def _read_page(cursor):
+def _read_page(cursor, reason=""):
     """The listings of the cursor's next ten IDs in search order, and the cursor after them (None at the end)."""
     page = cursor.ids[cursor.offset:cursor.offset + OFFER_PAGE_SIZE]
     offers = ()
@@ -2311,7 +2688,7 @@ def _read_page(cursor):
         # A later page can outlive its search on GGG's side; then a new search helps.
         errors = {400: "query"} if cursor.offset == 0 else {400: "expired", 404: "expired"}
         path = f"{TRADE_FETCH_PATH}/{','.join(page)}?{urlencode({'query': cursor.search_id})}"
-        records = _trade_request(TRADE_FETCH_LIMIT, "GET", path, errors=errors)["result"]
+        records = _trade_request(TRADE_FETCH_LIMIT, "GET", path, errors=errors, reason=reason)["result"]
         if len(records) > OFFER_PAGE_SIZE:
             raise TradeOfferError("source_unavailable")
         trade_url = f"{TRADE_SITE}/{quote(cursor.league, safe='')}/{quote(cursor.search_id, safe='')}"
@@ -2345,36 +2722,60 @@ def _rankable(payload):
     return "price" not in filters
 
 
-def _ranked_offers(league, payload, rates):
-    first, complete = _trade_search(league, payload)
-    sources = [RankedSource(first, complete)]
-    if not (complete and len(first.ids) <= RANKED_WHOLE):
-        extra = deepcopy(payload)
-        filters = extra["query"].setdefault("filters", {}).setdefault("trade_filters", {}).setdefault("filters", {})
-        filters["price"] = {"option": RANKED_EXTRA}
-        sources.append(RankedSource(*_trade_search(league, extra)))
-    return _ranked_page(RankedOfferCursor(league, payload["sort"]["price"] == "desc", rates, tuple(sources)))
+def _ranked_offers(league, payload, rates, reason=""):
+    """One search and its first page, ordered by our rates; more on "Mehr laden". A second search for Exalted and
+    Divine listings only follows where GGG's order over all currencies put none of them on the first page: at the
+    1.0 launch a hundred Alchemy and Chaos listings came before any Exalted one (13.12.2026). A first page that holds
+    one holds that currency's cheapest listing, since GGG orders each currency by its price; the rest is ordered as
+    it is read (Fabi, 18.12.2026). A search of at most RANKED_WHOLE listings reads its second page instead."""
+    descending = payload["sort"]["price"] == "desc"
+    first, complete = _trade_search(league, payload, reason)
+    read, following = _read_page(first, reason)
+    sources = [RankedSource(following, complete, tuple(read), eager=False)]
+    # Past the page GGG may hold more listings: read IDs still waiting, or a search cut short.
+    if (following is not None or not complete) and not any(offer.currency in RANKED_CURRENCIES for offer in read):
+        if complete and len(first.ids) <= RANKED_WHOLE:
+            # A small search: its second page costs one fetch instead of a second search.
+            more, following = _read_page(following, reason)
+            sources[0] = RankedSource(following, complete, (*read, *more), eager=False)
+        else:
+            extra = deepcopy(payload)
+            filters = extra["query"].setdefault("filters", {}).setdefault("trade_filters", {}).setdefault("filters",
+                                                                                                         {})
+            filters["price"] = {"option": RANKED_EXTRA}
+            sources.append(RankedSource(*_trade_search(league, extra, f"{reason}, Exalted/Divine" if reason
+                                                       else "Exalted/Divine")))
+    worth = _ranked_worth(rates, descending)
+    sources[0] = replace(sources[0], waiting=tuple(sorted(sources[0].waiting, key=worth)))
+    return _ranked_page(RankedOfferCursor(league, descending, rates, tuple(sources)), reason)
 
 
-def _ranked_page(cursor):
-    """The next ten listings by value. Within one currency GGG's order is the price order, so each source is read
-    a page at a time once all it gave is shown. The list ends where a search ends before GGG's listings do,
-    because listings past it could undercut those still waiting."""
-    rates = dict(cursor.rates)
+def _ranked_worth(rates, descending):
+    """The order of listings by value under our rates; listings of a currency without a rate come last."""
+    rates = dict(rates)
 
     def worth(offer):
         rate = rates.get(offer.currency)
         if rate is None:
             return (1, 0.0)
         value = offer.amount * rate
-        return (0, -value if cursor.descending else value)
+        return (0, -value if descending else value)
 
+    return worth
+
+
+def _ranked_page(cursor, reason=""):
+    """The next ten listings by value. Within one currency GGG's order is the price order, so each source is read
+    a page at a time once all it gave is shown. The list ends where a search ends before GGG's listings do,
+    because listings past it could undercut those still waiting."""
+    worth = _ranked_worth(cursor.rates, cursor.descending)
     sources, shown, offers, ended = list(cursor.sources), set(cursor.shown), [], False
     while len(offers) < OFFER_PAGE_SIZE:
         for index, source in enumerate(sources):
-            whole = source.complete and source.cursor is not None and len(source.cursor.ids) <= RANKED_WHOLE
+            whole = (source.eager and source.complete and source.cursor is not None
+                     and len(source.cursor.ids) <= RANKED_WHOLE)
             while source.cursor and (whole or not source.waiting):
-                read, following = _read_page(source.cursor)
+                read, following = _read_page(source.cursor, reason)
                 waiting = sorted((*source.waiting, *(offer for offer in read if offer.id not in shown)), key=worth)
                 source = sources[index] = replace(source, cursor=following, waiting=tuple(waiting))
         if any(not source.waiting and not source.cursor and not source.complete for source in sources):

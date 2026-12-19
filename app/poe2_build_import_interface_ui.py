@@ -208,7 +208,8 @@ class BuildImportInterfaceWindow(BuildImportWorkspaceMixin, BuildImportPhaseRail
             self.tabs.tab(page, text=self.text(de, en) + (f"  {count}" if count else ""))
         for index, de, en in PAGE_ROW:
             count = counts[index] if index < len(counts) else 0
-            self.page_pills[index].button.configure(text=self.text(de, en) + (f"  {count}" if count else ""))
+            self.page_pills[index].button.configure(text=self.text(de, en))
+            self.page_pills[index].set_count(count)
         self.schedule_values()
 
     def refresh_guide_link(self):

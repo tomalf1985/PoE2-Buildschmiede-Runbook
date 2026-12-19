@@ -14,7 +14,9 @@ from poe2_market_history import (
     trend_direction,
 )
 from poe2_overlay_base import DANGER, MUTED, SUCCESS
+from poe2_overlay_controls import RoundBar
 from poe2_overlay_theme_art import mix_color
+from poe2_round_art import pill_image
 
 
 UNIT_LABELS = {
@@ -61,12 +63,13 @@ def draw_line(canvas, series, start, end, box, color, ground, *, width=1, dot=2,
     return points
 
 
-def render_row_trend(guide, row, item, series, ground, language, open_detail):
-    """The 48-hour graph left of a row's price. Returns (canvas, hover hint)."""
+def render_row_trend(guide, row, item, series, ground, language, open_detail, *, size=(58, 22), side="right"):
+    """The 48-hour graph left of a row's price, or of `size` at `side` elsewhere (the price check's market price).
+    Returns (canvas, hover hint)."""
     px = guide.layout.px
-    width, height = px(58), px(22)
+    width, height = px(size[0]), px(size[1])
     chart = tk.Canvas(row, width=width, height=height, bd=0, highlightthickness=0, bg=ground)
-    chart.pack(side="right", padx=(px(6), 0))
+    chart.pack(side=side, padx=(px(6), 0) if side == "right" else (0, px(10)))
     english = language == "en"
     if len(series) < 2:
         return chart, ""
@@ -131,15 +134,24 @@ class MarketHistoryWindow:
                               compound="right", padx=px(2))
         self.price.pack(side="right", anchor="n")
 
-        ranges = tk.Frame(window, bg=theme.panel)
+        # Design C: the ranges are one round segment bar; colour direction B (Fabi, 18.12.2026): without a frame,
+        # the chosen range a solid pill in the theme's blue (the edged pill looked blurry).
+        ranges = self.ranges = RoundBar(window, bg=theme.panel, fill=self.ground, border=self.ground, radius=px(18))
         ranges.pack(fill="x", pady=(px(10), px(6)))
         self.range_buttons = {}
         for column, (hours, german, english) in enumerate(HISTORY_RANGES):
             button = tk.Button(ranges, command=lambda hours=hours: self.select_range(hours), cursor="hand2",
                                font=guide.ui_font(9, "bold"), bd=0, relief="flat", overrelief="flat",
-                               highlightthickness=1, padx=px(6), pady=px(3))
+                               highlightthickness=0, padx=0, pady=0, compound="center", bg=self.ground,
+                               activebackground=self.ground)
             button.range_labels = (german, english)
-            button.grid(row=0, column=column, sticky="ew", padx=(0, px(4) if column < len(HISTORY_RANGES) - 1 else 0))
+            button.pill_images = ()
+            button.bind("<Enter>", lambda _e, b=button: b.pill_images and b.configure(image=b.pill_images[1]),
+                        add="+")
+            button.bind("<Leave>", lambda _e, b=button: b.pill_images and b.configure(image=b.pill_images[0]),
+                        add="+")
+            button.grid(row=0, column=column, pady=px(3), padx=(px(3) if column == 0 else 0,
+                                                                px(3) if column == len(HISTORY_RANGES) - 1 else 0))
             ranges.columnconfigure(column, weight=1, uniform="history-ranges")
             self.range_buttons[hours] = button
 
@@ -245,13 +257,19 @@ class MarketHistoryWindow:
 
     def _paint_ranges(self):
         theme = self.theme
+        from tkinter import font as tkfont
+        px = self.px
         for hours, button in self.range_buttons.items():
             selected = hours == self.hours
-            fill = theme.active if selected else theme.control
-            ink = theme.accent if selected else theme.text
-            border = theme.accent if selected else mix_color(theme.edge, theme.text, .10)
-            button.configure(bg=fill, fg=ink, activebackground=fill, activeforeground=theme.accent,
-                             highlightbackground=border, highlightcolor=border)
+            font = tkfont.nametofont(str(button.cget("font")), root=button)
+            width = font.measure(str(button.cget("text"))) + 2 * px(13)
+            height = font.metrics("linespace") + 2 * px(5)
+            if selected:
+                fill, lit = theme.active, mix_color(theme.active, theme.text, .1)
+            else:
+                fill, lit = self.ground, mix_color(self.ground, theme.text, .08)
+            button.pill_images = (pill_image(button, width, height, fill), pill_image(button, width, height, lit))
+            button.configure(image=button.pill_images[0], fg=theme.text, activeforeground=theme.text)
 
     def _times(self, moment):
         if self.hours <= 12:

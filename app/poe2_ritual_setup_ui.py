@@ -189,9 +189,10 @@ class RitualSetupView:
                                 lambda mods=mods: self._change_map(panel, waystone_mods=mods))
                                for label, mods in WAYSTONE_OPTIONS), 4)
             tags = (
-                ("city", self._label(panel, "Stadtkarte ab Stufe 75", "City map, level 75+")),
-                ("industrial", self._label(panel, "Industrielle Fortschritte", "Industrial Improvements",
-                                           "Industrial Improvements")),
+                ("city", self._label(panel, "Stadtkarte", "City map", "City Map")),
+                ("precursor", self._label(panel, "Geschichte der Wegbereiter · +1 Tafel",
+                                          "History of the Precursors · +1 Tablet",
+                                          "History of the Precursors · +1 Tablet")),
                 ("rite", self._label(panel, "Ritus der Namenlosen", "Rite of the Nameless", "Rite of the Nameless")),
             )
             toggles = self._control_row(panel)

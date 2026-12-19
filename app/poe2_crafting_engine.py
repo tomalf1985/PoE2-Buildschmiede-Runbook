@@ -23,6 +23,25 @@ import re
 DATA = Path(__file__).with_name("poe2_crafting_bench.json.gz")
 EXPLICIT = ("explicit", "crafted", "fractured", "desecrated", "unknown")
 SIDES = ("prefix", "suffix")
+# The client's item class names (ItemClasses, 1.0.0.5.2) in German and English; a base's class is its "type"
+# (the crafting window's classes, the Well of Souls helper's guesses).
+TYPE_LABELS = {
+    "Amulet": ("Amulette", "Amulets"), "Ring": ("Ringe", "Rings"), "Belt": ("Gürtel", "Belts"),
+    "Body Armour": ("Körperrüstungen", "Body Armours"), "Helmet": ("Helme", "Helmets"),
+    "Gloves": ("Handschuhe", "Gloves"), "Boots": ("Stiefel", "Boots"), "Shield": ("Schilde", "Shields"),
+    "Buckler": ("Faustschilde", "Bucklers"), "Focus": ("Fokusse", "Foci"), "Quiver": ("Köcher", "Quivers"),
+    "Bow": ("Bögen", "Bows"), "Crossbow": ("Armbrüste", "Crossbows"), "Claw": ("Klauen", "Claws"),
+    "Dagger": ("Dolche", "Daggers"), "Flail": ("Flegel", "Flails"), "Spear": ("Speere", "Spears"),
+    "One Hand Axe": ("Einhandäxte", "One Hand Axes"), "One Hand Mace": ("Einhandstreitkolben", "One Hand Maces"),
+    "One Hand Sword": ("Einhandschwerter", "One Hand Swords"), "Two Hand Axe": ("Zweihandäxte", "Two Hand Axes"),
+    "Two Hand Mace": ("Zweihandstreitkolben", "Two Hand Maces"),
+    "Two Hand Sword": ("Zweihandschwerter", "Two Hand Swords"), "Quarterstaff": ("Kampfstäbe", "Quarterstaves"),
+    "Staff": ("Stäbe", "Staves"), "Wand": ("Zauberstäbe", "Wands"), "Sceptre": ("Zepter", "Sceptres"),
+    "Talisman": ("Talismane", "Talismans"), "TrapTool": ("Fallen", "Traps"), "Jewel": ("Juwelen", "Jewels"),
+    "Charm": ("Phiolen", "Charms"), "Life Flask": ("Lebensfläschchen", "Life Flasks"),
+    "Mana Flask": ("Manafläschchen", "Mana Flasks"),
+}
+RARITY_ORDER = ("normal", "magic", "rare")
 FLOORS = {"alchemy": (0,), "transmute": (0, 44, 70), "augment": (0, 44, 70), "regal": (0, 35, 50),
           "exalt": (0, 35, 50), "annul": (0,), "chaos": (0, 35, 50)}
 ALLOWED_RARITY = {"transmute": ("normal",), "augment": ("magic",), "regal": ("magic",), "alchemy": ("normal", "magic"),
@@ -78,9 +97,16 @@ class Bench:
         self.bases = data["bases"]
         self.profiles = {name: tuple(ids) for name, ids in data["profiles"].items()}
         self.families = data["families"]
+        # Per profile: the families a Breach desecration adds to the Well of Souls (tools/import_breach_desecration.py).
+        self.breach = {name: tuple(ids) for name, ids in data.get("breach", {}).items()}
         self.guaranteed = data["guaranteed"]
         self.currencies = data["currencies"]
         self.version = data.get("catalogue", {}).get("version", "")
+        # Per profile: "estimated" (every tier has the community's estimate as PoE2DB shows it for 1.0), "partial" or
+        # "unknown" (tiers without an estimate roll with the placeholder 1; tools/import_poe2db_weights.py).
+        self.weights = data.get("profileWeights", {})
+        # Where the pools and weights come from: client version, weight source and when its pages were fetched.
+        self.client = data.get("client", {})
 
     def family(self, ident):
         return self.families.get(ident)
@@ -391,24 +417,58 @@ def manual_rarity(item, side_to_add=""):
     return "magic" if counts["prefix"] + counts["suffix"] else "normal"
 
 
+def _manual_target(item, db, side):
+    """The rarity an item needs to take one more modifier of this side by hand: it only rises, so a rarity set by hand
+    stays while it holds the modifiers ("unresolved" or "capacity" when no rarity fits)."""
+    needed = manual_rarity(item, side)
+    if needed is None:
+        raise CraftError("unresolved")
+    current = item["rarity"] if item["rarity"] in RARITY_ORDER else needed
+    rarity = max(needed, current, key=RARITY_ORDER.index)
+    if rarity == "rare" and _base(item, db).get("rarity") == "magic":
+        raise CraftError("capacity")
+    return rarity
+
+
 def manual_add(item, db, group, tier_id, rank=None, rolls=None):
-    """Manual crafting: the item takes the rarity its affix count needs, as on the website's "+ Prefix"."""
+    """Manual crafting: the item rises to the rarity its affix count needs, as on the website's "+ Prefix"."""
     family = db.family(group)
     if not family:
         raise CraftError("group")
-    rarity = manual_rarity(item, family["side"])
-    if rarity is None:
-        raise CraftError("unresolved")
-    if rarity == "rare" and _base(item, db).get("rarity") == "magic":
-        raise CraftError("capacity")
-    draft = set_rarity(item, db, rarity)
+    draft = set_rarity(item, db, _manual_target(item, db, family["side"]))
     return set_mod(draft, db, group, tier_id, rank, rolls)
 
 
+def manual_families(item, db, side):
+    """The families "+ Prefix" and "+ Suffix" offer: those the item could take at the rarity the new modifier needs.
+    A normal item thus offers both sides, though it has no free slot yet."""
+    if locked(item, db) or side not in SIDES:
+        return []
+    try:
+        draft = set_rarity(item, db, _manual_target(item, db, side))
+    except CraftError:
+        return []
+    return family_list(draft, db, side)
+
+
 def manual_remove(item, db, index):
-    draft = remove(item, db, index)
-    rarity = manual_rarity(draft)
-    return set_rarity(draft, db, rarity) if rarity else draft
+    """Removing a modifier by hand keeps the rarity: a rare item with one modifier left stays rare, as after an
+    Orb of Annulment."""
+    return remove(item, db, index)
+
+
+def manual_set_rarity(item, db, value):
+    """The rarity chosen by hand, to start from an item one already has. Normal takes the explicit modifiers off; magic
+    and rare keep them while they fit (else "capacity")."""
+    if value == "normal" and item["rarity"] != "normal":
+        if locked(item, db):
+            raise CraftError("locked")
+        result = deepcopy(item)
+        result["mods"] = [row for row in result["mods"] if row["kind"] not in EXPLICIT]
+        result["pending"] = None
+        result["rarity"] = "normal"
+        return result
+    return set_rarity(item, db, value)
 
 
 def rows(item, db):
@@ -733,7 +793,9 @@ def bone_kind(base, name):
     return name == "Preserved Cranium" and base.get("type") == "Jewel"
 
 
-def _reveal_pool(item, db, side, floor, altered):
+def _reveal_pool(item, db, side, floor, altered, breach=False):
+    """The rows the Well of Souls draws from for a hidden side; `breach` adds the Breach desecration's own modifiers
+    (bench["breach"]), which only the Well of Souls helper asks for."""
     pool = []
     sources = ("Base", "Desecrated Modifiers", *(("Otherworldly",) if altered else ()))
     for entry in family_list(item, db, side):
@@ -748,6 +810,14 @@ def _reveal_pool(item, db, side, floor, altered):
                 own = (match.group(0).lower() + "_mod") if match else ""
                 tags = [tag for tag in tags if tag not in lich or tag == own]
             pool.append({"group": entry["id"], "tier": tier, "source": family["source"], "tags": tags})
+    if breach and not locked(item, db) and item.get("level") and side in SIDES and not _space(item, db, side):
+        for ident in db.breach.get((_base(item, db) or {}).get("profile"), ()):
+            family = db.family(ident)
+            if not family or family["side"] != side or _group_conflict(item, db, ident):
+                continue
+            tiers = [tier for tier in family["tiers"] if tier["ilvl"] <= item["level"]]
+            for tier in eligible_tiers(tiers, floor):
+                pool.append({"group": ident, "tier": tier, "source": family["source"], "tags": list(family["tags"])})
     return pool
 
 
@@ -1488,3 +1558,51 @@ def wish_label(family, rank=None):
         return tier["lines"][0]
     first = family["tiers"][0]["lines"][0]
     return RANGE.sub("#", first)
+
+# A build guide's stat priority in English ("Movement Speed", "+ Levels to all Minion Skills") against a modifier's line.
+GUIDE_STEMS = {"levels": "level", "resistances": "resistance", "skills": "skill", "allies": "ally", "charges": "charge",
+               "attributes": "attribute"}
+GUIDE_FILLERS = {"to", "of", "the", "your", "in", "a", "an"}
+
+
+def _guide_words(text):
+    return {GUIDE_STEMS.get(word, word) for word in re.findall(r"[a-z]+", text.lower())} - GUIDE_FILLERS
+
+
+def guide_wish(item, db, text):
+    """The desired affix a build guide's stat priority names, for the build guide's way into the workbench: the regular
+    modifier of the base whose line holds every word of the priority with the fewest others (its name decides between
+    equal lines). None when none does or two different lines fit equally well ("Missing Resistances")."""
+    want = _guide_words(text or "")
+    if not want:
+        return None
+    found = []
+    for ident, family in wish_families(item, db):
+        if family["source"] != "Base" or not any((tier.get("weight") or 0) > 0 and tier["ilvl"] <= item["level"]
+                                                 for tier in family["tiers"]):
+            continue
+        label = wish_label(family)
+        have = _guide_words(label)
+        if want <= have:
+            found.append((len(have - want), len(_guide_words(family.get("name", "")) - want), label, ident))
+    found.sort()
+    if not found or (len(found) > 1 and found[0][:2] == found[1][:2] and found[0][2] != found[1][2]):
+        return None
+    return found[0][3]
+
+
+def transmute_chance(item, db, ident):
+    """How often an Orb of Transmutation on the item's normal base rolls the family, from the roll weights of its pool;
+    None where a modifier of the pool has no estimate (the profile's weights are partial or unknown)."""
+    try:
+        plan = prepare({**item, "rarity": "normal", "mods": [], "omens": [], "pending": None}, db, "transmute")
+    except CraftError:
+        return None
+    total = hits = 0
+    for row in plan.get("pool") or ():
+        weight = row["tier"].get("rollWeight")
+        if not isinstance(weight, (int, float)) or weight <= 0:
+            return None
+        total += weight
+        hits += weight if row["group"] == ident else 0
+    return hits / total if total else None

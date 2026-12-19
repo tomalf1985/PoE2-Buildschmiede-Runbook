@@ -11,11 +11,14 @@ from typing import NamedTuple
 
 from poe2_blueprint_calc import STAT_NAMES, STATUS_LABELS, reason_text
 from poe2_build_import_interface_controls import DANGER, WARNING, Pill, RoundCard
+from poe2_build_art import item_art_ref
+from poe2_build_import_interface_inventory import SILHOUETTES, _slot_kind
 from poe2_build_import_interface_rail import tree_nodes
 from poe2_build_loadout import slot_label
 from poe2_build_values_ui import STAT_COLORS, number, phase_reading
 from poe2_overlay_controls import AutoHideScrollbar
 from poe2_overlay_theme_art import mix_color, theme_family as chrome_family
+from poe2_round_art import disc_icon, pill_image, progress_ring
 
 
 class PlanPalette(NamedTuple):
@@ -39,6 +42,8 @@ def plan_palette(theme):
     rail = mix_color(shell, "#000000", .14)
     card, field, edge, active = theme.control, theme.field_color, theme.edge, theme.active
     text, accent = theme.text, theme.accent
+    # Under the pointer a clear blue, as in the options (Fabi, 18.12.2026: "auch für die Hovers").
+    hover = getattr(theme, "signal_hover", active)
     muted = mix_color(text, shell, .24)
     # Soft one-pixel edges; the theme's edge colour at full strength reads as an old 3D frame.
     soft, field_edge = mix_color(edge, card, .35), mix_color(edge, field, .35)
@@ -47,13 +52,17 @@ def plan_palette(theme):
         shell=shell, bar=mix_color(shell, "#000000", .24), rail=rail, card=card, field=field, line=edge,
         text=text, muted=muted, accent=accent, disabled=mix_color(text, card, .62),
         tones={
-            "plain": (card, soft, text, active),
+            "plain": (card, soft, text, hover),
             "page": (rail, rail, muted, mix_color(rail, text, .07)),
-            "selected": (active, mix_color(active, accent, .45), accent, mix_color(active, accent, .14)),
-            "manage": (card, mix_color(soft, accent, .3), text, active),
+            # Colour direction B (Fabi, 18.12.2026): the chosen entry in the theme's dark blue without a light frame.
+            "selected": (active, active, accent, mix_color(active, accent, .08)),
+            # The main action of the Runbook window in the theme's blue, white text (Fabi, 18.12.2026: blue
+            # instead of white).
+            "signal": (active, active, text, hover),
+            "manage": (card, mix_color(soft, accent, .3), text, hover),
             "primary": (accent, accent, mix_color(shell, "#000000", .2), mix_color(accent, "#ffffff", .16)),
-            "screen": (card, soft, text, active),
-            "card": (field, field_edge, text, active),
+            "screen": (card, soft, text, hover),
+            "card": (field, field_edge, text, hover),
             "danger": (danger, mix_color(card, DANGER, .9), "#ffffff", mix_color(card, DANGER, .9)),
             "warning": (mix_color(card, WARNING, .82), WARNING, mix_color(shell, "#000000", .2),
                         mix_color(WARNING, "#ffffff", .14)),
@@ -69,6 +78,7 @@ SIDEBAR_GROUPS = (
     ("Widerstände", "Resistances", ("fire", "cold", "lightning", "chaos")),
 )
 OVERVIEW_STATS = ("life", "mana", "spirit", "energyShield", "fire", "cold", "lightning", "chaos")
+RESISTANCE_RINGS = ("fire", "cold", "lightning", "chaos")
 # Notebook page per entry of the page row: Übersicht, Passivbaum, Inventar, Fertigkeiten, Hinweise.
 OVERVIEW = 4
 PAGE_ROW = ((OVERVIEW, "Übersicht", "Overview"), (2, "Passivbaum", "Passive Tree"), (0, "Inventar", "Inventory"),
@@ -326,9 +336,13 @@ class BuildImportWorkspaceMixin:
         row.pack(fill="x")
         tk.Frame(content, bg=colors.line, height=1).pack(fill="x")
         self.page_pills = {}
+        # Design C: the pages sit in a round track.
+        track = RoundCard(row, self.looks, fill=colors.rail, edge=mix_color(colors.line, colors.rail, .35),
+                          ground=colors.rail, padx=4, pady=3, radius=self.looks.px(12))
+        track.pack(side="left")
         for index, de, en in PAGE_ROW:
-            self.page_pills[index] = self.pill(row, self.text(de, en), lambda i=index: self.select_page(i),
-                                               tone="page", padx=(0, 4))
+            self.page_pills[index] = self.pill(track.body, self.text(de, en), lambda i=index: self.select_page(i),
+                                               tone="page", padx=(0, 2), pady=2)
         self.screen_button = self.pill(row, "⛶  " + self.text("Im Vollbild öffnen", "Open full screen"),
                                        self.toggle_full_screen, side="right", padx=0, tone="screen", size=9).button
         self.window.bind("<F11>", lambda _event: self.toggle_full_screen())
@@ -488,7 +502,7 @@ class BuildImportWorkspaceMixin:
         self.overview_meta.pack(fill="x", pady=(2, 0))
         cards = tk.Frame(page, bg=colors.shell)
         cards.pack(fill="x", pady=(14, 0))
-        self.overview_cards = {}
+        self.overview_cards, self.overview_lines, self.overview_shown = {}, {}, {}
         specs = (("gear", "Ausrüstung", "Equipment", "inventory", "#e8c68f", "Inventar öffnen", "Open inventory", 0),
                  ("gems", "Fertigkeiten", "Skills", "gem", "#86d6ca", "Skill-Setup öffnen", "Open skill setup", 1),
                  ("tree", "Passivbaum", "Passive tree", "build", "#c3ace5", "Passivbaum öffnen", "Open passive tree",
@@ -498,14 +512,18 @@ class BuildImportWorkspaceMixin:
             edge = RoundCard(cards, self.looks, fill=colors.card, padx=16, pady=14)
             edge.grid(row=0, column=column, sticky="nsew", padx=(0 if column == 0 else 10, 0))
             box = edge.body
-            tk.Label(box, text=" " + self.text(de, en), image=self.icon(glyph, color, 18), compound="left", bg=colors.card,
-                     fg=colors.text, anchor="w", padx=0, font=(heading, 12, "bold")).pack(fill="x")
-            summary = tk.Label(box, bg=colors.card, fg=colors.muted, anchor="w", justify="left", font=(family, 9))
-            summary.pack(fill="x", pady=(4, 0))
-            lines = tk.Label(box, bg=colors.card, fg=colors.text, anchor="nw", justify="left", font=(family, 9), height=4)
-            lines.pack(fill="both", expand=True, pady=(6, 8))
-            for label in (summary, lines):
-                label.bind("<Configure>", lambda event: event.widget.configure(wraplength=max(1, event.width)))
+            # Design C: the title with the count as a round chip at its end, then one row per entry: a disc with
+            # the item or gem, or for the tree a bar per part of it.
+            top = tk.Frame(box, bg=colors.card)
+            top.pack(fill="x")
+            tk.Label(top, text=" " + self.text(de, en), image=self.icon(glyph, color, 18), compound="left",
+                     bg=colors.card, fg=colors.text, anchor="w", padx=0, font=(heading, 12, "bold")).pack(side="left")
+            summary = tk.Label(top, bg=colors.card, fg=colors.muted, compound="center", bd=0, padx=0, pady=0,
+                               font=(family, 8, "bold"))
+            summary.pack(side="right")
+            lines = tk.Frame(box, bg=colors.card)
+            lines.pack(fill="both", expand=True, pady=(10, 10))
+            lines.tint = color
             Pill(box, self.text(open_de, open_en) + "  →", lambda i=target: self.select_page(i), tone="card",
                  looks=self.looks, size=9).pack(anchor="w")
             self.overview_cards[key] = (summary, lines)
@@ -555,6 +573,17 @@ class BuildImportWorkspaceMixin:
             row, column = divmod(index, columns)
             tile.grid(row=row, column=column, sticky="w", pady=(8 if row else 0, 0))
 
+    def ring_value(self, label, key, result):
+        """Design C: a resistance shows as a ring that fills towards its cap; an open value leaves it empty."""
+        value = result["display"].get(key)
+        cap = (result["resists"].get(key) or {}).get("cap") or 75
+        colors = self.palette
+        share = max(0.0, float(value)) if isinstance(value, (int, float)) else 0.0
+        ring = progress_ring(label, self.looks.px(26), share, cap, STAT_COLORS.get(key, colors.accent),
+                             track=mix_color(colors.card, colors.text, .14))
+        label.configure(image=ring, compound="left", padx=0, text="  " + label.cget("text"))
+        label.ring = ring
+
     def schedule_values(self, _event=None):
         if self.values_job is None and self.window.winfo_exists():
             self.values_job = self.window.after(60, self.refresh_values)
@@ -603,7 +632,10 @@ class BuildImportWorkspaceMixin:
             self.text(f"Stufe {level}", f"Level {level}") if type(level) is int else self.text("Stufe offen",
                                                                                                "Level pending")))))
         for key, label in self.overview_values.items():
-            label.configure(text=self.value_text(key, result))
+            text = self.value_text(key, result)
+            label.configure(text=text)
+            if key in RESISTANCE_RINGS:
+                self.ring_value(label, key, result)
         self.refresh_overview(result)
 
     def refresh_overview(self, result):
@@ -611,36 +643,122 @@ class BuildImportWorkspaceMixin:
         class_name = setup.get("className", "")
         self.overview_meta.configure(text=" · ".join(filter(None, (
             self.phase_caption(), f"PoE 2 {result['patch']}", self.class_labels.get(class_name, class_name)))))
-        gear = {slot: item for slot, item in setup.get("gear", {}).items() if item}
-        summary, lines = self.overview_cards["gear"]
-        summary.configure(text=self.text(f"{len(gear)} Plätze belegt", f"{len(gear)} slots filled") if gear else
-                          self.text("Noch keine Ausrüstung.", "No equipment yet."))
-        rows = [f"{slot_label(slot, self.language)}: {item.get('name') or item.get('base') or '—'}"
-                for slot, item in gear.items() if isinstance(item, dict)]
-        lines.configure(text="\n".join(rows[:4]) + ("\n…" if len(rows) > 4 else ""))
+        gear = {slot: item for slot, item in setup.get("gear", {}).items() if isinstance(item, dict) and item}
+        self.overview_chip("gear", self.text(f"{len(gear)} Plätze belegt", f"{len(gear)} slots filled") if gear else
+                           self.text("Noch keine Ausrüstung", "No equipment yet"))
+        rows = []
+        for slot, item in list(gear.items())[:4]:
+            name = item.get("name") or item.get("base") or "—"
+            fallback = SILHOUETTES.get(slot) or SILHOUETTES.get(_slot_kind(slot))
+            art = item_art_ref(name, item.get("base") or "") if name != "—" else ""
+            rows.append((slot_label(slot, self.language), name,
+                         art or (f"assets/ui/icon_{fallback}.png" if fallback else "")))
+        self.overview_rows("gear", rows, more=len(gear) > 4)
         groups = setup.get("gems", [])
-        summary, lines = self.overview_cards["gems"]
-        summary.configure(text=self.text(f"{len(groups)} Fertigkeiten", f"{len(groups)} skills") if groups else
-                          self.text("Fertigkeiten für diese Phase offen.", "Skills for this phase pending."))
-        names = [self.reference(group, "skills")[1] for group in groups[:5]]
-        lines.configure(text="\n".join(names[:4]) + ("\n…" if len(groups) > 4 else ""))
+        self.overview_chip("gems", self.text(f"{len(groups)} Fertigkeiten", f"{len(groups)} skills") if groups else
+                           self.text("Fertigkeiten offen", "Skills pending"))
+        rows = []
+        for group in groups[:4]:
+            record, title, _note = self.reference(group, "skills")
+            rows.append(("", title, record.get("icon") or record.get("imageLocal") or ""))
+        self.overview_rows("gems", rows, more=len(groups) > 4)
         nodes = tree_nodes(setup)
         tree = setup.get("tree", {}) if isinstance(setup.get("tree"), dict) else {}
-        summary, lines = self.overview_cards["tree"]
-        summary.configure(text=self.text(f"{len(nodes)} Knoten", f"{len(nodes)} nodes") if nodes else
-                          self.text("Noch keine Passivpunkte.", "No passives yet."))
+        self.overview_chip("tree", self.text(f"{len(nodes)} Knoten", f"{len(nodes)} nodes") if nodes else
+                           self.text("Noch keine Passivpunkte", "No passives yet"))
         asc = setup.get("ascendancy", "")
         counts = [(self.text("Gemeinsam", "Shared"), len(tree.get("main", []) or [])),
                   (self.text("Waffenset I", "Weapon set I"), len(tree.get("I", []) or [])),
                   (self.text("Waffenset II", "Weapon set II"), len(tree.get("II", []) or [])),
                   (self.asc_labels.get(asc, asc) or self.text("Aszendenz", "Ascendancy"), len(tree.get("asc", []) or []))]
         detail = self.phase_detail(self.phase) if self.phase > 0 else ""
-        lines.configure(text="\n".join(f"{label} · {count}" for label, count in counts) +
-                        (f"\n{detail}" if "+" in detail else ""))
+        self.overview_bars(counts, detail if "+" in detail else "")
         # What still keeps values open, in the player's words.
         reasons = list(dict.fromkeys(reason_text(entry, self.language) for entry in result["open"]))
         self.overview_note.configure(text=(self.text("Noch offen: ", "Still open: ") + " ".join(reasons[:2]) +
                                            (" …" if len(reasons) > 2 else "")) if reasons else "")
+
+    def overview_chip(self, key, text):
+        """The count of an overview card as a round chip beside its title."""
+        summary, lines = self.overview_cards[key]
+        if summary.cget("text") == text:
+            return
+        colors = self.palette
+        font = tkfont.Font(root=summary, font=summary.cget("font"))
+        image = pill_image(summary, font.measure(text) + 18, font.metrics("linespace") + 6,
+                           mix_color(colors.card, lines.tint, .14))
+        summary.configure(text=text, image=image, fg=mix_color(lines.tint, colors.text, .35))
+        summary.image = image
+
+    def overview_rows(self, key, rows, *, more=False):
+        """Gear or skills of an overview card: a round disc with the picture, the slot and the name. Drawn anew
+        only when they change, so a value update does not flicker the cards."""
+        summary, lines = self.overview_cards[key]
+        self.overview_lines[key] = [f"{slot}: {name}" if slot else name for slot, name, _art in rows]
+        shown = (tuple(rows), more, self.language)
+        if self.overview_shown.get(key) == shown:
+            return
+        self.overview_shown[key] = shown
+        for child in lines.winfo_children():
+            child.destroy()
+        colors, family = self.palette, chrome_family(self.app)
+        size = self.looks.px(26)
+        ground = mix_color(colors.card, "#000000", .25)
+        edge = mix_color(colors.card, lines.tint, .45)
+        for slot, name, art in rows:
+            row = tk.Frame(lines, bg=colors.card)
+            row.pack(fill="x", pady=(0, 5))
+            glyph = None if art else "inventory" if key == "gear" else "gem"
+            picture = disc_icon(row, size, art=art or None, glyph=glyph, color=lines.tint, ground=ground, edge=edge)
+            disc = tk.Label(row, image=picture, bg=colors.card, bd=0)
+            disc.image = picture
+            disc.pack(side="left", padx=(0, 8))
+            if slot:
+                tk.Label(row, text=slot, bg=colors.card, fg=colors.muted, anchor="w", width=12,
+                         font=(family, 8)).pack(side="left")
+            tk.Label(row, text=name, bg=colors.card, fg=colors.text, anchor="w",
+                     font=(family, 9)).pack(side="left", fill="x", expand=True)
+        if more:
+            tk.Label(lines, text="…", bg=colors.card, fg=colors.muted, anchor="w",
+                     font=(family, 9)).pack(fill="x")
+
+    def overview_bars(self, counts, detail=""):
+        """The passive tree card: one thin round bar per part of the tree, as share of all its points."""
+        summary, lines = self.overview_cards["tree"]
+        self.overview_lines["tree"] = [f"{label} · {count}" for label, count in counts] + ([detail] if detail else [])
+        shown = (tuple(counts), detail)
+        if self.overview_shown.get("tree") == shown:
+            return
+        self.overview_shown["tree"] = shown
+        for child in lines.winfo_children():
+            child.destroy()
+        colors, family, px = self.palette, chrome_family(self.app), self.looks.px
+        total = max(1, sum(count for _label, count in counts))
+        track = mix_color(colors.card, colors.text, .1)
+        for label, count in counts:
+            row = tk.Frame(lines, bg=colors.card)
+            row.pack(fill="x", pady=(0, 7))
+            head = tk.Frame(row, bg=colors.card)
+            head.pack(fill="x")
+            tk.Label(head, text=label, bg=colors.card, fg=colors.text, anchor="w", font=(family, 8)).pack(side="left")
+            tk.Label(head, text=str(count), bg=colors.card, fg=colors.text, font=(family, 8, "bold")).pack(side="right")
+            bar = tk.Canvas(row, bg=colors.card, height=px(5), highlightthickness=0, bd=0)
+            bar.pack(fill="x", pady=(px(3), 0))
+            bar.share = count / total
+
+            def draw(event, bar=bar):
+                bar.delete("all")
+                middle, thick = event.height / 2, max(2, event.height - 1)
+                left, right = thick / 2, max(thick / 2, event.width - thick / 2)
+                bar.create_line(left, middle, right, middle, fill=track, width=thick, capstyle="round")
+                if bar.share > 0:
+                    end = left + (right - left) * bar.share
+                    bar.create_line(left, middle, max(left + .5, end), middle, fill=lines.tint, width=thick,
+                                    capstyle="round")
+            bar.bind("<Configure>", draw)
+        if detail:
+            tk.Label(lines, text=detail, bg=colors.card, fg=colors.muted, anchor="w", justify="left",
+                     font=(family, 8)).pack(fill="x")
 
     def show_saved_state(self):
         if self.dirty:

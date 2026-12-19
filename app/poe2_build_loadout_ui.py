@@ -11,7 +11,9 @@ from poe2_build_items import item_card, item_rarity, rarity_color, render_item_c
 from poe2_build_loadout import CHARM_SLOTS, GemGroup, resolve_asset, slot_label
 from poe2_language import display_label
 from poe2_lexicon import GERMAN_ITEM_TYPES
+from poe2_overlay_controls import FlowRow, RoundedSurface
 from poe2_overlay_theme_art import BUILD_TOPIC_ACCENTS, mix_color
+from poe2_round_art import as_font, disc_icon, fit_pill, pill_image
 from poe2_website_content import localized_text
 
 
@@ -87,12 +89,19 @@ def _gem_information(asset, language):
     return lines, tuple(tag.strip() for tag in (tags or "").split(",") if tag.strip())
 
 
-def _gem_tooltip(window, widget, gem):
+def _gem_entry(window, gem):
+    """The tooltip of a gem: its description, else its note; None without either."""
     summary = localized_text((gem.record or {}).get("description"), window.app.language) or gem.note
-    if summary:
-        target = ("gem", gem.id) if gem.record else None
-        entry = (gem.name, summary, target) if target else (gem.name, summary)
-        widget.detail_at_point = lambda x, y: (target or gem.name, entry)
+    if not summary:
+        return None
+    target = ("gem", gem.id) if gem.record else None
+    entry = (gem.name, summary, target) if target else (gem.name, summary)
+    return target or gem.name, entry
+
+
+def _gem_tooltip(window, widget, gem):
+    if detail := _gem_entry(window, gem):
+        widget.detail_at_point = lambda x, y: detail
         window.app.term_tips.register(widget)
 
 
@@ -200,53 +209,404 @@ def _gem_header(window, parent, group, row=None, *, compact=False):
     _gem_tooltip(window, header, skill)
 
 
-def render_gems(window, parent, groups):
-    """Skills as half-width cards in two columns, so a phase with many skills needs little scrolling.
+SKILL_COLUMN = 100  # points: the narrowest slot of a three-column strip; below it the strip keeps two columns
 
-    Each card shows the skill with its level, state and weapon set on a small line below the name and its supports
-    by name below that."""
-    px = window.layout.px
-    language = window.app.language
-    grid = tk.Frame(parent, bg=getattr(parent, "guide_card_color", window.theme.control))
-    grid.guide_card_color = grid.cget("bg")
-    grid.see_through = getattr(parent, "see_through", False)
-    grid.pack(fill="x")
-    grid.columnconfigure((0, 1), weight=1, uniform="gems")
-    for index, group in enumerate(groups):
-        tile = section_tile(window, grid)
-        surface = tile.guide_card_color
-        column = index % 2
-        tile.grid(row=index // 2, column=column, sticky="nsew", pady=(0, px(4)),
-                  padx=(0, px(2)) if column == 0 else (px(2), 0))
-        head = tk.Frame(tile, bg=surface)
-        head.guide_card_color = surface
-        head.pack(fill="x")
-        _gem_header(window, tile, group, head, compact=True)
-        if values := _gem_group_values(group, language):
-            # Below the name, aligned with its text: beside it, "Stufe 9 · Deaktiviert · Waffenset I" left a
-            # half-width card so little room that long skill names broke into single letters.
-            meta = tk.Label(head, text=" · ".join(values), bg=surface, fg=window.theme.text, font=window.ui_font(8),
-                            anchor="w", justify="left", padx=0)
-            meta.pack(fill="x", padx=(px(28), 0))
-            _wrapping(meta, window, 2)
+
+def _skill_key(group):
+    return group.skill.id or group.skill.name
+
+
+def _icon_size(window, size):
+    """The HUD's larger page icons where the window offers them; a plain test window keeps the points."""
+    pixels = getattr(window, "_icon_pixels", None)
+    return pixels(size) if pixels else window.layout.px(size)
+
+
+class SkillBar:
+    """Skills & Supports as a socket strip (Fabi's choice C, L47, 18.12.2026). Every skill is a round slot with its gem
+    large in a dark disc, its name below and its supports as small round sockets, the chosen slot in the theme's blue
+    and the others grey, without edges. Each slot is a card surface of its own, so it is as see-through as the HUD's
+    cards. Below stands one card for the chosen skill: its level and state as chips, its supports as rows that open
+    their description and tags, its note. Tips and notes stand large and bold enough to read beside the game."""
+
+    def __init__(self, window, parent, groups, selected="", on_select=None):
+        self.window, self.groups, self.on_select = window, list(groups), on_select
+        self.px = px = window.layout.px
+        theme = self.theme = window.theme
+        self.language = window.app.language
+        self.ground = getattr(parent, "guide_card_color", None) or parent.cget("bg")
+        # The slots share the cards' grey, as in the draft; on a see-through HUD both are equally visible.
+        self.card_fill = mix_color(theme.control, theme.text, .05)
+        self.slot_fill = self.card_fill
+        self.slot_hover = mix_color(self.card_fill, theme.text, .06)
+        self.active = theme.active
+        self.active_lit = getattr(theme, "active_hover", "") or mix_color(theme.active, theme.text, .06)
+        keys = [_skill_key(group) for group in self.groups]
+        self.index = keys.index(selected) if selected in keys else 0
+        self.hovered = None
+        self.boxes = []
+        self.disc_size, self.socket_size = _icon_size(window, 42), _icon_size(window, 20)
+        self.name_font = window.ui_font(11, "bold")
+        self.frame = tk.Frame(parent, bg=self.ground)
+        self.frame.guide_card_color = self.ground
+        self.frame.see_through = getattr(parent, "see_through", False)
+        self.frame.bar = self
+        self.frame.pack(fill="x")
+        self.strip = tk.Frame(self.frame, bg=self.ground, height=1)
+        self.strip.pack(fill="x")
+        self.strip.bind("<Configure>", self._configure, add="+")
+        self.slots = [self._slot(index, group) for index, group in enumerate(self.groups)]
+        self.holder = tk.Frame(self.frame, bg=self.ground)
+        self.holder.guide_card_color = self.ground
+        self.holder.see_through = self.frame.see_through
+        self.holder.pack(fill="x", pady=(px(6), 0))
+        self.width = 0
+        self.card = None
+        # Each skill's card is built once and swapped in on a later click; the others are laid out out of sight
+        # while the page rests. Rebuilding a card on each click made the page reflow several times and flicker
+        # (Fabi, 19.12.2026).
+        self.cards = {}
+        self.prepare_job = None
+        self.show_card()
+
+    # ------------------------------------------------------------------ the strip
+
+    def _shell(self, parent, fill, radius):
+        """A rounded surface without an edge; the HUD's card surface where the window offers it."""
+        px = self.px
+        maker = getattr(self.window, "card_shell", None)
+        if maker is not None:
+            shell = maker(parent, fill=fill, border=fill, radius=px(radius), inset=px(2))
+            shell.set_colors(border="")
+        else:
+            shell = RoundedSurface(parent, bg=parent.cget("bg"), fill=fill, border="", radius=px(radius),
+                                   inset=px(2))
+        return shell
+
+    def _slot_color(self, index):
+        lit = index == self.hovered
+        if index == self.index:
+            return self.active_lit if lit else self.active
+        return self.slot_hover if lit else self.slot_fill
+
+    def _slot(self, index, group):
+        shell = self._shell(self.strip, self._slot_color(index), 14)
+        canvas = shell.canvas = tk.Canvas(shell.body, bg=shell.fill, highlightthickness=0, bd=0, width=1, height=1,
+                                          cursor="hand2")
+        canvas.pack(fill="x")
+        canvas.skill_bar = self
+        shell.name, shell.sockets, shell.pictures = None, [], []
+        for widget in (shell, canvas):
+            widget.bind("<Enter>", lambda _event: self._hover(index), add="+")
+            widget.bind("<Leave>", lambda _event: self._hover(None), add="+")
+        canvas.bind("<ButtonRelease-1>", lambda event: self._click(index, event), add="+")
+        shell.bind("<ButtonRelease-1>", lambda _event: self.select(index), add="+")
+        if any(_gem_entry(self.window, gem) for gem in (group.skill, *group.sockets)):
+            canvas.detail_at_point = lambda x, y: self.detail_at_point(index, x, y)
+            self.window.app.term_tips.register(canvas)
+        return shell
+
+    def arrange(self, width):
+        """Slot boxes in rows of two or three; a row's slots share its height, a last short row stands centred."""
+        px = self.px
+        gap, pad = px(6), px(8)
+        # Two columns, three where each slot keeps SKILL_COLUMN points; a single skill keeps a slot's width.
+        columns = 3 if len(self.groups) > 2 and (width - 2 * gap) / 3 >= px(SKILL_COLUMN) else 2
+        slot_width = max(px(60), (width - gap * (columns - 1)) // columns)
+        inner = slot_width - 2 * (self.slots[0].inset if self.slots else 0)
+        self.text_width = max(px(40), inner - 2 * px(6))
+        self.per_row = max(1, (inner - 2 * pad + px(5)) // (self.socket_size + px(5)))
+        heights = []
+        for shell, group in zip(self.slots, self.groups):
+            probe = shell.canvas.create_text(0, 0, text=group.skill.name, font=self.name_font, width=self.text_width,
+                                             anchor="nw", justify="center")
+            x0, y0, x1, y1 = shell.canvas.bbox(probe) or (0, 0, 0, 0)
+            shell.canvas.delete(probe)
+            sockets = len(group.sockets)
+            lines = -(-sockets // self.per_row) if sockets else 0
+            shell.content = (pad + self.disc_size + px(5) + (y1 - y0)
+                             + (px(6) + lines * self.socket_size + (lines - 1) * px(5) if lines else 0) + pad)
+            heights.append(shell.content + 2 * shell.inset)
+        self.boxes, y = [], 0
+        for start in range(0, len(self.groups), columns):
+            row = list(range(start, min(start + columns, len(self.groups))))
+            height = max(heights[index] for index in row)
+            left = (width - (len(row) * slot_width + (len(row) - 1) * gap)) // 2
+            for place, index in enumerate(row):
+                x0 = left + place * (slot_width + gap)
+                self.boxes.append((x0, y, x0 + slot_width, y + height))
+            y += height + gap
+        return max(1, y - gap)
+
+    def draw(self, index):
+        """One slot: the gem in its disc, the name, the sockets centred in rows."""
+        px, shell, group = self.px, self.slots[index], self.groups[index]
+        canvas = shell.canvas
+        canvas.delete("all")
+        shell.pictures, shell.sockets = [], []
+        width = int(canvas.cget("width"))
+        middle, pad = width // 2, px(8)
+        logical = self._slot_color(index)
+        shade = 1.0 if group.enabled else .5
+        ground = mix_color(logical, "#000000", .35)
+        disc = disc_icon(canvas, self.disc_size, art=group.skill.icon or None, glyph="gem", color=self.theme.text,
+                         ground=ground, shade=shade)
+        shell.pictures.append(disc)
+        canvas.create_image(middle, pad, image=disc, anchor="n")
+        shell.disc_box = (middle - self.disc_size // 2, pad, middle + self.disc_size // 2, pad + self.disc_size)
+        color = (SUPPORT_COLOR if group.skill.kind == "support" else SKILL_COLOR) if group.enabled \
+            else mix_color(self.theme.text, logical, .45)
+        shell.name = canvas.create_text(middle, pad + self.disc_size + px(5), text=group.skill.name,
+                                        font=self.name_font, fill=color, width=self.text_width, anchor="n",
+                                        justify="center")
+        top = (canvas.bbox(shell.name) or (0, 0, 0, 0))[3] + px(6)
+        step = self.socket_size + px(5)
+        for start in range(0, len(group.sockets), self.per_row):
+            line = group.sockets[start:start + self.per_row]
+            left = middle - (len(line) * step - px(5)) // 2
+            for place, gem in enumerate(line):
+                image = disc_icon(canvas, self.socket_size, art=gem.icon or None, glyph="gem", color=self.theme.text,
+                                  ground=ground, shade=shade)
+                shell.pictures.append(image)
+                x = left + place * step
+                canvas.create_image(x, top, image=image, anchor="nw")
+                shell.sockets.append((x, top, x + self.socket_size, top + self.socket_size, gem))
+            top += step
+
+    def _configure(self, event):
+        if event.width <= 1 or event.width == self.width:
+            return
+        self.width = event.width
+        height = self.arrange(event.width)
+        if int(self.strip.cget("height")) != height:
+            self.strip.configure(height=height)
+        for index, (shell, (x0, y0, x1, y1)) in enumerate(zip(self.slots, self.boxes)):
+            shell.place(x=x0, y=y0, width=x1 - x0, height=y1 - y0)
+            shell.canvas.configure(width=x1 - x0 - 2 * shell.inset, height=shell.content)
+            self.draw(index)
+        self.window._refit_route()
+
+    def socket_at_point(self, index, x, y):
+        return next((gem for x0, y0, x1, y1, gem in self.slots[index].sockets if x0 <= x < x1 and y0 <= y < y1),
+                    None)
+
+    def detail_at_point(self, index, x, y):
+        """The tooltip of the socket under the pointer, or of the skill over its round picture; none elsewhere on the
+        slot, where it only stood in the way (Fabi, 19.12.2026)."""
+        gem = self.socket_at_point(index, x, y)
+        if gem is None:
+            x0, y0, x1, y1 = getattr(self.slots[index], "disc_box", (0, 0, 0, 0))
+            if not (x0 <= x < x1 and y0 <= y < y1):
+                return None
+            gem = self.groups[index].skill
+        return _gem_entry(self.window, gem)
+
+    def _repaint(self, index):
+        shell, fill = self.slots[index], self._slot_color(index)
+        setter = getattr(self.window, "set_card_shell", None)
+        if setter is not None:
+            setter(shell, fill=fill)
+        else:
+            shell.set_colors(fill=fill)
+        shell.canvas.configure(bg=shell.fill)
+        if self.width:
+            self.draw(index)
+
+    def _hover(self, index):
+        if index != self.hovered:
+            previous, self.hovered = self.hovered, index
+            for changed in {previous, index} - {None}:
+                self._repaint(changed)
+
+    def _click(self, index, event):
+        self.select(index, open_gem=self.socket_at_point(index, event.x, event.y))
+
+    def select(self, index, open_gem=None):
+        """Choose a skill; a socket also opens its support's row in the card."""
+        if index != self.index:
+            previous, self.index = self.index, index
+            if self.on_select:
+                self.on_select(_skill_key(self.groups[index]))
+            self._repaint(previous)
+            self._repaint(index)
+            self.show_card()
+        if open_gem is not None:
+            row = next((row for row in self.card.rows if row.gem is open_gem), None)
+            if row is not None and not row.details.winfo_manager():
+                row.toggle()
+        self.window._refit_route()
+        self.window._schedule_targets()
+
+    # ------------------------------------------------------------------ the chosen skill's card
+
+    def _surface(self):
+        """A rounded grey card without an edge, as the gear page's cards."""
+        px = self.px
+        logical = self.card_fill
+        shell = self._shell(self.holder, logical, 12)
+        surface = shell.fill
+        inner = tk.Frame(shell.body, bg=surface)
+        inner.pack(fill="x", padx=px(8), pady=px(6))
+        inner.guide_card_color = surface
+        # Colours mixed from the card use its own colour, not a see-through HUD's key colour.
+        inner.logical = logical
+        inner.shell = shell
+        return inner
+
+    def _label(self, parent, text, *, points=10, bold=False, color=None, inset=2):
+        surface = parent.cget("bg")
+        label = tk.Label(parent, text=text, bg=surface, fg=color or self.theme.text, anchor="w", justify="left",
+                         font=self.window.ui_font(points, "bold") if bold else self.window.ui_font(points), bd=0)
+        _wrapping(label, self.window, inset)
+        return label
+
+    def _chip(self, parent, text, logical):
+        px = self.px
+        surface = parent.cget("bg")
+        font = self.window.ui_font(10, "bold")
+        fill = mix_color(logical, self.theme.text, .12)
+        chip = tk.Label(parent, text=text, compound="center", padx=0, pady=0, font=font, bd=0, bg=surface,
+                        fg=self.theme.text, highlightthickness=0)
+
+        def paint(width, height):
+            chip.pill = pill_image(chip, max(width, height), height, fill)
+            chip.configure(image=chip.pill)
+
+        fit_pill(chip, as_font(chip, font), px(8), px(2), paint)
+        return chip
+
+    def show_card(self):
+        previous = self.card
+        cached = self.cards.get(self.index)
+        if cached is not None:
+            # The new card stands before the old one leaves, so the page never shrinks in between.
+            cached.shell.place_forget()
+            cached.shell.pack(fill="x")
+            self.card = cached
+        else:
+            self.card = self._build_card(self.index)
+            self.card.shell.pack(fill="x")
+        if previous is not None and previous is not self.card:
+            previous.shell.pack_forget()
+        self._prepare_later()
+
+    def _prepare_later(self, delay=120):
+        if self.prepare_job is None and len(self.cards) < len(self.groups):
+            self.prepare_job = self.holder.after(delay, self._prepare_next)
+
+    def _prepare_next(self):
+        """Lay out one more skill's card out of sight at the shown card's width; one per pause, so the HUD stays
+        responsive."""
+        self.prepare_job = None
+        if not self.holder.winfo_exists():
+            return
+        if not self.card.shell.winfo_ismapped():
+            # The page is still being arranged out of sight, or the HUD is hidden: try again later.
+            self._prepare_later(500)
+            return
+        index = next((index for index in range(len(self.groups)) if index not in self.cards), None)
+        if index is None:
+            return
+        card = self._build_card(index)
+        card.shell.place(x=-20 * self.holder.winfo_width() - 1000, y=0, width=self.card.shell.winfo_width())
+        self._prepare_later()
+
+    def _build_card(self, index):
+        group = self.groups[index]
+        skill = group.skill
+        language, px = self.language, self.px
+        card = self.cards[index] = self._surface()
+        card.group, card.rows = group, []
+        color = SUPPORT_COLOR if skill.kind == "support" else SKILL_COLOR
+        card.head = self._row(card, skill, title=True, color=color)
+        card.title = card.head.name
+        values = _gem_group_values(group, language)
+        card.chips = []
+        if values:
+            chips = FlowRow(card, bg=card.guide_card_color, gap=px(5))
+            chips.pack(fill="x", pady=(px(2), px(4)))
+            card.chips = [self._chip(chips, value, card.logical) for value in values]
         for source in group.granted_sources:
-            _gem_grant(window, tile, source)
+            _gem_grant(self.window, card, source)
         if any(gem.kind == "skill" for gem in group.sockets):
             label = display_label(("Eingesetzte Gemmen", "Socketed Gems", "Socketed gems"), language)
-            _message(window, tile, label, tone="muted", points=8)
+            self._label(card, label, points=10, bold=True, color=mix_color(self.theme.text, card.logical, .3)
+                        ).pack(fill="x", pady=(px(4), 0))
         for gem in group.sockets:
-            # Supports by name only: their level and quality stay in the Blueprint planner.
-            skill = gem.kind == "skill"
-            prefix = display_label(("Fertigkeit", "Skill", "Skill"), language) + " · " if skill else ""
-            badge = tk.Label(tile, text=prefix + gem.name, bg=surface, fg=SKILL_COLOR if skill else SUPPORT_COLOR,
-                             font=window.ui_font(8), padx=px(2), anchor="w", justify="left")
-            image = gem_icon(badge, gem.icon, size=px(16))
-            badge.configure(image=image, compound="left")
-            badge.image = image
-            badge.pack(fill="x", pady=(px(1), 0))
-            badge.bind("<Configure>", lambda event: event.widget.configure(
-                wraplength=max(1, event.width - px(22))), add="+")
-            _gem_tooltip(window, badge, gem)
+            card.rows.append(self._row(card, gem))
+        card.note = None
+        if skill.note:
+            card.note = self._label(card, skill.note, points=11, bold=True)
+            card.note.pack(fill="x", pady=(px(6), 0))
+        return card
+
+    def _row(self, card, gem, *, title=False, color=None):
+        """A gem as a row: its picture, its name bold and a short line below; a click opens its description and
+        tags. The skill's own row heads the card."""
+        px, window, language = self.px, self.window, self.language
+        surface, logical = card.guide_card_color, card.logical
+        lines, tags = _gem_information(gem, language)
+        lines = tuple(line for line in lines if line != gem.note)
+        row = tk.Frame(card, bg=surface)
+        row.guide_card_color = surface
+        row.gem = gem
+        row.pack(fill="x", pady=(0 if title else px(3), px(2)))
+        top = tk.Frame(row, bg=surface)
+        top.pack(fill="x")
+        top.columnconfigure(1, weight=1)
+        icon = tk.Label(top, bg=surface, bd=0)
+        image = disc_icon(icon, _icon_size(window, 28 if title else 24), art=gem.icon or None, glyph="gem",
+                          color=self.theme.text, ground=mix_color(logical, "#000000", .35))
+        icon.configure(image=image)
+        icon.image = image
+        icon.grid(row=0, column=0, rowspan=2, sticky="w", padx=(0, px(8)))
+        _gem_tooltip(window, icon, gem)
+        row.icon = icon
+        row.name = self._label(top, gem.name, points=12 if title else 11, bold=True, color=color, inset=4)
+        row.name.grid(row=0, column=1, sticky="ew")
+        row.sub = None
+        if not title:
+            kind = (("Fertigkeit", "Skill", "Skill") if gem.kind == "skill" else ("Support", "Support", "Support"))
+            sub = gem.note or display_label(kind, language)
+            row.sub = self._label(top, sub, points=10, bold=True,
+                                  color=mix_color(self.theme.text, logical, .22), inset=4)
+            row.sub.grid(row=1, column=1, sticky="ew")
+        details = row.details = tk.Frame(row, bg=surface)
+        details.guide_card_color = surface
+        built = False
+
+        def toggle():
+            nonlocal built
+            if details.winfo_manager():
+                details.pack_forget()
+            else:
+                if not built:
+                    for line in lines:
+                        self._label(details, line, points=10).pack(fill="x", pady=(px(1), 0))
+                    if tags:
+                        details.tags = self._label(details, "  ·  ".join(tags), points=10, bold=True,
+                                                   color=self.theme.accent)
+                        details.tags.pack(fill="x", pady=(px(3), 0))
+                    built = True
+                details.pack(fill="x", padx=(image.width() + px(8), 0), pady=(px(3), 0))
+            window._refit_route()
+            window._schedule_targets()
+
+        row.toggle = toggle
+        if lines or tags:
+            for widget in (top, icon, row.name, *((row.sub,) if row.sub else ())):
+                widget.configure(cursor="hand2")
+                widget.bind("<ButtonRelease-1>", lambda _event: toggle(), add="+")
+        return row
+
+
+def render_gems(window, parent, groups, *, selected="", on_select=None):
+    """The skills as a socket strip with a card for the chosen one (Fabi's choice C, L47, 18.12.2026). selected names
+    the chosen skill by its id or name; on_select hears a new choice, so the companion keeps it per build and
+    phase."""
+    if not groups:
+        return None
+    return SkillBar(window, parent, groups, selected, on_select).frame
 
 
 def render_gem_references(window, parent, references):

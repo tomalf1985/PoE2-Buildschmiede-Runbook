@@ -1,0 +1,90 @@
+{
+  "schema": "buildschmiede.map-suggestions.v1",
+  "about": "Map suggestions under 'Nächste Map' for goals the Runbook's own map data does not cover yet (Fabi, 19.12.2026). Labels: [de, hybrid, en]. PoE2 1.0 came out on 11.12.2026 and has no map tier list yet: the 1.0 rules come from maxroll and ConquestCapped (11.-13.12.2026), the layouts from poe2wiki and older lists (patch per map). Essences and strongboxes come from the client export 1.0.0c (WorldAreas, see Doku/WORKLOG_R19.md, 17.12.2026). Temple names no map: any layout works.",
+  "mechanics": {
+    "breach": {
+      "tip": ["Offene Maps geben dem Riss mehr Platz.", "Offene Maps geben dem Breach mehr Platz.", "Open maps give the Breach more room."],
+      "source": "https://maxroll.gg/poe2/resources/breach",
+      "maps": [
+        {"id": "map.steppe", "reason": ["offen und quadratisch", "offen und quadratisch", "open and square"], "patch": "0.1", "source": "https://www.aoeah.com/news/3754--poe-2-breach-map-tier-list--best-maps"},
+        {"id": "map.savannah", "reason": ["offenes Layout", "offenes Layout", "open layout"], "patch": "0.1", "source": "https://www.aoeah.com/news/3754--poe-2-breach-map-tier-list--best-maps"},
+        {"id": "map.rustbowl", "reason": ["offenes Layout", "offenes Layout", "open layout"], "patch": "0.1", "source": "https://www.aoeah.com/news/3754--poe-2-breach-map-tier-list--best-maps"},
+        {"id": "map.willow", "reason": ["größtenteils offen", "größtenteils offen", "mostly open"], "patch": "0.1", "source": "https://www.poe2wiki.net/wiki/Guide:Map_Cheat_Sheet"},
+        {"id": "map.wetlands", "reason": ["sehr offen, kaum Hindernisse", "sehr offen, kaum Hindernisse", "very open, few obstacles"], "patch": "0.1", "source": "https://www.poe2wiki.net/wiki/List_of_maps"}
+      ]
+    },
+    "delirium": {
+      "tip": ["Offene Maps bringen im Nebel mehr Monstergruppen.", "Offene Maps bringen im Delirium mehr Packs.", "Open maps put more packs in the fog."],
+      "source": "https://conquestcapped.com/guides/path-of-exile-2/delirium-farming/",
+      "maps": [
+        {"id": "map.steppe", "reason": ["offen und quadratisch", "offen und quadratisch", "open and square"], "patch": "0.1", "source": "https://www.poe2wiki.net/wiki/List_of_maps"},
+        {"id": "map.wetlands", "reason": ["sehr offen, kaum Hindernisse", "sehr offen, kaum Hindernisse", "very open, few obstacles"], "patch": "0.1", "source": "https://www.poe2wiki.net/wiki/List_of_maps"},
+        {"id": "map.savannah", "reason": ["offenes Layout", "offenes Layout", "open layout"], "patch": "0.1", "source": "https://www.poe2wiki.net/wiki/List_of_maps"},
+        {"id": "map.steaming-springs", "reason": ["offen und quadratisch", "offen und quadratisch", "open and square"], "patch": "0.x", "source": "https://www.mmoexp.com/News/poe2-guide-how-to-maximize-simulacrum-splinter-farming.html"},
+        {"id": "map.sandspit", "reason": ["offen, zwei lange Bahnen", "offen, zwei lange Bahnen", "open, two long lanes"], "patch": "0.5", "source": "https://www.switchbladegaming.com/path-of-exile-2/best-maps-guide/"}
+      ]
+    },
+    "ritual": {
+      "tip": ["Mehr Monster bringen mehr Tribut, Gruppengröße zählt am meisten.", "Mehr Monster bringen mehr Tribute, Pack Size zählt am meisten.", "More monsters bring more Tribute; pack size counts most."],
+      "source": "https://conquestcapped.com/guides/path-of-exile-2/ritual-farming/",
+      "maps": [
+        {"id": "map.savannah", "reason": ["Altäre liegen günstig", "Altäre liegen günstig", "altars sit well"], "patch": "0.5", "source": "https://www.switchbladegaming.com/path-of-exile-2/best-maps-guide/"},
+        {"id": "map.oasis", "reason": ["Altäre liegen günstig", "Altäre liegen günstig", "altars sit well"], "patch": "0.5", "source": "https://www.switchbladegaming.com/path-of-exile-2/best-maps-guide/"}
+      ]
+    },
+    "expedition": {
+      "tip": ["Das Layout zählt kaum, breite Maps lassen mehr Platz zum Sprengen.", "Das Layout zählt kaum, breite Maps lassen mehr Platz für Explosives.", "Layout barely matters; wide maps leave more room for explosives."],
+      "source": "https://maxroll.gg/poe2/resources/expedition",
+      "maps": [
+        {"id": "map.creek", "reason": ["breites Layout", "breites Layout", "wide layout"], "patch": "0.5", "source": "https://www.switchbladegaming.com/path-of-exile-2/best-maps-guide/"},
+        {"id": "map.steppe", "reason": ["breites Layout", "breites Layout", "wide layout"], "patch": "0.5", "source": "https://www.switchbladegaming.com/path-of-exile-2/best-maps-guide/"}
+      ]
+    },
+    "temple": {
+      "tip": ["Jede Map passt, mehr Map-Modifikatoren lohnen sich.", "Jede Map passt, mehr Map Modifier lohnen sich.", "Any map works; more map modifiers pay off."],
+      "source": "https://conquestcapped.com/guides/path-of-exile-2/temple-farming/",
+      "maps": []
+    },
+    "essences": {
+      "tip": ["Manche Maps haben laut Spieldaten mehr Essenzen.", "Manche Maps haben laut Spieldaten mehr Essences.", "The game files give some maps more Essences."],
+      "source": "client:1.0.0c WorldAreas (Doku/WORKLOG_R19.md, 17.12.2026); https://www.pathofexile.com/forum/view-thread/3695606",
+      "maps": [
+        {"id": "map.vaal-city", "reason": ["mehr Essenzen, Tresore und Schreine", "mehr Essences, Strongboxes und Shrines", "more Essences, Strongboxes and Shrines"], "patch": "1.0.0c", "source": "client:1.0.0c WorldAreas"},
+        {"id": "map.sun-temple", "reason": ["mehr Essenzen, Tresore und Schreine", "mehr Essences, Strongboxes und Shrines", "more Essences, Strongboxes and Shrines"], "patch": "1.0.0c", "source": "client:1.0.0c WorldAreas"},
+        {"id": "map.forge", "reason": ["mehr Essenzen", "mehr Essences", "more Essences"], "patch": "1.0.0c", "source": "client:1.0.0c WorldAreas"},
+        {"id": "map.flotsam", "reason": ["mehr Essenzen", "mehr Essences", "more Essences"], "patch": "1.0.0c", "source": "client:1.0.0c WorldAreas"},
+        {"id": "map.lofty-summit", "reason": ["mehr Essenzen", "mehr Essences", "more Essences"], "patch": "1.0.0c", "source": "client:1.0.0c WorldAreas"}
+      ]
+    },
+    "strongboxes": {
+      "tip": ["Manche Maps haben laut Spieldaten mehr Tresore.", "Manche Maps haben laut Spieldaten mehr Strongboxes.", "The game files give some maps more Strongboxes."],
+      "source": "client:1.0.0c WorldAreas (app/shared-data/map-tips.v1.json); https://www.pathofexile.com/forum/view-thread/3695606",
+      "maps": [
+        {"id": "map.burial-bog", "reason": ["mehr Tresore", "mehr Strongboxes", "more Strongboxes"], "patch": "1.0.0c", "source": "client:1.0.0c WorldAreas"},
+        {"id": "map.crypt", "reason": ["mehr Tresore", "mehr Strongboxes", "more Strongboxes"], "patch": "1.0.0c", "source": "client:1.0.0c WorldAreas"},
+        {"id": "map.necropolis", "reason": ["mehr Tresore", "mehr Strongboxes", "more Strongboxes"], "patch": "1.0.0c", "source": "client:1.0.0c WorldAreas"},
+        {"id": "map.sinkhole", "reason": ["mehr Tresore", "mehr Strongboxes", "more Strongboxes"], "patch": "1.0.0c", "source": "client:1.0.0c WorldAreas"},
+        {"id": "map.vaal-city", "reason": ["mehr Tresore, Essenzen und Schreine", "mehr Strongboxes, Essences und Shrines", "more Strongboxes, Essences and Shrines"], "patch": "1.0.0c", "source": "client:1.0.0c WorldAreas"}
+      ]
+    },
+    "general": {
+      "tip": ["Schnell durch: lineare oder offene Maps mit leichtem Boss.", "Schnell durch: lineare oder offene Maps mit leichtem Boss.", "Fast clears: linear or open maps with an easy boss."],
+      "source": "https://www.aoeah.com/news/3716--path-of-exile-2-best-maps-layout--boss--poe-2-map-tier-list",
+      "maps": [
+        {"id": "map.burial-bog", "reason": ["linear, sehr leichter Boss", "linear, sehr leichter Boss", "linear, very easy boss"], "patch": "0.5", "source": "https://www.switchbladegaming.com/path-of-exile-2/best-maps-guide/"},
+        {"id": "map.sandspit", "reason": ["lang und linear, leichter Boss", "lang und linear, leichter Boss", "long and linear, easy boss"], "patch": "0.5", "source": "https://www.switchbladegaming.com/path-of-exile-2/best-maps-guide/"},
+        {"id": "map.savannah", "reason": ["offen, leichter Boss", "offen, leichter Boss", "open, easy boss"], "patch": "0.1", "source": "https://www.aoeah.com/news/3716--path-of-exile-2-best-maps-layout--boss--poe-2-map-tier-list"},
+        {"id": "map.oasis", "reason": ["lineares Hufeisen, gutmütiger Boss", "lineares Hufeisen, gutmütiger Boss", "linear horseshoe, mild boss"], "patch": "0.5", "source": "https://www.switchbladegaming.com/path-of-exile-2/best-maps-guide/"},
+        {"id": "map.crypt", "reason": ["linear, sehr leichter Boss", "linear, sehr leichter Boss", "linear, very easy boss"], "patch": "0.1", "source": "https://www.aoeah.com/news/3716--path-of-exile-2-best-maps-layout--boss--poe-2-map-tier-list"}
+      ]
+    }
+  },
+  "goals": {
+    "currency": "general",
+    "levelling": "general",
+    "waystones": "general",
+    "runes": "strongboxes",
+    "bases": "strongboxes",
+    "essences": "essences"
+  }
+}

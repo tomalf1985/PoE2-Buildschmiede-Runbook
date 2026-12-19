@@ -36,8 +36,9 @@ STALE_SECONDS = HOUR
 MANUAL_RETRY_SECONDS = 15
 MAX_STANDS = 2000
 MAX_ITEMS = 3000
-# The Abyss market lists the Abyss Omens of the Omen market (poe2_market._with_abyss_omens).
-EXTRA_SOURCES = {"Abyss": ("Ritual",)}
+# Markets that list items of another one (poe2_market.BORROWED_ROWS): the Abyss market the Abyss Omens of the Omen
+# market, the Verisium market the fluxes of the Expedition market, the Expedition market the Sagas of the Omen market.
+EXTRA_SOURCES = {"Abyss": ("Ritual",), "Verisium": ("Expedition",), "Expedition": ("Ritual",)}
 
 
 @dataclass(frozen=True, eq=False)

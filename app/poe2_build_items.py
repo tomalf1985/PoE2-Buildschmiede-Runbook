@@ -214,14 +214,34 @@ def _game_names():
     return {row["name10"].casefold(): key for key, row in _gear_data()["bases"].items() if row.get("name10")}
 
 
+# Words the game puts around a base name (ClientStrings ExceptionalItem and QualityItem, 1.0): "Exceptional
+# Warmonger Bow", German "Außergewöhnlicher/-e/-es …" by the base's gender; "Superior …", German "… (hochwertig)".
+BASE_DECORATIONS = (re.compile(r"^(?:Exceptional|Außergewöhnlich(?:e|er|es|en|em)?)\s+", re.I),
+                    re.compile(r"^(?:Superior|Hochwertig(?:e|en|er|es|em)?)\s+", re.I),
+                    re.compile(r"\s+\(hochwertig\)$", re.I))
+
+
 def game_base(name):
     """Resolve a base name as the 1.0 game writes it (item copied in game).
 
     A few bases swapped names in 1.0 (Clay Trap and Clamping Trap, Greatbow and Double Limb Bow, ...); the website
-    keys still carry the 0.5 meaning, so a game name looks up the 1.0 name first."""
+    keys still carry the 0.5 meaning, so a game name looks up the 1.0 name first. Exceptional and Superior items carry
+    a word around the base (Fabi, 17.12.2026: "Exceptional Warmonger Bow" was not recognised); it falls away when the
+    rest is a known base."""
     if isinstance(name, str) and (key := _game_names().get(name.strip().casefold())):
         return key
-    return canonical_base(name)
+    base = canonical_base(name)
+    if not isinstance(name, str) or base in _gear_data()["bases"]:
+        return base
+    plain, before = name.strip(), None
+    while plain != before:
+        before = plain
+        for pattern in BASE_DECORATIONS:
+            plain = pattern.sub("", plain, count=1)
+    if plain != name.strip():
+        if (key := _game_names().get(plain.casefold())) or (key := canonical_base(plain)) in _gear_data()["bases"]:
+            return key
+    return base
 
 
 def _canonical_unique(name, base):
@@ -547,11 +567,12 @@ MOD_BLOCKS = ("enchant", "implicit", "rune", "explicit")
 
 
 def render_item_card(parent, card, theme, *, px=lambda n: n, font=None, gear=None, language="en", app=None,
-                     notes=None):
+                     notes=None, icon_size=40):
     """A read-only item card in the look of the website's tooltip: framed header in the rarity's art, centred
     properties and requirements, mod blocks under thin gold rules, the item's actions as a footer.
 
     notes maps a shown modifier line to a small caption above it, as the game's advanced view names tier and roll.
+    icon_size is the picture's edge before scaling: 40 in tooltips, larger where the card stands alone.
     """
     from poe2_item_frame import CARD, ItemHeader, fontin_installed, game_family, separator
 
@@ -591,7 +612,7 @@ def render_item_card(parent, card, theme, *, px=lambda n: n, font=None, gear=Non
     body = tk.Frame(frame, bg=CARD["window"], padx=px(10), pady=px(4))
     body.grid(row=row, column=0, sticky="ew")
     row += 1
-    icon = build_icon(body, card.icon, size=px(40)) if card.icon else None
+    icon = build_icon(body, card.icon, size=px(icon_size)) if card.icon else None
     if icon:
         art = tk.Label(body, bg=CARD["window"], image=icon, bd=0)
         art.image = icon

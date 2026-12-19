@@ -19,7 +19,7 @@ from plattform import (CLIPBOARD_IMAGE_MAX_BYTES, CLIPBOARD_IMAGE_MAX_PIXELS, PN
 from .windows_panel_ocr import WindowsPanelOCR
 from .windows_shell import CommandEvents, TrayIcon, set_jump_list
 from poe2_hotkeys import HUD_HOTKEYS, timer_bindings  # noqa: F401  (re-exported for older imports)
-from poe2_hotkeys import (HIDEOUT_ACTION, HIDEOUT_COMMAND, ITEM_CHECK_ACTION, ITEM_COPY_ACTION, ITEM_COPY_WAIT,
+from poe2_hotkeys import (HIDEOUT_ACTION, HIDEOUT_COMMAND, ITEM_COPY_ACTIONS, ITEM_COPY_WAIT,
                          HideoutHotkey, HotkeyRegistrationError, HotkeyUpdates, KEYPAD_ENTER, PAD_KEY, PAD_KNOWN,
                          PAD_MASK, PAD_TRIGGERS, PRICE_CLOSE_ACTION, PRICE_CLOSE_KEY, PadPresses, SYMBOL_KEY,
                          pad_close_pressed)
@@ -34,6 +34,7 @@ GUIDE_WINDOWS = LEGACY_WINDOW_TITLES | {APP_NAME, f"{APP_NAME} – Kampagne", f"
 # Window classes of tooltips: Windows 11 caption buttons ("Schließen") and the common controls.
 TOOLTIP_CLASSES = frozenset({"MicrosoftWindowsTooltip", "tooltips_class32"})
 WINDOW_PIXELS_LIMIT = 3840 * 2160  # largest window the HUD's OBS browser source reads
+BOOK_MAX_WIDTH = 1920  # widest game picture the Runeshape book is read from (capture_game_book)
 # Hotkey id of Escape while a price window is open; the ids of the player's own shortcuts stay below it.
 PRICE_CLOSE_IDENT = 0xBFFF
 
@@ -190,8 +191,14 @@ class WindowsOverlay:
     controller_panel_detection = True
     controller_hotkeys = True
     game_chat_hotkey = True
+    runeshape_reading = True  # the hotkey reads the Runeshape book on screen (Windows OCR)
+    atlas_reading = True  # the Atlas tree page takes the own tree over from a picture of the game
     price_close_active = False  # a price window is open: Escape and B close it, see set_price_close
     last_game = None  # the game window the last item check copied from
+    # Item copies where the game missed the first Ctrl+C, for Fabi's test before 2.1 (19.12.2026): how often the
+    # Runbook sent its second one, and how often that one copied the item. Both go to overlay_fehler.txt.
+    copy_misses = 0
+    copy_rescues = 0
 
     def __init__(self):
         user = c.WinDLL("user32", use_last_error=True)
@@ -222,6 +229,8 @@ class WindowsOverlay:
         self.create_window = _bind(user, "CreateWindowExW", w.HWND, w.DWORD, w.LPCWSTR, w.LPCWSTR, w.DWORD,
                                    c.c_int, c.c_int, c.c_int, c.c_int, w.HWND, w.HMENU, w.HINSTANCE, w.LPVOID)
         self.set_layered =_bind(user, "SetLayeredWindowAttributes", w.BOOL, w.HWND, w.COLORREF, w.BYTE, w.DWORD)
+        self.get_layered = _bind(user, "GetLayeredWindowAttributes", w.BOOL, w.HWND, c.POINTER(w.COLORREF),
+                                 c.POINTER(w.BYTE), c.POINTER(w.DWORD))
         self.register = _bind(user, "RegisterHotKey", w.BOOL, w.HWND, c.c_int, w.UINT, w.UINT)
         self.unregister = _bind(user, "UnregisterHotKey", w.BOOL, w.HWND, c.c_int)
         self.keyboard_layout = _bind(user, "GetKeyboardLayout", w.HANDLE, w.DWORD)
@@ -257,6 +266,7 @@ class WindowsOverlay:
         self.client_rect = _bind(user, "GetClientRect", w.BOOL, w.HWND, c.POINTER(w.RECT))
         self.client_to_screen = _bind(user, "ClientToScreen", w.BOOL, w.HWND, c.POINTER(w.POINT))
         self._panel_ocr = WindowsPanelOCR()
+        self._book_ocr = None  # reads the Runeshape book (read_game_lines), started at its first use
         self.post_message = _bind(user, "PostMessageW", w.BOOL, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
         self.create_event = _bind(kernel, "CreateEventW", w.HANDLE, c.c_void_p, w.BOOL, w.BOOL, w.LPCWSTR)
         self.signal = _bind(kernel, "SetEvent", w.BOOL, w.HANDLE)
@@ -549,14 +559,16 @@ class WindowsOverlay:
                 flush=_bind(gdi, "GdiFlush", w.BOOL))
         return self._gdi
 
-    def window_pixels(self, window):
+    def window_pixels(self, window, content=False):
         """The window's own pixels and screen rect for the HUD's OBS browser source, or None.
 
-        BitBlt reads the surface DWM keeps for the window, in about a millisecond and also below other windows.
-        Windows applies colour key and window alpha only on screen, so TRANSPARENT stays #010101 here.
-        Returns (x, y, width, height, pixels) with rows top-down and each pixel as B, G, R, 0.
+        BitBlt reads the surface DWM keeps for the window, in about a millisecond and also below other windows;
+        neither the game nor another program comes along. Windows applies colour key and window alpha only on
+        screen, so TRANSPARENT stays #010101 here. content: only the Tk window inside the frame, without the title
+        bar and borders of a window with frame (a price check). Returns (x, y, width, height, pixels) with rows
+        top-down and each pixel as B, G, R, 0.
         """
-        hwnd = self.hwnd(window)
+        hwnd = window.winfo_id() if content else self.hwnd(window)
         rect = self.positioned_at(hwnd)
         if not rect or rect[2] <= 0 or rect[3] <= 0 or rect[2] * rect[3] > WINDOW_PIXELS_LIMIT:
             return None
@@ -589,6 +601,16 @@ class WindowsOverlay:
                 gdi.delete_dc(memory)
             gdi.release_dc(hwnd, source)
 
+    def window_alpha(self, window):
+        """The alpha Windows lays over the window on screen, 0-255, for the HUD's OBS browser source."""
+        hwnd = self.hwnd(window)
+        if not self.get_style(hwnd, -20) & self.LAYERED:  # GWL_EXSTYLE
+            return 255
+        key, alpha, flags = w.COLORREF(), w.BYTE(), w.DWORD()
+        if not self.get_layered(hwnd, c.byref(key), c.byref(alpha), c.byref(flags)):
+            return 255
+        return alpha.value if flags.value & 2 else 255  # LWA_ALPHA
+
     def game_panel_view(self):
         hwnd = self.foreground_window()
         title = c.create_unicode_buffer(128)
@@ -604,9 +626,21 @@ class WindowsOverlay:
 
     def _focused_game_chat(self):
         view = self.game_panel_view()
-        if not view:
+        return view[0] if view and self._game_process(view[0]) else None
+
+    def _game_under_mouse(self):
+        """The game window under the mouse, also while another window has the keyboard."""
+        point = w.POINT()
+        if not self.cursor_pos(c.byref(point)):
             return None
-        hwnd = view[0]
+        hwnd = self.ancestor(self.window_from_point(point), 2)  # GA_ROOT
+        title = c.create_unicode_buffer(128)
+        if (not hwnd or self.is_iconic(hwnd) or not self.window_title(hwnd, title, len(title))
+                or not is_poe2_window(title.value)):
+            return None
+        return hwnd if self._game_process(hwnd) else None
+
+    def _game_process(self, hwnd):
         pid = w.DWORD()
         self.window_pid(hwnd, c.byref(pid))
         handle = self.open_process(0x1000, False, pid.value) if pid.value else None  # QUERY_LIMITED_INFORMATION
@@ -615,9 +649,7 @@ class WindowsOverlay:
         try:
             name = c.create_unicode_buffer(1024)
             length = w.DWORD(len(name))
-            if self.process_image(handle, 0, name, c.byref(length)) and is_poe_executable(name.value):
-                return hwnd
-            return None
+            return bool(self.process_image(handle, 0, name, c.byref(length)) and is_poe_executable(name.value))
         finally:
             self.close_handle(handle)
 
@@ -663,11 +695,14 @@ class WindowsOverlay:
         the game the last item came from. The copy then brings the game forward first."""
         if target := self._focused_game_chat():
             return target
+        if not self._own_foreground():
+            return None
         game = self.last_game
-        if (game and self.price_close_active and self._own_foreground() and self.is_window(game)
-                and not self.is_iconic(game)):
+        if game and self.price_close_active and self.is_window(game) and not self.is_iconic(game):
             return game
-        return None
+        # A click into the HUD keeps the keyboard with the Runbook: the game still shows the item under the mouse
+        # but gets no keys, neither the Runbook's Ctrl+C nor the player's own. Over the game, it comes forward.
+        return self._game_under_mouse()
 
     def clipboard_sequence(self):
         return int(self.clipboard_number())
@@ -692,6 +727,16 @@ class WindowsOverlay:
             for ident in skipped:
                 self.register(None, ident, 0x4000 | 2, 0x43)  # MOD_NOREPEAT | MOD_CONTROL
         return before
+
+    def _copy_missed(self):
+        self.copy_misses += 1
+        logging.info("Item-Kopie: Das Spiel hat das erste Strg+C verpasst, zweites gesendet (%d seit dem Start, "
+                     "%d davon mit dem zweiten kopiert).", self.copy_misses, self.copy_rescues)
+
+    def _copy_rescued(self):
+        self.copy_rescues += 1
+        logging.info("Item-Kopie: Mit dem zweiten Strg+C kopiert (%d von %d seit dem Start).",
+                     self.copy_rescues, self.copy_misses)
 
     def _press_copy(self):
         """Ctrl+C as four key events with scan codes, a few milliseconds apart. In a single batch the game can
@@ -792,6 +837,53 @@ class WindowsOverlay:
 
     def stop_game_panel_reader(self):
         self._panel_ocr.close()
+
+    def capture_game_book(self, view):
+        """The game picture without the Runbook's own windows, for read_game_lines; None while the game is not in
+        front or the driver withholds its picture. Wide pictures shrink to BOOK_MAX_WIDTH: the book's lines stay
+        large enough to read and the OCR stays fast."""
+        _, screen_x, screen_y, width, height = view
+        frame = self._capture_game_regions(view, ((0, 0, width, height),), include_layers=False,
+                                           max_width=BOOK_MAX_WIDTH)
+        if not frame:
+            return None
+        out_w, out_h, data = frame
+        return panel_bitmap(out_w, out_h, data), screen_x, screen_y, width / out_w
+
+    def capture_game_screen(self, view, height=1080):
+        """The whole game picture without the Runbook's own windows, scaled to about `height` pixels high (never
+        enlarged): (width, height, BGRA rows top-down) for poe2_atlas_import. None while the game is not in front."""
+        _, _, _, width, full_height = view
+        target = max(1, round(width * min(1.0, height / full_height)))
+        return self._capture_game_regions(view, ((0, 0, width, full_height),), include_layers=False,
+                                          max_width=target)
+
+    def capture_game_area(self, view, area, size=48):
+        """A grey picture at most `size` pixels wide of a screen area of the game (x, y, width, height), without
+        the Runbook's own windows: one byte per pixel, rows top-down. Comparing two shows whether the game's
+        picture there changed, such as the Runeshape book closing. None while the game is not in front or the
+        area lies outside it."""
+        _, screen_x, screen_y, width, height = view
+        x, y, area_width, area_height = area
+        left, top = max(0, x - screen_x), max(0, y - screen_y)
+        right, bottom = min(width, x - screen_x + area_width), min(height, y - screen_y + area_height)
+        if right - left < 8 or bottom - top < 8:
+            return None
+        frame = self._capture_game_regions(view, ((left, top, right - left, bottom - top),), include_layers=False,
+                                           max_width=size)
+        if not frame:
+            return None
+        data = frame[2]
+        return bytes((data[i] + 2 * data[i + 1] + data[i + 2]) // 4 for i in range(0, len(data), 4))
+
+    def read_game_lines(self, capture):
+        """((text, x, y, width, height), ...) of every line of text in a capture_game_book picture, on screen."""
+        if self._book_ocr is None:
+            # Its own worker: the panel detection closes its reader when it is turned off.
+            self._book_ocr = WindowsPanelOCR()
+        bitmap, x, y, scale = capture
+        return tuple((text, round(x + left * scale), round(y + top * scale), round(width * scale),
+                      round(height * scale)) for text, left, top, width, height in self._book_ocr.read_lines(bitmap))
 
     def place(self, hwnd, x, y, width, height):
         if not self.window_pos(hwnd, None, x, y, width, height, 0x0004 | 0x0010):
@@ -991,6 +1083,20 @@ class WindowsOverlay:
         elif self.wheel_target is not None and self.wheel_target[0] is owner:
             self.wheel_target = None
 
+    def _pointer_over_wheel_target(self):
+        """Whether the mouse hook is needed: only while the pointer is over the area that takes the wheel. The
+        low-level hook runs Python for every mouse event of the whole desktop, and each waits for the GIL, about 5 ms
+        while another thread computes. Hooked all the time the mouse dragged for seconds behind Alt+R at the Well
+        (Fabi, 19.12.2026: the offers' classes are matched in a thread, 1000 Hz mice send more events than that)."""
+        target = self.wheel_target
+        if target is None:
+            return False
+        point = w.POINT()
+        if not self.cursor_pos(c.byref(point)):
+            return True
+        left, top, right, bottom = target[1]
+        return left <= point.x < right and top <= point.y < bottom
+
     def _wheel_event(self, queue, code, message, address):
         target = self.wheel_target
         if code >= 0 and message == WM_MOUSEWHEEL and target is not None:
@@ -1024,8 +1130,12 @@ class WindowsOverlay:
         def copy_item(target):
             nonlocal copy_check
             if self.foreground_window() != target and self._own_foreground():
-                # The price window holds the keyboard: the game comes forward again and takes the Ctrl+C.
+                # A Runbook window holds the keyboard: the game comes forward again and takes the Ctrl+C.
                 self.set_foreground(target)
+                deadline = time.monotonic() + .3
+                while self.foreground_window() != target and time.monotonic() < deadline:
+                    time.sleep(.02)
+                # Keys right after the switch can get lost.
                 time.sleep(.05)
             before = self._copy_game_item(target, registered)
             if before is not None:
@@ -1041,16 +1151,16 @@ class WindowsOverlay:
         def notify(action, key):
             if action == HIDEOUT_ACTION:
                 hideout.press(key)
-            elif action == ITEM_CHECK_ACTION and item_copy.press(key):
+            elif action in ITEM_COPY_ACTIONS and item_copy.press(key):
                 self.item_copy_state = True
                 # In game the item under the mouse comes along: the guide notes the clipboard, then the game copies.
-                queue.put(ITEM_COPY_ACTION)
+                queue.put(ITEM_COPY_ACTIONS[action])
             else:
                 queue.put(action)
 
         try:
             while not self.stop.is_set():
-                wanted_wheel = self.wheel_target is not None
+                wanted_wheel = self._pointer_over_wheel_target()
                 if wanted_wheel != wheel_active:
                     wheel_active = wanted_wheel
                     if wheel_active:
@@ -1123,19 +1233,27 @@ class WindowsOverlay:
                     hideout.poll()
                 else:
                     hideout.pending = None
-                if ITEM_CHECK_ACTION in bindings:
+                if any(action in bindings for action in ITEM_COPY_ACTIONS):
                     item_copy.poll()
                 else:
                     item_copy.pending = None
                 if copy_check is not None:
                     target, before, deadline, retried = copy_check
-                    if self.clipboard_number() != before or retried and time.monotonic() >= deadline:
+                    if self.clipboard_number() != before:
                         copy_check = None
+                        if retried:
+                            self._copy_rescued()
                     elif time.monotonic() >= deadline:
-                        # The game missed the copy, for example during a frame hitch: one more try, and the guide
-                        # waits as long again for it.
-                        copy_check = target, before, time.monotonic() + .45, True
-                        self._copy_game_item(target, registered)
+                        if retried:
+                            copy_check = None
+                        else:
+                            # The game missed the copy, for example during a frame hitch: one more try, and the
+                            # guide waits as long again for it. Kept for 2.0 so copying works as reliably as
+                            # possible; Fabi counts in the log whether a hint "press again" can replace it in 2.1
+                            # (GGG: one action per key press, 19.12.2026).
+                            copy_check = target, before, time.monotonic() + .45, True
+                            self._copy_missed()
+                            self._copy_game_item(target, registered)
                 self.item_copy_state = item_copy.pending is not None or copy_check is not None
                 if hook:
                     # Wake on sent mouse events rather than delaying them by the polling interval.
@@ -1163,6 +1281,8 @@ class WindowsOverlay:
         self.stop.set()
         if self.worker:
             self.worker.join(timeout=.3)
+        if self._book_ocr is not None:
+            self._book_ocr.close()
         if self.tray is not None:
             self.tray.close()
             self.tray = None

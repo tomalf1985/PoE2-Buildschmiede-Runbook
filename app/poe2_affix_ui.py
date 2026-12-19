@@ -12,6 +12,7 @@ from poe2_lexicon_ui import _item_lines
 from poe2_overlay_controls import FlowRow
 from poe2_overlay_lookup import QUERY_LIMIT, search_text
 from poe2_overlay_theme_art import mix_color
+from poe2_round_art import fold_chevron
 from poe2_website_content import localized_text
 
 
@@ -177,7 +178,6 @@ class _AffixView:
 
     def disclosure(self, parent, title, render, *, expanded=False, changed=None):
         body = tk.Frame(parent, bg=self.surface)
-        arrow = "▾" if expanded else "▸"
 
         def toggle():
             if changed:
@@ -185,10 +185,10 @@ class _AffixView:
                 return
             if body.winfo_manager():
                 body.pack_forget()
-                control.configure(text=f"▸ {title}")
+                fold_chevron(control, False, self.theme.accent)
             else:
                 show()
-                control.configure(text=f"▾ {title}")
+                fold_chevron(control, True, self.theme.accent)
             self.window._schedule_targets()
 
         def show():
@@ -196,7 +196,8 @@ class _AffixView:
                 render(body)
             body.pack(fill="x", after=control, padx=self.px(4), pady=(0, self.px(4)))
 
-        control = self.wide_button(parent, f"{arrow} {title}", toggle, active=expanded)
+        control = self.wide_button(parent, title, toggle, active=expanded)
+        fold_chevron(control, expanded, self.theme.accent)
         if expanded:
             show()
 

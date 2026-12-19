@@ -1,0 +1,841 @@
+{
+ "schema": "buildschmiede.map-content.v1",
+ "source": {
+  "kind": "client",
+  "label": "Client 1.0.0c",
+  "patch": "1.0.0.5.3",
+  "checked": "1.0.0.5.2",
+  "tables": [
+   "EndgameMaps",
+   "EndgameMapContentSet",
+   "EndgameMapContent",
+   "WorldAreas"
+  ]
+ },
+ "groups": {
+  "All": null,
+  "DisallowAll": [],
+  "MovingPlatform": [
+   "Expedition",
+   "AbyssOverrun",
+   "Abyss"
+  ],
+  "IrradiatedOnly": [
+   "Irradiated"
+  ],
+  "IrradiatedAndPowerfulBossOnly": [
+   "Irradiated",
+   "PowerfulMapBoss"
+  ],
+  "QuestAreaOnly": [
+   "QuestArea"
+  ],
+  "ConquerorMissions": [
+   "ConquerorsKaruiCastleAttack",
+   "ConquerorsEzomyteCastleAttack",
+   "ConquerorsMarakethCastleAttack"
+  ],
+  "BasicContentOnly": [
+   "PowerfulMapBoss",
+   "Breach",
+   "Expedition",
+   "Delirium",
+   "Ritual",
+   "Irradiated",
+   "Incursion",
+   "Abyss",
+   "BreachCity",
+   "QuestArea"
+  ],
+  "FortressTower": [
+   "PowerfulMapBoss",
+   "Breach",
+   "Expedition",
+   "Delirium",
+   "Ritual",
+   "Irradiated",
+   "Incursion",
+   "Abyss",
+   "BreachCity",
+   "FortressTower",
+   "QuestArea"
+  ]
+ },
+ "maps": {
+  "map.alpine-ridge": "BasicContentOnly",
+  "map.amphitheatre": "All",
+  "map.archives": "All",
+  "map.arid-plains": "All",
+  "map.ashlands": "All",
+  "map.asylum": "All",
+  "map.augury": "All",
+  "map.azmerian-ranges": "All",
+  "map.backwash": "All",
+  "map.bastille": "All",
+  "map.bazaar": "All",
+  "map.bloodwood": "All",
+  "map.blooming-field": "All",
+  "map.bluff": "BasicContentOnly",
+  "map.burial-bog": "All",
+  "map.cabaret": "All",
+  "map.caldera": "All",
+  "map.canyon": "All",
+  "map.catacombs": "All",
+  "map.cenotes": "All",
+  "map.channel": "All",
+  "map.chasm": "All",
+  "map.chateau": "All",
+  "map.circuit": "All",
+  "map.cliffside": "All",
+  "map.cloister": "All",
+  "map.colony": "All",
+  "map.confluence": "All",
+  "map.creek": "All",
+  "map.crimson-shores": "All",
+  "map.crossing": "All",
+  "map.crypt": "All",
+  "map.decay": "All",
+  "map.deforestation": "All",
+  "map.derelict-mansion": "All",
+  "map.deserted": "All",
+  "map.digsite": "All",
+  "map.docks": "All",
+  "map.domes": "All",
+  "map.domicile": "All",
+  "map.epitaph": "All",
+  "map.flotsam": "All",
+  "map.forge": "All",
+  "map.fortress": "All",
+  "map.frozen-falls": "All",
+  "map.ghetto": "All",
+  "map.greenhouse": "All",
+  "map.grimhaven": "All",
+  "map.headland": "All",
+  "map.hidden-grotto": "All",
+  "map.hildas-campsite": "QuestAreaOnly",
+  "map.hive": "All",
+  "map.ice-cave": "All",
+  "map.inferno": "All",
+  "map.lofty-summit": "All",
+  "map.lost-towers": "BasicContentOnly",
+  "map.marrow": "All",
+  "map.mausoleum": "All",
+  "map.mesa": "BasicContentOnly",
+  "map.mezzanine": "All",
+  "map.mineshaft": "All",
+  "map.mire": "All",
+  "map.molten-vault": "All",
+  "map.mortuary": "All",
+  "map.necropolis": "All",
+  "map.oasis": "All",
+  "map.orbalas-crossing": "All",
+  "map.ornate-chambers": "All",
+  "map.outlands": "All",
+  "map.overgrown": "All",
+  "map.penitentiary": "All",
+  "map.pit": "All",
+  "map.plantation": "All",
+  "map.plaza": "All",
+  "map.port": "All",
+  "map.ravine": "All",
+  "map.razed-fields": "All",
+  "map.reservoir": "All",
+  "map.riverhold": "All",
+  "map.riverside": "All",
+  "map.rockpools": "All",
+  "map.rugosa": "All",
+  "map.rupture": "All",
+  "map.rustbowl": "All",
+  "map.sacred-reservoir": "All",
+  "map.sanctuary": "All",
+  "map.sandspit": "All",
+  "map.savannah": "All",
+  "map.sealed-vault": "All",
+  "map.seepage": "All",
+  "map.septic": "All",
+  "map.sinkhole": "All",
+  "map.sinking-spire": "BasicContentOnly",
+  "map.sinter-rift": "All",
+  "map.slash": "All",
+  "map.slick": "All",
+  "map.snowfall": "All",
+  "map.spider-woods": "All",
+  "map.spring": "All",
+  "map.steaming-springs": "All",
+  "map.steppe": "All",
+  "map.stronghold": "All",
+  "map.sulphuric-caverns": "All",
+  "map.sump": "All",
+  "map.sun-temple": "All",
+  "map.swarm": "All",
+  "map.the-assembly": "All",
+  "map.the-copper-citadel": "DisallowAll",
+  "map.the-iron-citadel": "All",
+  "map.the-jade-isles": "All",
+  "map.the-monument": "All",
+  "map.the-stone-citadel": "All",
+  "map.trenches": "All",
+  "map.vaal-city": "All",
+  "map.vaal-village": "All",
+  "map.wayward-isle": "All",
+  "map.wetlands": "All",
+  "map.wharf": "All",
+  "map.willow": "All",
+  "map.woodland": "All"
+ },
+ "density": {
+  "abyss": {
+   "source": {
+    "patch": "0.4",
+    "date": "2026-01-28"
+   },
+   "maps": {
+    "map.alpine-ridge": {
+     "rating": "mid",
+     "pits": 18,
+     "extra": 31
+    },
+    "map.augury": {
+     "rating": "bad",
+     "pits": 11,
+     "extra": 18
+    },
+    "map.azmerian-ranges": {
+     "rating": "good",
+     "pits": 22,
+     "extra": 27
+    },
+    "map.backwash": {
+     "rating": "good",
+     "pits": 20,
+     "extra": 28
+    },
+    "map.bastille": {
+     "rating": "mid",
+     "pits": 19,
+     "extra": 28
+    },
+    "map.bloodwood": {
+     "rating": "bad",
+     "pits": 13,
+     "extra": 18
+    },
+    "map.blooming-field": {
+     "rating": "very-good",
+     "pits": 25,
+     "extra": 28
+    },
+    "map.bluff": {
+     "rating": "mid",
+     "pits": 17,
+     "extra": 39
+    },
+    "map.burial-bog": {
+     "rating": "very-good",
+     "pits": 28,
+     "extra": 50
+    },
+    "map.caldera": {
+     "rating": "very-good",
+     "pits": 32,
+     "extra": 39
+    },
+    "map.canyon": {
+     "rating": "good",
+     "pits": 23,
+     "extra": 44
+    },
+    "map.cenotes": {
+     "rating": "good",
+     "pits": 23,
+     "extra": 56
+    },
+    "map.channel": {
+     "rating": "good",
+     "pits": 24,
+     "extra": 29,
+     "layout": "hallways"
+    },
+    "map.cliffside": {
+     "rating": "bad",
+     "pits": 15,
+     "extra": 27,
+     "layout": "awkward"
+    },
+    "map.confluence": {
+     "rating": "outstanding",
+     "pits": 39,
+     "extra": 36
+    },
+    "map.creek": {
+     "rating": "mid",
+     "pits": 15,
+     "extra": 39
+    },
+    "map.crimson-shores": {
+     "rating": "very-good",
+     "pits": 27,
+     "extra": 28
+    },
+    "map.crypt": {
+     "rating": "very-good",
+     "pits": 26,
+     "extra": 28,
+     "layout": "cramped"
+    },
+    "map.decay": {
+     "rating": "very-good",
+     "pits": 31,
+     "extra": 39
+    },
+    "map.deserted": {
+     "rating": "outstanding",
+     "pits": 41,
+     "extra": 43
+    },
+    "map.digsite": {
+     "rating": "very-good",
+     "pits": 27,
+     "extra": 39,
+     "layout": "ledges"
+    },
+    "map.epitaph": {
+     "rating": "very-good",
+     "pits": 33,
+     "extra": 53,
+     "layout": "cramped"
+    },
+    "map.flotsam": {
+     "rating": "very-good",
+     "pits": 27,
+     "extra": 28,
+     "layout": "narrow-long"
+    },
+    "map.forge": {
+     "rating": "bad",
+     "pits": 8,
+     "extra": 19
+    },
+    "map.fortress": {
+     "rating": "mid",
+     "pits": 18,
+     "extra": 23
+    },
+    "map.frozen-falls": {
+     "rating": "outstanding",
+     "pits": 42,
+     "extra": 39
+    },
+    "map.grimhaven": {
+     "rating": "good",
+     "pits": 24,
+     "extra": 51
+    },
+    "map.headland": {
+     "rating": "very-good",
+     "pits": 33,
+     "extra": 53,
+     "layout": "cramped"
+    },
+    "map.hidden-grotto": {
+     "rating": "very-good",
+     "pits": 28,
+     "extra": 53,
+     "layout": "narrow-long"
+    },
+    "map.hive": {
+     "rating": "good",
+     "pits": 23,
+     "extra": 39
+    },
+    "map.ice-cave": {
+     "rating": "bad",
+     "pits": 9,
+     "extra": 28
+    },
+    "map.lofty-summit": {
+     "rating": "good",
+     "pits": 24,
+     "extra": 28
+    },
+    "map.lost-towers": {
+     "rating": "bad",
+     "pits": 4,
+     "extra": 18
+    },
+    "map.marrow": {
+     "rating": "bad",
+     "pits": 6,
+     "extra": 18
+    },
+    "map.mesa": {
+     "rating": "very-good",
+     "pits": 27,
+     "extra": 39
+    },
+    "map.mineshaft": {
+     "rating": "bad",
+     "pits": 8,
+     "extra": 19
+    },
+    "map.mire": {
+     "rating": "bad",
+     "pits": 12,
+     "extra": 36
+    },
+    "map.molten-vault": {
+     "rating": "bad",
+     "pits": 6,
+     "extra": 27
+    },
+    "map.necropolis": {
+     "rating": "mid",
+     "pits": 18,
+     "extra": 28
+    },
+    "map.oasis": {
+     "rating": "good",
+     "pits": 23,
+     "extra": 44
+    },
+    "map.ornate-chambers": {
+     "rating": "good",
+     "pits": 22,
+     "extra": 30,
+     "layout": "narrow"
+    },
+    "map.overgrown": {
+     "rating": "very-good",
+     "pits": 27,
+     "extra": 50
+    },
+    "map.penitentiary": {
+     "rating": "outstanding",
+     "pits": 43,
+     "extra": 39,
+     "layout": "some-narrow"
+    },
+    "map.ravine": {
+     "rating": "very-good",
+     "pits": 29,
+     "extra": 58
+    },
+    "map.razed-fields": {
+     "rating": "good",
+     "pits": 24,
+     "extra": 27,
+     "layout": "chokepoints"
+    },
+    "map.riverhold": {
+     "rating": "very-good",
+     "pits": 27,
+     "extra": 31
+    },
+    "map.riverside": {
+     "rating": "good",
+     "pits": 24,
+     "extra": 28
+    },
+    "map.rockpools": {
+     "rating": "good",
+     "pits": 23,
+     "extra": 28
+    },
+    "map.rugosa": {
+     "rating": "bad",
+     "pits": 15,
+     "extra": 27,
+     "layout": "awkward"
+    },
+    "map.rupture": {
+     "rating": "very-good",
+     "pits": 27,
+     "extra": 31
+    },
+    "map.rustbowl": {
+     "rating": "good",
+     "pits": 24,
+     "extra": 50
+    },
+    "map.sacred-reservoir": {
+     "rating": "bad"
+    },
+    "map.sandspit": {
+     "rating": "very-good",
+     "pits": 32,
+     "extra": 58
+    },
+    "map.savannah": {
+     "rating": "very-good",
+     "pits": 32,
+     "extra": 36
+    },
+    "map.sealed-vault": {
+     "rating": "bad"
+    },
+    "map.seepage": {
+     "rating": "good",
+     "pits": 20,
+     "extra": 28,
+     "layout": "long"
+    },
+    "map.sinkhole": {
+     "rating": "bad",
+     "pits": 8,
+     "extra": 19
+    },
+    "map.sinking-spire": {
+     "rating": "mid",
+     "pits": 16,
+     "extra": 36
+    },
+    "map.slick": {
+     "rating": "very-good",
+     "pits": 27,
+     "extra": 43
+    },
+    "map.spider-woods": {
+     "rating": "very-good",
+     "pits": 28,
+     "extra": 30
+    },
+    "map.spring": {
+     "rating": "very-good",
+     "pits": 31,
+     "extra": 31
+    },
+    "map.steaming-springs": {
+     "rating": "very-good",
+     "pits": 27,
+     "extra": 32
+    },
+    "map.steppe": {
+     "rating": "outstanding",
+     "pits": 45,
+     "extra": 43
+    },
+    "map.stronghold": {
+     "rating": "very-good",
+     "pits": 31,
+     "extra": 32
+    },
+    "map.sulphuric-caverns": {
+     "rating": "good",
+     "pits": 21,
+     "extra": 30
+    },
+    "map.sump": {
+     "rating": "very-good",
+     "pits": 26,
+     "extra": 61
+    },
+    "map.sun-temple": {
+     "rating": "bad",
+     "pits": 15,
+     "extra": 18,
+     "layout": "awkward"
+    },
+    "map.the-assembly": {
+     "rating": "very-good",
+     "pits": 25,
+     "extra": 31
+    },
+    "map.the-copper-citadel": {
+     "rating": "bad",
+     "pits": 4,
+     "extra": 36
+    },
+    "map.the-iron-citadel": {
+     "rating": "bad",
+     "pits": 13,
+     "extra": 53
+    },
+    "map.the-jade-isles": {
+     "rating": "bad"
+    },
+    "map.trenches": {
+     "rating": "mid",
+     "pits": 17,
+     "extra": 36,
+     "layout": "very-narrow"
+    },
+    "map.vaal-city": {
+     "rating": "good",
+     "pits": 20,
+     "extra": 22,
+     "layout": "long"
+    },
+    "map.wayward-isle": {
+     "rating": "outstanding",
+     "pits": 38,
+     "extra": 50
+    },
+    "map.wetlands": {
+     "rating": "mid",
+     "pits": 15,
+     "extra": 36
+    },
+    "map.willow": {
+     "rating": "very-good",
+     "pits": 33,
+     "extra": 39
+    },
+    "map.woodland": {
+     "rating": "very-good",
+     "pits": 34,
+     "extra": 53
+    }
+   }
+  }
+ },
+ "states": {
+  "AbyssOverrun": {
+   "name": {
+    "en": "Overrun by the Abyssal",
+    "de": "Von den Abgründigen überrannt"
+   },
+   "text": {
+    "en": "Area contains many extra Abysses",
+    "de": "Gebiet enthält viele zusätzliche Abgründe"
+   },
+   "needs": [
+    "abyss"
+   ],
+   "weight": 3
+  },
+  "AbyssDepths": {
+   "name": {
+    "en": "Abyssal Depths",
+    "de": "Abgründige Tiefen"
+   },
+   "text": {
+    "en": "Area contains an Abyssal Depths",
+    "de": "Gebiet enthält Abgründige Tiefen"
+   },
+   "needs": [
+    "abyss"
+   ],
+   "weight": 2
+  },
+  "AbyssFissure": {
+   "name": {
+    "en": "Abyssal Fissure",
+    "de": "Abgrund-Spalte"
+   },
+   "text": {
+    "en": "Area contains Abysses. Maps further along the Fissure contain stronger Abyssal Monsters and additional pits.",
+    "de": "Gebiet enthält Abgründe. Karten entlang der Spalte enthalten stärkere Abgrund-Monster sowie zusätzliche Gruben."
+   },
+   "needs": [
+    "abyss"
+   ],
+   "weight": 1
+  },
+  "BreachHive": {
+   "name": {
+    "en": "Breach Hive",
+    "de": "Riss-Schwarm"
+   },
+   "text": {
+    "en": "Contains a Breach Hive",
+    "de": "Enthält einen Riss-Schwarm"
+   },
+   "needs": [
+    "breach"
+   ],
+   "weight": 2
+  },
+  "Simulacrum": {
+   "name": {
+    "en": "Simulacrum",
+    "de": "Simulakrum"
+   },
+   "text": {
+    "en": "Contains a manifestation of Delirium",
+    "de": "Enthält eine Manifestation von Delirium"
+   },
+   "needs": [
+    "delirium"
+   ],
+   "weight": 2
+  },
+  "GrandExpedition": {
+   "name": {
+    "en": "Grand Expedition",
+    "de": "Große Expedition"
+   },
+   "text": {
+    "en": "Area contains a Grand Expedition",
+    "de": "Gebiet enthält eine Große Expedition"
+   },
+   "needs": [
+    "expedition"
+   ],
+   "weight": 2
+  },
+  "EssenceOverrun": {
+   "name": {
+    "en": "Essence Trove",
+    "de": "Essenzschatz"
+   },
+   "text": {
+    "en": "All Rare monsters are Essence monsters",
+    "de": "Alle seltenen Monsters sind Essenz-Monster"
+   },
+   "needs": [
+    "essences"
+   ],
+   "weight": 3
+  },
+  "StrongboxMonsterousTreasure": {
+   "name": {
+    "en": "Monstrous Treasure",
+    "de": "Monströser Schatz"
+   },
+   "text": {
+    "en": "Contains many extra Strongboxes with monsters waiting in ambush",
+    "de": "Enthält viele zusätzliche Tresore, in denen Monster im Hinterhalt lauern"
+   },
+   "needs": [
+    "strongboxes"
+   ],
+   "weight": 3
+  },
+  "RogueExileHuntingGrounds": {
+   "name": {
+    "en": "Hunting Grounds",
+    "de": "Jagdgründe"
+   },
+   "text": {
+    "en": "Contains 2 additional Rogue Exiles and 5 additional Rare Beasts",
+    "de": "Enthält 2 zusätzliche Abtrünnige Verbannte und 5 zusätzliche seltene Bestien"
+   },
+   "needs": [
+    "exiles"
+   ],
+   "weight": 2
+  },
+  "ExperienceGain": {
+   "name": {
+    "en": "Wisdom's Teachings",
+    "de": "Lehren der Weisheit"
+   },
+   "text": {
+    "en": "Monsters grant 100% increased Experience",
+    "de": "Monster gewähren 100% erhöhte Erfahrungspunkte"
+   },
+   "goals": [
+    "levelling"
+   ],
+   "weight": 3
+  },
+  "ExceptionalItemChance": {
+   "name": {
+    "en": "Exceptional Find",
+    "de": "Außergewöhnlicher Fund"
+   },
+   "text": {
+    "en": "1000% increased Exceptional Items found in Area / Monster may drop any Exceptional Items",
+    "de": "1000% erhöhte außergewöhnliche Gegenstände, die im Gebiet gefunden werden / Monster können beliebige außergewöhnliche Gegenstände fallen lassen"
+   },
+   "goals": [
+    "bases"
+   ],
+   "weight": 3
+  },
+  "RareCurrencyOnly": {
+   "name": {
+    "en": "Glimmering Mutation",
+    "de": "Schimmernde Mutation"
+   },
+   "text": {
+    "en": "Currency found is replaced with rarer varieties",
+    "de": "Gefundene Währung wird durch seltenere Varianten ersetzt"
+   },
+   "goals": [
+    "currency"
+   ],
+   "weight": 2
+  },
+  "ItemRarityGreater": {
+   "name": {
+    "en": "Prosperous Populous",
+    "de": "Blühendes Volk"
+   },
+   "text": {
+    "en": "100% increased Rarity of items found in area",
+    "de": "100% erhöhte Seltenheit gefundener Gegenstände im Gebiet"
+   },
+   "goals": [
+    "currency"
+   ],
+   "weight": 1
+  },
+  "WaterBiome": {
+   "name": {
+    "en": "Water Influence",
+    "de": "Wassereinfluss"
+   },
+   "text": {
+    "en": "Also counts as a Water Area",
+    "de": "Zählt auch als Wassergebiet"
+   },
+   "region": "Water"
+  },
+  "MountainBiome": {
+   "name": {
+    "en": "Mountain Influence",
+    "de": "Bergeinfluss"
+   },
+   "text": {
+    "en": "Also counts as a Mountain Area",
+    "de": "Zählt auch als Berggebiet"
+   },
+   "region": "Mountains"
+  },
+  "GrassBiome": {
+   "name": {
+    "en": "Grass Influence",
+    "de": "Graseinfluss"
+   },
+   "text": {
+    "en": "Also counts as a Grass Area",
+    "de": "Zählt auch als Grasgebiet"
+   },
+   "region": "Grassland"
+  },
+  "ForestBiome": {
+   "name": {
+    "en": "Forest Influence",
+    "de": "Waldeinfluss"
+   },
+   "text": {
+    "en": "Also counts as a Forest Area",
+    "de": "Zählt auch als Waldgebiet"
+   },
+   "region": "Forest"
+  },
+  "SwampBiome": {
+   "name": {
+    "en": "Swamp Influence",
+    "de": "Sumpfeinfluss"
+   },
+   "text": {
+    "en": "Also counts as a Swamp Area",
+    "de": "Zählt auch als Sumpfgebiet"
+   },
+   "region": "Swamp"
+  },
+  "DesertBiome": {
+   "name": {
+    "en": "Desert Influence",
+    "de": "Wüsteneinfluss"
+   },
+   "text": {
+    "en": "Also counts as a Desert Area",
+    "de": "Zählt auch als Wüstengebiet"
+   },
+   "region": "Desert"
+  }
+ }
+}

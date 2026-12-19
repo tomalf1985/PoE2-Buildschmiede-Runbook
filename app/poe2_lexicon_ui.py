@@ -8,6 +8,7 @@ from urllib.parse import parse_qsl, unquote, urlencode, urlsplit, urlunsplit
 import webbrowser
 
 from poe2_affix_catalog import tag_label
+from poe2_affinities import TIER_NAMES, short_name, unique_affinities
 from poe2_build_art import build_icon
 from poe2_hud_icons import hud_icon
 from poe2_item_sheet import PRICE_LABEL, ItemSheet
@@ -31,6 +32,7 @@ from poe2_overlay_lookup import (AFFIX_TIPS, GEM_ATTRIBUTE_BADGES, PAGE_SIZE, ca
                                  lookup_alternate_title, lookup_favorite_path, lookup_gem_attributes, lookup_kind, lookup_tag,
                                  make, modifier_entries, published_terms, search_entries)
 from poe2_overlay_theme_art import mix_color
+from poe2_round_art import fold_chevron
 from poe2_r18_features import PALETTE
 from poe2_website_content import localized_text
 
@@ -199,13 +201,33 @@ def gem_attribute_badges(window, parent, entry):
     return badges
 
 
-def render_lexicon(window, parent):
+def _map_web_links(window, sheet, pages, in_map):
+    """The web links of an Atlas map's page: in the map beside the map index in the HUD's foot, else on the page."""
+    foot = getattr(window, "route_links", None) if in_map else None
+    if not pages:
+        return None
+    if not isinstance(foot, tk.Misc) or not foot.winfo_exists() or getattr(window, "map_index_mode", False) is not True:
+        return sheet.links(None, pages, external=True, stacked=True)
+    px = window.layout.px
+    row = tk.Frame(foot, bg=foot.cget("bg"))
+    row.pack(side="left", anchor="n", pady=(px(4), 0))
+    row.map_web_links = True
+    links = sheet.links(None, pages, external=True, stacked=True, parent=row)
+    if callable(place := getattr(window, "_place_route_links", None)):
+        window.window.after_idle(lambda: foot.winfo_exists() and foot.winfo_manager() and place())
+    return links
+
+
+def render_lexicon(window, parent, *, entry=None, pick=None, map_report=False):
+    """The lexicon page, or one article: `entry` shows that article outside the search (the map on the campaign
+    page), `pick` then opens the entries it links to. map_report adds the report card to an Atlas map's tips (the
+    campaign page while the character is in that map)."""
     browser = window.lexicon
     language = window.app.language
     en = language == "en"
     theme = window.theme
     px = window.layout.px
-    article_entry = window.lookup_entry
+    article_entry = entry or window.lookup_entry
     context_colors = _article_subject_colors(article_entry, language) if article_entry else {}
 
     def text(de, english):
@@ -333,7 +355,8 @@ def render_lexicon(window, parent):
         _render_article(window, language, message, row, button, link, pages, picture=picture,
                         title=article_title, badge=article_badge, button_art=button_art,
                         detail_control=article_detail_action,
-                        profile=lambda: ItemSheet(window, parent, language, prose, into))
+                        profile=lambda: ItemSheet(window, parent, language, prose, into), entry=article_entry,
+                        pick=pick, map_report=map_report)
         return
 
     def set_facet(facet):
@@ -467,15 +490,78 @@ def _map_related(record, language, website):
 
 
 MAP_FACTS_HEADING = ("Werte", "Werte", "Stats")
+# The caption of the link from a map not in the game yet to the map the game shows instead (build_map_lexicon.py).
+PLAYS_AS = ("Führt vorerst zu", "Führt vorerst zu", "Leads to for now")
+# Entries of the map lexicon that carry map tips (tools/build_map_tips.py).
+MAP_TIP_KINDS = ("map", "unique", "citadel")
+# Paragraphs of tools/build_map_lexicon.py that the card shows elsewhere or that are no practice: the regions and the
+# places of a boss (facts), the German names of second layouts (the search knows them) and the flavour quote.
+MAP_ECHOES = ("Auf dem Atlas in diesen Gebieten:", "Appears on the Atlas in these regions:",
+              "Eine zweite Fassung dieser Map", "The German client calls a second layout", "Kommt vor in", "Found in ")
+QUOTE_MARKS = "„“”\"«»"
+
+
+def _map_practice(record, paragraphs):
+    """The practice paragraphs of an Atlas map or boss without the ones MAP_ECHOES names."""
+    if record.get("section") != "maps":
+        return paragraphs
+    return tuple(paragraph for paragraph in paragraphs
+                 if not (paragraph.startswith(MAP_ECHOES) or paragraph[:1] in QUOTE_MARKS))
+
+
+def _map_header(window, sheet, record, language, pick, area_level=None):
+    """The values of an Atlas map or boss and its bosses (or maps) as facts of the header card. False when the entry
+    has none. An Atlas map's area level is the range of the Waystone tiers, or area_level of the run in it."""
+    facts = _map_facts(record, language)
+    heading, items = _map_related(record, language, window.app.website_lexicon())
+    if not facts and not items:
+        return False
+    level_caption = next((localized_text(fact["label"], language) for fact in record.get("facts") or ()
+                          if (fact.get("label") or {}).get("en") == "Area level"), None)
+    region_caption = next((localized_text(fact["label"], language) for fact in record.get("facts") or ()
+                           if (fact.get("label") or {}).get("en") == "Atlas regions"), None)
+    atlas_map = record.get("kind") in MAP_TIP_KINDS
+    english = {localized_text(fact.get("label"), language): (fact.get("label") or {}).get("en")
+               for fact in record.get("facts") or ()}
+    for caption, value in facts:
+        if atlas_map and caption == level_caption:
+            # Fabi (18.12.2026, Stand 2): no area level and no Waystone tier on the map card.
+            continue
+        if atlas_map and caption == region_caption:
+            # Each region a chip under the name that says what it is and leads to its Atlas nodes.
+            from poe2_map_tips_ui import region_chips
+            if region_chips(window, sheet, record, None, language):
+                continue
+        if english.get(caption) == "Resistances":
+            # Each element a chip in its colour (Fabi, 18.12.2026).
+            from poe2_map_tips_ui import resist_chips
+            if sheet.fact_chips(caption, [(text, color, None) for text, color in resist_chips(value)]):
+                continue
+        sheet.fact("meaning", value, label=caption)
+    if (shown := record.get("playsAs")) and (target := _lineage_location_entries(
+            [shown], language, window.app.website_lexicon()).get(shown)) is not None:
+        # A map not in the game yet leads to the map the game shows instead (patch 1.0.0c): one click to its card.
+        sheet.fact("meaning", target.title, action=lambda: pick(target), label=display_label(PLAYS_AS, language))
+    if atlas_map:
+        # The bosses follow as their own bars (render_map_tips).
+        sheet.close_facts()
+        return True
+    for index, item in enumerate(items):
+        link = sheet.fact("meaning", item.title, action=lambda item=item: pick(item), label="" if index else heading)
+        if link is not None:
+            preview = (item.title, preview_summary(item, language), None, None)
+            link.detail_at_point = lambda x, y, preview=preview: (preview[0], preview)
+            window.app.term_tips.register(link)
+    return True
 
 
 def _map_facts(record, language):
-    """Stat block of an Atlas map or boss (tools/build_map_lexicon.py): [(label, value)] and its note."""
+    """Stat block of an Atlas map or boss (tools/build_map_lexicon.py): [(label, value)]."""
     if record.get("section") != "maps":
-        return [], ""
+        return []
     facts = [(localized_text(fact.get("label"), language), localized_text(fact.get("value"), language))
              for fact in record.get("facts") or ()]
-    return [(label, value) for label, value in facts if label and value], localized_text(record.get("factsNote"), language)
+    return [(label, value) for label, value in facts if label and value]
 
 
 MAP_TARGET_HEADINGS = {"access": ("Zugang", "Zugang", "Access"), "drops": ("Besondere Drops", "Besondere Drops", "Special drops")}
@@ -802,7 +888,6 @@ def _open_catalogue_item(window, language, name):
 
 MARKET_PRICE_LABEL = ("Marktpreis prüfen", "Marktpreis prüfen", "Check market price")
 RUNBOOK_ACTIONS_LABEL = ("Weiter im Runbook", "Weiter im Runbook", "Continue in the Runbook")
-WEB_ACTIONS_LABEL = ("Mehr im Web", "Mehr im Web", "More on the web")
 POE2DB_OVERVIEWS = frozenset(("currency", "keywords"))
 WEB_ENTRY_LABEL = ("Eintrag im Web", "Eintrag im Web", "Entry on the web")
 
@@ -864,8 +949,10 @@ def _sheet_chips(window, entry, language, tag, accent):
 
 
 def _render_article(window, language, message, row, button, link, pages, *, picture=None, title=None,
-                    badge=None, button_art=None, detail_control=None, profile=None):
-    entry = window.lookup_entry
+                    badge=None, button_art=None, detail_control=None, profile=None, entry=None, pick=None,
+                    map_report=False):
+    entry = entry or window.lookup_entry
+    pick = pick or window._pick_lookup
     target = entry.target
     group = target["group"]
     record = target.get("row", {})
@@ -975,6 +1062,9 @@ def _render_article(window, language, message, row, button, link, pages, *, pict
     has_lineage_drops = kind == "lineage" and target["ident"] in lineage.by_support
     related_guides = _related_guides(window, entry, language)
     summary, content = entry_copy(entry, language)
+    if group == "terms":
+        content = _map_practice(record, content)
+    map_header = False
     if guide:
         content = tuple(league_sections(guide, language))
         short_copy = compact_league_copy(guide, language)
@@ -995,6 +1085,10 @@ def _render_article(window, language, message, row, button, link, pages, *, pict
 
     action = detail_action(compact, language, toggle_detail) if switch else None
     accent, ref = lexicon_entry_visual(entry)
+    if not ref and group == "terms" and record.get("kind") == "map":
+        # The Waystone beside the map's name (Fabi, 18.12.2026: the game's own pictures).
+        from poe2_overlay_base import HUD_ICON_ART  # the base imports this module
+        ref = HUD_ICON_ART["atlas_waystone"][0]
     if sheet:
         if guide:
             patch = (guide["patch"], guide.get("patchStatus"))
@@ -1006,8 +1100,22 @@ def _render_article(window, language, message, row, button, link, pages, *, pict
             subtitle = " · ".join(name for name in dict.fromkeys(record["title"].values()) if name != entry.title)
         elif language == "hybrid" and group == "nodes" and record.get("de") != entry.title:
             subtitle = record.get("de")
-        sheet.header(entry.title, ref, accent, _sheet_chips(window, entry, language, tag, accent), patch,
-                     subtitle=subtitle or None)
+        chips = _sheet_chips(window, entry, language, tag, accent)
+        atlas_map = group == "terms" and record.get("section") == "maps" and record.get("kind") in MAP_TIP_KINDS
+        if atlas_map:
+            # Fabi (18.12.2026, Stand 2): under the name what kind of place it is; its regions follow as chips.
+            subtitle, chips, patch = " · ".join(filter(None, (subtitle, tag))), [], None
+        picture = None
+        if group == "terms" and record.get("kind") == "boss":
+            # The boss's screenshot, round as on the map card (Fabi, 18.12.2026).
+            from poe2_map_tips_ui import boss_picture
+            picture = lambda master, size: boss_picture(master, record, size)  # noqa: E731
+        # The Waystone of an Atlas map a little larger (Fabi, 18.12.2026).
+        header_card = sheet.header(entry.title, ref, accent, chips, patch, subtitle=subtitle or None, picture=picture,
+                                   art_scale=1.08 if atlas_map else 1.0)
+        if atlas_map:
+            from poe2_map_tips_ui import map_banner
+            map_banner(window, header_card, record.get("id"))
     elif title:
         title(entry.title, summary, ref=ref, body_color=accent)
     else:
@@ -1022,7 +1130,22 @@ def _render_article(window, language, message, row, button, link, pages, *, pict
         else:
             badge(tag, entry, accent)
     if group == "terms":
-        if sheet:
+        # In the map (map_report) the card knows the area level of the run from the client log.
+        live_level = None
+        if map_report and record.get("kind") in MAP_TIP_KINDS:
+            from poe2_map_tips_ui import live_area_level
+            live_level = live_area_level()
+        if sheet and (map_header := _map_header(window, sheet, record, language, pick, live_level)):
+            # The map's tips come right under its values; the summary would only repeat them.
+            if record.get("kind") in MAP_TIP_KINDS:
+                # The tips module reaches the overlay base, which imports this module.
+                from poe2_map_tips_ui import render_map_tips
+                _, related = _map_related(record, language, window.app.website_lexicon())
+                bosses = [(item, lambda item=item: pick(item)) for item in related
+                          if (item.target.get("row") or {}).get("kind") == "boss"]
+                render_map_tips(window, sheet, record["id"], report=map_report, area_level=live_level, record=record,
+                                bosses=bosses)
+        elif sheet:
             sheet.fact("overview" if guide else "meaning", summary)
         else:
             if not badge:
@@ -1098,14 +1221,22 @@ def _render_article(window, language, message, row, button, link, pages, *, pict
         base_record = base_items().get(base_name) if base_name else None
         if de and base_record:
             base_name = base_record.get("de") or base_name
+        # Pale Sovereign's Demand: the pop-up to build one's own stands at the top of the card (Fabi, 19.12.2026).
+        affinity_tiers = unique_affinities(record.get("name")) if kind == "unique" else ()
+        build_label = text("Selbst zusammenstellen", "Build your own")
         if sheet:
             sheet.fact("effect" if currency else "overview", summary)
             sheet.fact("base", base_name)
+            if affinity_tiers:
+                sheet.fact("build", build_label, action=lambda: _open_affinities(window, record["name"]),
+                           label=text("Affinitäten", "Affinities"))
             market_fact = _market_price_action(window, record, language)
         else:
             details((*entry.details, base_name), points=10)
             if summary:
                 message(summary)
+            if affinity_tiers:
+                button(row(), build_label + " ›", lambda: _open_affinities(window, record["name"]))
             if market := _market_price_action(window, record, language):
                 runbook_actions.append(market)
         announced()
@@ -1117,6 +1248,12 @@ def _render_article(window, language, message, row, button, link, pages, *, pict
             message(text("Modifikatoren", "Modifiers"), tone="gold")
         with card(text("Modifikatoren", "Modifiers")):
             modifiers(item_modifiers)
+        if affinity_tiers:
+            # Which affinities each line can grant: one fold per tier, closed, its affinities as chips that open the
+            # pop-up with that one (Fabi, 19.12.2026: no wall of text; the bonuses are in the pop-up).
+            with card(text("Affinitäten", "Affinities")):
+                for tier, info, rows in affinity_tiers:
+                    _affinity_fold(window, sheet, row, button, record["name"], tier, info, rows, text)
         with card(text("Wirkung je Ausrüstung", "Effect by gear")):
             for slot, effects in augments().get(record["currencyId"], {}).items() if currency else ():
                 label_en = AUGMENT_SLOTS.get(slot, slot)
@@ -1272,7 +1409,7 @@ def _render_article(window, language, message, row, button, link, pages, *, pict
             with headed(text("Im Lexikon nachschlagen", "Explore in the glossary")):
                 controls = row()
                 for item in related:
-                    widget = button(controls, item.title, lambda item=item: window._pick_lookup(item))
+                    widget = button(controls, item.title, lambda item=item: pick(item))
                     ref = tooltip_art_ref(item.target["row"])
                     if button_art:
                         button_art(widget, ref, 22)
@@ -1280,20 +1417,18 @@ def _render_article(window, language, message, row, button, link, pages, *, pict
                     preview = (item.title, preview_summary(item, language), None, ref)
                     widget.detail_at_point = lambda x, y, preview=preview: (preview[0], preview)
                     window.app.term_tips.register(widget)
-    facts, facts_note = _map_facts(record, language) if group == "terms" else ([], "")
-    if facts:
+    facts = _map_facts(record, language) if group == "terms" else []
+    if facts and not map_header:
         with headed(display_label(MAP_FACTS_HEADING, language)):
             for label, value in facts:
                 message(f"{label}: {value}")
-            if facts_note:
-                message(facts_note, tone="muted", points=9)
-    map_heading, map_items = (_map_related(record, language, window.app.website_lexicon()) if group == "terms"
-                              else (None, []))
+    map_heading, map_items = (_map_related(record, language, window.app.website_lexicon())
+                              if group == "terms" and not map_header else (None, []))
     if map_items:
         with headed(map_heading):
             controls = row()
             for item in map_items:
-                widget = button(controls, item.title, lambda item=item: window._pick_lookup(item))
+                widget = button(controls, item.title, lambda item=item: pick(item))
                 widget.configure(fg=window.theme.accent, wraplength=window.layout.px(220), justify="left")
                 preview = (item.title, preview_summary(item, language), None, None)
                 widget.detail_at_point = lambda x, y, preview=preview: (preview[0], preview)
@@ -1302,7 +1437,7 @@ def _render_article(window, language, message, row, button, link, pages, *, pict
         with headed(heading):
             controls = row()
             for item in items:
-                widget = button(controls, item.title, lambda item=item: window._pick_lookup(item))
+                widget = button(controls, item.title, lambda item=item: pick(item))
                 widget.configure(fg=window.theme.accent, wraplength=window.layout.px(220), justify="left")
                 if button_art:
                     _, ref = lexicon_entry_visual(item)
@@ -1311,7 +1446,7 @@ def _render_article(window, language, message, row, button, link, pages, *, pict
         with headed(heading):
             controls = row()
             for item in items:
-                widget = button(controls, item.title, lambda item=item: window._pick_lookup(item))
+                widget = button(controls, item.title, lambda item=item: pick(item))
                 widget.configure(fg=window.theme.accent, wraplength=window.layout.px(150), justify="left")
                 ref = tooltip_art_ref(item.target["row"])
                 if button_art:
@@ -1329,7 +1464,7 @@ def _render_article(window, language, message, row, button, link, pages, *, pict
             for item, note in related:
                 if controls is None:
                     controls = row()
-                widget = button(controls, item.title, lambda item=item: window._pick_lookup(item))
+                widget = button(controls, item.title, lambda item=item: pick(item))
                 widget.configure(fg=window.theme.accent, wraplength=window.layout.px(220), justify="left")
                 if button_art:
                     _, ref = lexicon_entry_visual(item)
@@ -1345,7 +1480,7 @@ def _render_article(window, language, message, row, button, link, pages, *, pict
             with headed(text("Passende Orte", "Related locations")):
                 controls = row()
                 for item in locations.values():
-                    widget = button(controls, item.title, lambda item=item: window._pick_lookup(item))
+                    widget = button(controls, item.title, lambda item=item: pick(item))
                     widget.configure(fg=window.theme.accent, wraplength=window.layout.px(220), justify="left")
     if related_guides:
         guide_links(related_guides)
@@ -1369,17 +1504,19 @@ def _render_article(window, language, message, row, button, link, pages, *, pict
     profiles = target.get("profiles", ())
     if sheet:
         sheet.links(display_label(RUNBOOK_ACTIONS_LABEL, language), dict(runbook_actions).items())
-        sheet.links(display_label(WEB_ACTIONS_LABEL, language), pages_on_web, external=True)
-        if len(profiles) > 1 and not pages_on_web:
-            message(display_label(WEB_ACTIONS_LABEL, language), tone="gold")
+        if group == "terms" and record.get("section") == "maps" and record.get("kind") in MAP_TIP_KINDS:
+            # An Atlas map (Fabi, 18.12.2026): no "Mehr im Web" over "Eintrag im Web", the links under each other;
+            # in the map they stand in the HUD's foot on the left of the map index, like the hideout's buttons.
+            _map_web_links(window, sheet, pages_on_web, map_report)
+        else:
+            # No "Mehr im Web" over "Eintrag im Web" (Fabi, 18.12.2026): the links say where they lead.
+            sheet.links(None, pages_on_web, external=True)
     elif runbook_actions:
         message(display_label(RUNBOOK_ACTIONS_LABEL, language), tone="gold")
         controls = row()
         for name, callback in dict(runbook_actions).items():
             widget = button(controls, name, callback)
             widget.configure(fg=window.theme.accent, wraplength=window.layout.px(220), justify="left")
-    if not sheet and (pages_on_web or len(profiles) > 1):
-        message(display_label(WEB_ACTIONS_LABEL, language), tone="gold")
     if pages_on_web and not sheet:
         controls = row()
         for name, page_url in pages_on_web:
@@ -1391,17 +1528,53 @@ def _render_article(window, language, message, row, button, link, pages, *, pict
         def toggle_profiles():
             if profile_links.winfo_manager():
                 profile_links.pack_forget()
-                toggle.configure(text="▸ " + label)
+                fold_chevron(toggle, False, window.theme.accent)
             else:
                 profile_links.pack(fill="x", padx=window.layout.px(4), pady=(0, window.layout.px(4)))
-                toggle.configure(text="▾ " + label)
+                fold_chevron(toggle, True, window.theme.accent)
 
-        toggle = button(row(), "▸ " + label, toggle_profiles)
+        toggle = button(row(), label, toggle_profiles)
         toggle.configure(fg=window.theme.accent)
+        fold_chevron(toggle, False, window.theme.accent)
         profile_links = row()
         profile_links.pack_forget()
         for profile, source_url in profiles:
             link(profile_links, profile, source_url, wrap=180)
+
+
+def _open_affinities(window, name, choose=None):
+    # The pop-up module reaches the item filter's widgets; it loads on the first click.
+    from poe2_affinity_ui import open_popup
+
+    open_popup(window.app, name, choose=choose)
+
+
+def _affinity_fold(window, sheet, row, button, name, tier, info, rows, text):
+    """"Lesser Affinity · 1 von 19" as a closed fold; open, its affinities as round chips."""
+    accent = window.theme.accent
+    count = info["granted"].replace("-", "–")
+    toggle = button(row(), f"{TIER_NAMES[tier]} · {count} {text('von', 'of')} {len(rows)}", lambda: flip())
+    toggle.configure(fg=window.theme.text, activeforeground=window.theme.text, bd=0, relief="flat",
+                     highlightthickness=0)
+    fold_chevron(toggle, False, accent)
+    chips = row()
+    for affinity in rows:
+        action = lambda ident=affinity["id"]: _open_affinities(window, name, ident)  # noqa: E731
+        if sheet:
+            sheet._chip(chips, short_name(affinity), window.theme.text, action)
+        else:
+            button(chips, short_name(affinity), action)
+    padding = chips.pack_info()
+    chips.pack_forget()
+    toggle.affinity_chips, toggle.affinity_tier = chips, tier
+
+    def flip():
+        if chips.winfo_manager():
+            chips.pack_forget()
+            fold_chevron(toggle, False, accent)
+        else:
+            chips.pack(fill="x", padx=padding.get("padx", 0), pady=padding.get("pady", 0), after=toggle.master)
+            fold_chevron(toggle, True, accent)
 
 
 def _item_lines(record, en, de):

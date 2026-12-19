@@ -151,8 +151,8 @@ WAYFINDER_QUESTIONS = {
     "overlay": WayfinderQuestion(
         _label("Hilfe im Spiel", "In-game help"),
         _label("Wie finde ich beim Spielen schnell Hilfe?", "How can I get help while I play?"),
-        _label("In der Kampagnenansicht findest du den nächsten Schritt und Tipps zum Gebiets-Boss. Die Runbook-Hilfe erklärt dir Spielansicht und Zweitmonitor.",
-               "Find your next step and area boss tips in the Campaign tab. Runbook Help explains the in-game view and second monitor."),
+        _label("Im Reiter „Gebiet“ findest du den nächsten Schritt und Tipps zum Gebiets-Boss. Die Runbook-Hilfe erklärt dir Spielansicht und Zweitmonitor.",
+               "Find your next step and area boss tips in the Area tab. Runbook Help explains the in-game view and second monitor."),
         "quest", _RUNBOOK_ART,
         (_tool("companion", _label("Spielansicht und Zweitmonitor kennenlernen", "Explore the HUD and second monitor")),),
     ),

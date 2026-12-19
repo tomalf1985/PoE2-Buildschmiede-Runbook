@@ -455,19 +455,58 @@
       ]
     },
     {
+      "id": "split-life-es-orb",
+      "topic": "basics",
+      "patch": "1.0",
+      "patchStatus": "verified",
+      "question": {
+        "de": "Wie zeige ich Leben und Energieschild getrennt an?",
+        "en": "How do I show Life and Energy Shield separately?",
+        "hybrid": "Wie zeige ich Life und Energy Shield getrennt an?"
+      },
+      "answer": {
+        "de": "Öffne Optionen → UI und scrolle zum Abschnitt HUD. Aktiviere dort „Geteilte Kugel für Leben und Energieschild“. Die Kugel unten links teilt sich dann in zwei Hälften und zeigt Leben und Energieschild getrennt an. So siehst du auf einen Blick, ob nur dein Energieschild fällt oder schon dein Leben. Das hilft vor allem, wenn dein Build beides nutzt.",
+        "en": "Open Options → UI and scroll to the HUD section. Turn on “Split Life and Energy Shield Orb”. The orb in the bottom left then splits into two halves and shows Life and Energy Shield separately. You see at a glance whether only your Energy Shield is dropping or your Life as well. This helps most when your build uses both.",
+        "hybrid": "Öffne Options → UI und scrolle zum Abschnitt HUD. Aktiviere dort „Split Life and Energy Shield Orb“. Der Orb unten links teilt sich dann in zwei Hälften und zeigt Life und Energy Shield getrennt an. So siehst du auf einen Blick, ob nur dein Energy Shield fällt oder schon dein Life. Das hilft vor allem, wenn dein Build beides nutzt."
+      },
+      "aliases": [
+        "Energy Shield anzeigen",
+        "Energieschild anzeigen",
+        "Leben und ES getrennt",
+        "Life und ES getrennt",
+        "Leben und Energieschild getrennt",
+        "Split Orb",
+        "Split Life Orb",
+        "Life Orb teilen",
+        "Lebenskugel teilen",
+        "Geteilte Kugel",
+        "ES Orb",
+        "Energieschild-Kugel",
+        "Lebenskugel",
+        "HUD"
+      ],
+      "target": {
+        "path": "/spieleinstellungen/",
+        "anchor": "spieleinstellungen-benutzeroberflaeche",
+        "dependency": ""
+      },
+      "source_slides": [],
+      "sources": []
+    },
+    {
       "id": "quest-bonus-refund",
       "topic": "campaign",
       "patch": "1.0",
       "patchStatus": "verified",
       "question": {
-        "de": "Kann ich die Wahl bei dauerhaften Questboni nachträglich ändern?",
-        "en": "Can I change my choice of a permanent quest bonus later?",
-        "hybrid": "Kann ich die Wahl bei permanenten Questboni nachträglich ändern?"
+        "de": "Wie ändere ich meine Questboni aus der Kampagne im Passivbaum?",
+        "en": "How do I change my campaign quest bonuses in the passive tree?",
+        "hybrid": "Wie ändere ich meine Questboni aus der Kampagne im Passive Tree?"
       },
       "answer": {
-        "de": "Ja. Sprich mit dem Verhüllten. Dort setzt du einen gewählten dauerhaften Questbonus wie passive Punkte zurück und wählst direkt neu.",
-        "en": "Yes. Speak to the Hooded One. There you refund a chosen permanent quest bonus like passive points and pick a new one right away.",
-        "hybrid": "Ja. Sprich mit dem Hooded One. Dort refundest du einen gewählten permanenten Questbonus wie Passive Points und wählst direkt neu."
+        "de": "Ja. Seit 1.0 stehen deine Questboni aus der Kampagne im Passivbaum, als Ring um das Klassenbild in der Mitte. Dazu gehören zum Beispiel die Lektion von Kaom oder Rakiata, das Giftgemisch, die Tätowierungen und die Relikte der Clans. Direkt im Passivbaum kannst du sie nicht umstellen. Du setzt sie zurück wie einen normalen passiven Punkt, im Spiel heißt das „Punkte korrigieren“:\n\n1. Geh zum Verhüllten oder zu einem anderen NPC, bei dem du passive Punkte zurücksetzt.\n\n2. Klicke dort im Passivbaum den Bonus am Klassenbild an.\n\n3. Wähle den neuen Bonus.",
+        "en": "Yes. Since 1.0, your campaign quest bonuses sit in the passive tree, as a ring around the class portrait in the middle. They include Kaom's Lesson or Rakiata's Lesson, the Venom Draught, the Tattoos and the Clan Relics. You cannot switch them directly in the passive tree. You refund them like a normal passive point, the game calls this “Refund Passives”:\n\n1. Go to the Hooded One or another NPC where you refund passive points.\n\n2. In the passive tree there, click the bonus at the class portrait.\n\n3. Pick the new bonus.",
+        "hybrid": "Ja. Seit 1.0 stehen deine Questboni aus der Kampagne im Passive Tree, als Ring um das Klassenbild in der Mitte. Dazu gehören zum Beispiel Kaom's Lesson oder Rakiata's Lesson, der Venom Draught, die Tattoos und die Clan Relics. Direkt im Passive Tree kannst du sie nicht umstellen. Du refundest sie wie einen normalen Passive Point, im Spiel heißt das „Refund Passives“:\n\n1. Geh zum Hooded One oder zu einem anderen NPC, bei dem du Passive Points refundest.\n\n2. Klicke dort im Passive Tree den Bonus am Klassenbild an.\n\n3. Wähle den neuen Bonus."
       },
       "aliases": [
         "Questboni ändern",
@@ -480,7 +519,28 @@
         "change quest reward",
         "Hooded One",
         "Verhüllter",
-        "Respec"
+        "Respec",
+        "Blessings",
+        "Blessing",
+        "Segnungen",
+        "Segnung",
+        "Kampagnen-Boni",
+        "Kampagnen-Boni ändern",
+        "Respec Blessing",
+        "Tattoo",
+        "Tätowierung",
+        "Venom Draught",
+        "Giftgemisch",
+        "Clan Relic",
+        "Relikt",
+        "Punkte korrigieren",
+        "Refund Passives",
+        "Blessings Skilltree",
+        "Questboni Passivbaum",
+        "Quest-Boni im Passive Tree",
+        "Lektion von Kaom",
+        "Kaom's Lesson",
+        "Rakiata's Lesson"
       ],
       "target": {
         "path": "/kampagne/",

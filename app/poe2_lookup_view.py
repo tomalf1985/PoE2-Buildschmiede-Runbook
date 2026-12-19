@@ -14,7 +14,8 @@ import server
 from poe2_affix_ui import AffixBrowser, render_affix_tip, render_affix_tool
 from poe2_build_art import build_icon
 from poe2_campaign_bonuses import CAMPAIGN_BONUS_PAGE, CAMPAIGN_BONUSES
-from poe2_companion_ui import build_class_photo, build_classes, build_entry_class
+from poe2_companion_ui import build_class_photo, build_class_ref, build_classes, build_entry_class
+from poe2_round_art import disc_icon, disc_with, fold_chevron
 from poe2_crafting_helper import render_craft_helper
 from poe2_endgame_atlas_ui import ATLAS_TABS
 from poe2_game_settings_ui import render_game_settings
@@ -23,16 +24,25 @@ from poe2_item_sheet import FACT_LABELS, ItemSheet, prose_paragraphs
 from poe2_language import CATALOG, LANGUAGES, boss_text, display_label, ui_text
 from poe2_lexicon import league_guides
 from poe2_lexicon_ui import (
-    LEAGUE_VISUALS, LexiconBrowser, RUNBOOK_ACTIONS_LABEL, WEB_ACTIONS_LABEL, WEB_ENTRY_LABEL, _native_guide,
+    LEAGUE_VISUALS, LexiconBrowser, RUNBOOK_ACTIONS_LABEL, WEB_ENTRY_LABEL, _native_guide,
     gem_attribute_badges, lexicon_entry_visual, render_lexicon,
 )
+from poe2_hideout_view import BAND_ICON, MARKET_ART, UNCUT_SKILL_GEM_ART, currency_art
+
+# The goal icons' labels on the start page and the category pages: up to 12 points, one size per grid (Fabi,
+# 18.12.2026: larger and even). The longest word of a grid sets its size.
+GOAL_LABEL_POINTS = 12
+# The class pictures of the Builds tab: their disc is 16 px wider (Fabi, 18.12.2026: a little larger again).
+CLASS_ICON = 30
 from poe2_market import MARKET_ICONS, MARKET_SEARCH_SCOPES, MARKET_TYPES, market_category_league
 from poe2_overlay_base import (
-    ATLAS_SLOT_ART, BUILD_CLASS_ATTRIBUTES, BUILD_IMPORT_ACCENT, DANGER, GUIDE_BLUE, HUD_TABS, LOOKUP_MENU_AREAS,
-    LOOKUP_SEARCH_FILTERS, LOOKUP_VISUALS, MUTED, PAGE_TAB_LIMIT, PageTab, SEARCH_BAR_SECTIONS, SETTINGS_TABS,
+    ATLAS_SLOT_ART, BUILD_CLASS_ATTRIBUTES, BUILD_IMPORT_ACCENT, DANGER, GUIDE_BLUE, HUD_ICON_ART, HUD_TABS,
+    LOOKUP_MENU_AREAS,
+    LOOKUP_SEARCH_FILTERS, LOOKUP_VISUALS, PAGE_TAB_LIMIT, PILL_RADIUS, SEARCH_GAP, PageTab, SEARCH_BAR_SECTIONS,
+    SETTINGS_TABS,
     SUCCESS, SearchOrigin, area_clues, campaign_index, campaign_layout_id, zone_key,
 )
-from poe2_overlay_controls import AttributeGradientButton, FlowRow, GuideSearchEntry
+from poe2_overlay_controls import AttributeGradientButton, FlowRow, GuideSearchEntry, patch_badge, round_corners
 from poe2_overlay_lookup import (
     AFFIX_TIPS, CATEGORIES, FAQ_TOPICS, GAME_SETTINGS_GUIDE, GEM_ATTRIBUTE_BADGES, PAGE_SIZE, QUERY_LIMIT,
     SHORTCUT_TOPICS, construct_catalog, editorial_entries, find_entries, game_settings_guide, lookup_alternate_title,
@@ -48,6 +58,50 @@ from poe2_respec import render_respec
 from poe2_stash_tabs import STASH_TABS_FAQ, render_stash_tabs
 from poe2_wayfinder import WAYFINDER_QUESTIONS, WAYFINDER_TITLE, wayfinder_tool_url, wayfinder_tour_url
 from poe2_website_content import localized_text
+from poe2_map_tips import supply_for_query
+from poe2_map_tips_ui import render_map_query_group, render_supply_group
+
+# The pictures of the start page's tabs, apart from the hideout's switch (Fabi's mix of the drafts, 18.12.2026): our
+# book for the league FAQ, the Uncut Skill Gem for the builds, the heap of gold as in the hideout for the market
+# prices.
+LOOKUP_HOME_TAB_ART = {"faq": "topics/runbook-brand.png", "builds": UNCUT_SKILL_GEM_ART,
+                       "market": MARKET_ART}
+# The pictures of the league FAQ's topics (same choice): a currency by its English name, a picture of the Runbook, or
+# (picture, zoom) for a scene or an emblem with a margin that fills its whole disc. The tools show the game's
+# Reforging Hammer (Fabi's choice among the client's workbenches, 18.12.2026).
+FAQ_TOPIC_ART = {
+    "basics": "Scroll of Wisdom",
+    "tools": "topics/reforging-hammer.png",
+    "builds": "Uncut Support Gem",
+    "campaign": ("topics/area-jungle-ruins.webp", 1.3),
+    "mechanics": ("atlas/abyss.webp", 1.4),
+    "atlas": "topics/waystones.webp",
+    "bonuses": "topics/book-of-specialisation.webp",
+}
+
+
+def faq_topic_art(topic):
+    """The picture of a league FAQ topic for _lookup_tile: a ref, (ref, zoom), or "" for its sign."""
+    art = FAQ_TOPIC_ART.get(topic, "")
+    ref, zoom = art if isinstance(art, tuple) else (art, 0)
+    if ref and "/" not in ref:
+        ref = currency_art(ref)
+    return (ref, zoom) if ref and zoom else ref or ""
+
+
+
+def tk_lines(font, text, width, measure=None):
+    """The lines Tk makes of text at wraplength width: it breaks only at spaces."""
+    measure = measure or font.measure
+    lines, line = [], ""
+    for word in text.split():
+        joined = f"{line} {word}" if line else word
+        if line and measure(joined) > width:
+            lines.append(line)
+            line = word
+        else:
+            line = joined
+    return lines + [line] if line else lines
 
 
 class LookupViewMixin:
@@ -100,11 +154,9 @@ class LookupViewMixin:
     def _fit_lookup_bar_width(self, event=None):
         if self.lookup_bar.winfo_manager() != "grid":
             return
+        # The search row is as wide as the tab row above it, also in the 2nd-monitor window (Fabi, 18.12.2026: it
+        # stood narrower in the middle there).
         inset = 0
-        if self.desktop_mode:
-            px = self.layout.px
-            width = event.width if event is not None else self.shell.winfo_width()
-            inset = max(px(8), (width - px(340)) // 5)
         if self.lookup_bar.grid_info()["padx"] != inset:
             self.lookup_bar.grid_configure(padx=inset)
 
@@ -144,7 +196,7 @@ class LookupViewMixin:
             self._dock_header_bar(bar)
         else:
             self._undock_header_bar(bar)
-            bar.grid(row=3, column=0, sticky="ew", pady=(0, px(3)))
+            bar.grid(row=3, column=0, sticky="ew", pady=(0, px(SEARCH_GAP)))
             self._fit_lookup_bar_width()
         bar.configure(bg=self.hud_bg)
         if lookup or not can_hide:
@@ -166,11 +218,13 @@ class LookupViewMixin:
         skin = theme.control
         muted = mix_color(theme.text, skin, .58)
         hover = mix_color(skin, theme.text, .10)
-        control_style.configure(back_style, background=skin, bordercolor=theme.edge, lightcolor=skin, darkcolor=skin,
+        # Direction B: the search row's buttons and field are flat grey without an outline (Fabi, 18.12.2026).
+        control_style.configure(back_style, background=skin, bordercolor=skin, lightcolor=skin, darkcolor=skin,
                                 focuscolor=theme.text, relief="flat", padding=(px(6), px(2)))
         control_style.map(back_style, background=[("disabled", skin), ("pressed", hover), ("active", hover)],
                           lightcolor=[("disabled", skin)], darkcolor=[("disabled", skin)],
-                          bordercolor=[("disabled", theme.edge)], relief=[("pressed", "flat")])
+                          bordercolor=[("disabled", skin), ("pressed", hover), ("active", hover)],
+                          relief=[("pressed", "flat")])
         self._set_hud_icon(self.lookup_back, "back", size, theme.text if show_back else muted)
         back_icon = self.lookup_back.hud_icon
         self.lookup_back.configure(text="← Back" if english else "← Zurück", compound="image",
@@ -178,10 +232,19 @@ class LookupViewMixin:
         for button, icon, de, en in ((self.lookup_home, "home", *home_labels),
                                      (self.lookup_search, "lookup", "Suchen", "Search"),
                                      (self.lookup_hide, "eye_off", "Suchleiste hier ausblenden", "Hide search on this page")):
-            ink = theme.accent if icon == "lookup" else theme.text
-            self._set_hud_icon(button, icon, size, ink)
-            button.configure(text=en if english else de, compound="none", **self._button_colors(),
+            self._set_hud_icon(button, icon, size, theme.text)
+            button.configure(text=en if english else de, compound="none", bg=skin, fg=theme.text,
+                             activebackground=hover, activeforeground=theme.text, highlightthickness=0,
                              width=size + 2 * px(5), height=size + 2 * px(2), padx=0, pady=0)
+        # Direction B: round corners without a ring; the field shows its focus by the caret alone.
+        field = theme.field_color
+        self.lookup_input.configure(bd=1, highlightthickness=1, highlightbackground=field, highlightcolor=field)
+        controls = [(self.lookup_back, skin, hover), (self.lookup_input, field, None)]
+        for button in (self.lookup_home, self.lookup_search, self.lookup_hide):
+            button.configure(relief="flat", overrelief="flat", bd=0)
+            controls.append((button, skin, hover))
+        for widget, fill, lit in controls:
+            round_corners(widget, px(8), fill, self.hud_bg, None, lit, None)
         if show_filters:
             self._show_lookup_search_filters()
         elif self.lookup_filter_controls is not None:
@@ -213,15 +276,23 @@ class LookupViewMixin:
         controls.configure(bg=self.hud_bg)
         controls.grid(row=1, column=0, columnspan=7, sticky="ew", pady=(px(3), 0))
         self.lookup_filter_toolbar.configure(bg=self.hud_bg)
-        arrow = "▾" if self.lookup_filters_open else "▸"
         font = self.ui_font(9, "bold")
+        # Direction B: a round grey tile, blue while open, without a ring (Fabi, 18.12.2026).
+        filter_ground = theme.active if self.lookup_filters_open else theme.control
+        filter_lit = mix_color(filter_ground, theme.text, .06)
         self.lookup_filter_toggle.configure(
-            text=f"{arrow} {'Filters' if english else 'Filter'}",
+            text="Filters" if english else "Filter",
             font=font, **{
                 **self._button_colors(),
-                "fg": theme.accent,
-                "bg": mix_color(theme.control, theme.accent, .16 if self.lookup_filters_open else .08),
+                "fg": theme.text,
+                "bg": filter_ground,
+                "activebackground": filter_lit,
+                "activeforeground": theme.text,
+                "highlightthickness": 0,
+                "bd": 0,
             })
+        fold_chevron(self.lookup_filter_toggle, self.lookup_filters_open, theme.text, ground=filter_ground)
+        round_corners(self.lookup_filter_toggle, px(8), filter_ground, self.hud_bg, lit=filter_lit)
         modes, choices = self.lookup_filter_mode_row, self.lookup_filter_choices
         if not self.lookup_filters_open:
             modes.grid_remove()
@@ -466,7 +537,10 @@ class LookupViewMixin:
         self.lexicon = LexiconBrowser(detail_overrides=self.lexicon.detail_overrides)
         self.lookup_draft.set("")
 
-    def _lookup_home(self):
+    def _lookup_home(self, tab=None):
+        """The search's start page, on the given tab (faq, builds, market) or the one chosen last."""
+        if tab:
+            self.lookup_home_tab = tab
         self.search_origin = None
         self.lookup_launch = None
         if self.lookup_dialog:
@@ -525,10 +599,9 @@ class LookupViewMixin:
         if tab == "endgame":
             reader = self.endgame
             fields = ("tab", "page", "details", "focus_title", "stage_index", "progression_topic",
-                      "progression_quest_open", "device_goal", "device_mods", "device_city", "quest_index",
+                      "progression_quest_open", "device_explore", "quest_index",
                       "quest_chooser", "quest_step", "quest_from_menu", "quest_jump", "quest_category_state", "slot_index",
-                      "build_index", "layer_index", "craft_view", "tablet_view", "tablet_index", "tablet_query",
-                      "preset_index", "regex_index", "lower_tiers", "farming_open")
+                      "build_index", "layer_index", "craft_view", "preset_index", "lower_tiers", "farming_open")
             atlas = self.endgame_page, tuple(self.endgame_history), {k: getattr(reader, k) for k in fields}
         if section == "boss":
             boss = self.companion.boss_id, self.boss_return_section
@@ -712,11 +785,16 @@ class LookupViewMixin:
         bar.configure(bg=self.hud_bg)
         px, theme = self.layout.px, self.theme
         english = self.display_language == "en"
-        font, close_font = self.ui_font(9, "bold"), self.ui_font(10)
+        font, close_font = self.ui_font(10, "bold"), self.ui_font(11)
         tabs = self.page_tabs
         closable = len(tabs) > 1
-        gap = px(3)
-        height = font.metrics("linespace") + px(8)
+        gap = px(4)
+        height = font.metrics("linespace") + px(10)
+        # Direction B (Fabi, 18.12.2026): round grey tabs without a frame, the open one in the theme's blue, the
+        # titles white; "+" is a round grey tile of its own.
+        radius = px(8)
+        tile = theme.control
+        muted = mix_color(theme.text, tile, .4)
         add_width = height + gap
         close_width = close_font.measure("×") + px(10) if closable else 0
         slot = min(px(210), max(px(56), (max(1, width) - add_width) // len(tabs) - gap))
@@ -732,32 +810,34 @@ class LookupViewMixin:
 
         for index, tab in enumerate(tabs):
             active = index == self.page_tab_index
-            fill = theme.active if active else self.menu_surface
-            color = theme.accent if active else theme.text
+            fill = theme.active if active else tile
             cell = tk.Frame(bar, bg=fill, width=slot, height=height, cursor="hand2")
             cell.pack_propagate(False)
             cell.pack(side="left", padx=(0, gap))
             title = tab.title or HUD_TABS["lookup"][english]
-            label = tk.Label(cell, text=fit(title), font=font, bg=fill, fg=color, anchor="w", padx=px(6), cursor="hand2")
+            label = tk.Label(cell, text=fit(title), font=font, bg=fill, fg=theme.text, anchor="w", padx=px(10),
+                             cursor="hand2")
             if closable:
-                close = tk.Label(cell, text="×", font=close_font, bg=fill, fg=MUTED, padx=px(5), cursor="hand2")
+                close = tk.Label(cell, text="×", font=close_font, bg=fill, fg=muted, padx=px(7), cursor="hand2")
                 close.pack(side="right", fill="y")
                 close.bind("<Button-1>", lambda _event, index=index: self._close_page_tab(index))
-                close.bind("<Enter>", lambda _event, close=close: close.configure(fg=theme.accent))
-                close.bind("<Leave>", lambda _event, close=close: close.configure(fg=MUTED))
+                close.bind("<Enter>", lambda _event, close=close: close.configure(fg=theme.text))
+                close.bind("<Leave>", lambda _event, close=close: close.configure(fg=muted))
                 hints.append((close, "Close tab" if english else "Tab schließen"))
             label.pack(side="left", fill="both", expand=True)
+            round_corners(cell, radius, fill, self.hud_bg)
             for widget in (cell, label):
                 widget.bind("<Button-1>", lambda _event, index=index: self._switch_page_tab(index))
                 widget.bind("<Button-2>", lambda _event, index=index: self._close_page_tab(index))
             if label.cget("text") != title:
                 hints.append((label, title))
-        holder = tk.Frame(bar, bg=self.menu_surface, width=height, height=height)
+        holder = tk.Frame(bar, bg=tile, width=height, height=height)
         holder.pack_propagate(False)
         holder.pack(side="left")
-        add = tk.Label(holder, text="+", font=self.ui_font(11, "bold"), bg=self.menu_surface,
-                       fg=theme.accent if len(tabs) < PAGE_TAB_LIMIT else MUTED, cursor="hand2")
+        add = tk.Label(holder, text="+", font=self.ui_font(12, "bold"), bg=tile,
+                       fg=theme.text if len(tabs) < PAGE_TAB_LIMIT else muted, cursor="hand2")
         add.pack(fill="both", expand=True)
+        round_corners(holder, radius, tile, self.hud_bg)
         for widget in (holder, add):
             widget.bind("<Button-1>", lambda _event: self._new_page_tab())
         hints.append((add, "New tab" if english else "Neuer Tab"))
@@ -929,14 +1009,18 @@ class LookupViewMixin:
         yield menu(("settings",), settings, "Einstellungen", "Preferences")
         for page, (de, en) in SETTINGS_TABS.items():
             aliases = {"hud": ("Spielansicht & Bedienung", "HUD & Bedienung", "HUD & Controls"), "design": ("Appearance", "Design"),
-                       "hotkeys": ("Hotkeys", "Keybinds")}.get(page, ())
+                       "hotkeys": ("Hotkeys", "Keybinds"),
+                       "price": ("Preischeck", "Item prüfen", "Item check")}.get(page, ())
             yield menu(("settings", page), (de, de, en), *aliases,
                        f"Einstellungen {de}", f"Preferences {en}", parent=settings)
 
         for tab in ("quest", "build", "lookup"):
             de, en, _ = HUD_TABS[tab]
             target = ("home",) if tab == "lookup" else ("tab", tab)
-            aliases = ("Runbook-Suche", "Runbook search", "Overlay-Suche", "Companion-Suche", "Companion search", "Nachschlagen Startseite") if tab == "lookup" else ()
+            aliases = {"lookup": ("Runbook-Suche", "Runbook search", "Overlay-Suche", "Companion-Suche", "Companion search",
+                                  "Nachschlagen Startseite"),
+                       # The tab was called Kampagne until 18.12.2026; the old name still finds it.
+                       "quest": ("Kampagne", "Campaign", "Aktuelles Gebiet", "Current area")}.get(tab, ())
             yield menu(target, (de, de, en), *aliases)
         yield menu(("notes",), ("Notizen", "Notizen", "Notes"), "Eigene Notizen", "My notes",
                    content=(self._read_saved_notes().text,))
@@ -977,7 +1061,7 @@ class LookupViewMixin:
         yield menu(("league-lexicon",), ("Liga-Mechaniken", "Liga-Mechaniken", "League mechanics"), "Lexikon Liga", "Lexicon league")
 
         for page, (labels, _) in ATLAS_TABS.items():
-            aliases = ("Kartengerät", "Tafelplätze", "Tablet slots") if page == "device" else ()
+            aliases = ("Kartengerät", "Tafelplätze", "Tablet slots", "Tafeln", "Tablets") if page == "device" else ()
             yield menu(("endgame", page), labels, *aliases, parent=("Atlas", "Atlas", "Atlas"))
 
     def _lookup_areas(self, state, index):
@@ -1050,6 +1134,9 @@ class LookupViewMixin:
         parent = self.route_rows
         if self.campaign_book_open:
             self._render_campaign_book(parent, index, language)
+            return
+        if self.map_index_open:
+            self._render_map_index(parent, language)
             return
         if self.campaign_bonuses_open:
             self._render_campaign_bonuses(parent, state, index, language)
@@ -1154,7 +1241,8 @@ class LookupViewMixin:
         if self.lookup_category == "faq":
             topic = self.lookup_subcategory
             if not self.lookup_faq_overview:
-                self.pack_message(parent, display_label(FAQ_TOPICS[topic][0], language), tone="gold")
+                names, icon, _ = FAQ_TOPICS[topic]
+                self.section_heading_band(parent, display_label(names, language), icon, art=faq_topic_art(topic))
             matches = [entry for entry in matches if entry.target["topic"] == topic]
             if topic == "basics":
                 if self.lookup_page == 0:
@@ -1162,11 +1250,22 @@ class LookupViewMixin:
                 if not matches:
                     return
         elif self.lookup_category == "shortcuts":
-            self.pack_message(parent, display_label(SHORTCUT_TOPICS[self.lookup_subcategory][0], language), tone="gold")
+            names, icon, _ = SHORTCUT_TOPICS[self.lookup_subcategory]
+            self.section_heading_band(parent, display_label(names, language), icon)
             matches = [entry for entry in matches if entry.target == self.lookup_subcategory]
+        supply = self._map_tip_supply() if global_search and self.lookup_page == 0 else None
+        if supply:
+            # A search of runes, tablets, waystones or a base also lists the maps known for them.
+            render_supply_group(self, parent, supply, self.lookup_query)
+        elif global_search and self.lookup_page == 0:
+            # A search of a map's name shows what is known about the map first.
+            supply = render_map_query_group(self, parent, self.lookup_query) is not None
+        if supply and matches:
+            self.pack_message(parent, "More results" if english else "Weitere Treffer", tone="muted", points=9)
         if not matches:
-            self.pack_message(parent, "No matches. Try a more specific name." if english else
-                              "Keine Treffer. Gib einen genaueren Namen ein.")
+            if not supply:
+                self.pack_message(parent, "No matches. Try a more specific name." if english else
+                                  "Keine Treffer. Gib einen genaueren Namen ein.")
             return
         start = self.lookup_page * PAGE_SIZE
         end = min(start + PAGE_SIZE, len(matches))
@@ -1230,10 +1329,22 @@ class LookupViewMixin:
         self.pack_message(parent, display_label(WAYFINDER_TITLE, language), tone="gold", points=14, padding=6)
         tk.Frame(parent, bg=self.theme.edge, height=px(1)).pack(fill="x", pady=(0, px(8)))
 
+    def section_card(self, parent, icon):
+        """A round card of Design C with its heading and sign inside: dark and neutral like the tiles of the map card,
+        the heading and its sign in the colour of gold sections, white since colour direction B (Fabi, 18.12.2026)."""
+        heading, body = self.guide_card(parent, "gold", section_icon=icon, neutral=True)
+        accent = self.guide_section_accent("gold")
+        heading.configure(fg=accent, activeforeground=accent)
+        self._set_hud_icon(heading, icon, self._icon_pixels(16), accent)
+        return heading, body
+
     def _render_wayfinder_home(self, parent, language):
         px = self.layout.px
-        self._wayfinder_heading(parent, language)
-        grid = tk.Frame(parent, bg=self.hud_bg, width=1)
+        # On the start page the questions are a round card like the sections below them (Fabi, 18.12.2026).
+        heading, parent = self.section_card(parent, "learn")
+        heading.configure(text=display_label(WAYFINDER_TITLE, language), cursor="arrow", takefocus=False)
+        heading.lookup_home_section = parent.lookup_home_section = "wayfinder"
+        grid = tk.Frame(parent, bg=parent.cget("bg"), width=1)
         grid.pack(fill="x", pady=(0, px(6)))
         grid.columnconfigure((0, 1), weight=1, uniform="wayfinder")
         for index, (ident, question) in enumerate(WAYFINDER_QUESTIONS.items()):
@@ -1286,25 +1397,31 @@ class LookupViewMixin:
         if favorites:
             self._render_favorites(parent, language, state, index)
         sections = (
-            ("faq", self._faq_tiles),
-            ("builds", self._build_tiles),
-            ("market", lambda language: self._market_tiles(language, start=not self.desktop_mode)),
+            ("faq", "faq", self._faq_tiles),
+            ("builds", "build", self._build_tiles),
+            ("market", "market", lambda language: self._market_tiles(language, start=not self.desktop_mode)),
         )
-        for category, tiles in sections:
-            if not self.lookup_category_available(category):
+        sections = [section for section in sections if self.lookup_category_available(section[0])]
+        if not sections:
+            return
+        keys = [category for category, _, _ in sections]
+        chosen = getattr(self, "lookup_home_tab", None)
+        chosen = self.lookup_home_shown = chosen if chosen in keys else keys[0]
+        # Variant B of the draft (Fabi, 18.12.2026, L48): a band of picture tabs like the Atlas page's, without a
+        # surface of their own, the chosen one in the Buildschmiede's blue; under it only the chosen section, its
+        # icons together on one card ("sonst sieht es aus wie 15 einzelne Icons").
+        self._lookup_home_band(parent, sections, chosen, language)
+        for category, icon, tiles in sections:
+            if category != chosen:
                 continue
-            label = display_label(CATEGORIES[category], language)
-            header = tk.Frame(parent, bg=self.hud_bg)
-            header.pack(fill="x", pady=(px(5 if category == "faq" and not favorites else 9), px(4)))
-            heading = self.small_button(header, label, lambda category=category: self._set_lookup(category))
-            heading.configure(anchor="w", bg=self.hud_bg, fg=self.theme.accent,
-                              bd=0, padx=0, pady=px(2), highlightbackground=self.hud_bg,
-                              font=self.title_font(12, "bold"))
-            heading.pack(side="left")
-            if self.desktop_mode:
-                self._bind_new_page_tab(heading, lambda category=category: self._set_lookup(category))
-            tk.Frame(header, bg=self.theme.edge, height=px(1)).pack(side="left", fill="x", expand=True,
-                                                                  padx=(px(7), 0))
+            # One edge for every card on the page: the light line of the map card (Fabi, 18.12.2026).
+            surface = self.card_shell(parent, border=self.theme.edge, radius=px(12), inset=px(2))
+            surface.pack(fill="x", pady=(0, px(6)))
+            body = tk.Frame(surface.body, bg=surface.fill)
+            body.pack(fill="x", padx=px(5), pady=(px(8), px(3)))
+            body.guide_card_color = surface.fill
+            surface.body.guide_shell = surface
+            body.lookup_home_section = category
             if category == "builds" and self.experience_level == "first_steps":
                 english = language == "en"
                 choices = (
@@ -1312,21 +1429,18 @@ class LookupViewMixin:
                      lambda: self._set_lookup("builds")),
                     ("Import build" if english else "Build importieren", "import", BUILD_IMPORT_ACCENT, self.app.import_build),
                 )
-                self._lookup_grid(parent, choices, shortcuts="beginner")
+                self._lookup_grid(body, choices, shortcuts="beginner")
             else:
-                self._lookup_grid(parent, tiles(language), shortcuts=category, build_actions=category == "builds")
+                self._lookup_grid(body, tiles(language), shortcuts=category, build_actions=category == "builds")
 
     def _render_favorites(self, parent, language, state, index):
         """The starred menus and entries, in the order they were starred (opt-in, Options › HUD & controls)."""
-        px = self.layout.px
-        header = tk.Frame(parent, bg=self.hud_bg)
-        header.pack(fill="x", pady=(px(5), px(4)))
-        tk.Label(header, text="Favorites" if language == "en" else "Favoriten", bg=self.hud_bg, fg=self.theme.accent,
-                 font=self.title_font(12, "bold"), pady=px(2)).pack(side="left")
-        tk.Frame(header, bg=self.theme.edge, height=px(1)).pack(side="left", fill="x", expand=True, padx=(px(7), 0))
+        # A round card like the sections below it (Fabi, 18.12.2026), no rule across the page.
+        heading, body = self.section_card(parent, "star")
+        heading.configure(text="Favorites" if language == "en" else "Favoriten", cursor="arrow", takefocus=False)
         for key, label in self.app.favorites.items():
             label = str(label)
-            row, _ = self.lookup_row(parent, label, lambda key=key, label=label: self._open_favorite(key, label, state, index),
+            row, _ = self.lookup_row(body, label, lambda key=key, label=label: self._open_favorite(key, label, state, index),
                                      "star", self.theme.accent)
             self.favorite_button(row, favorite_path(key), label).grid(row=0, column=2, sticky="e")
 
@@ -1367,10 +1481,59 @@ class LookupViewMixin:
                 else:
                     self._set_lookup_query(label)
 
+    def _lookup_home_band(self, parent, sections, chosen, language):
+        """The tabs of the start page in one see-through bar like the Atlas page's (Fabi, 18.12.2026): a picture
+        with the section's name below, the chosen one on the theme's blue. A click on the chosen tab opens the
+        section's own page; a middle click opens it in a new tab (desktop)."""
+        theme, px = self.theme, self.layout.px
+        band = self.card_shell(parent, fill=theme.control, border=theme.edge, radius=px(16), inset=px(3))
+        band.pack(fill="x", pady=(0, px(10)))
+        band.lookup_home_band = True
+        inner = band.body
+        tabs = []
+        for column, (category, icon, _) in enumerate(sections):
+            selected = category == chosen
+            # Every tab in a round card of the same size, so all stand on one line; the others take the bar's
+            # colour and light up under the pointer.
+            fill = theme.active if selected else theme.control
+            surface = self.card_shell(inner, fill=fill, border=fill, radius=px(12), inset=px(2))
+            if not selected:
+                surface.set_colors(fill=inner.cget("bg"), border=inner.cget("bg"))
+            holder = surface.body
+            label = display_label(CATEGORIES[category], language)
+            tile = (label, icon, None, lambda category=category: self._choose_lookup_home_tab(category), None,
+                    LOOKUP_HOME_TAB_ART.get(category, ""))
+            # Pictures a size larger and no room under the word (Fabi, 18.12.2026).
+            button = self._lookup_tile(holder, tile, padding=(px(3), px(3)), wrap=0, icon_size=BAND_ICON, points=11,
+                                       grouped=True, stacked=True, goal=True)
+            button.configure(font=self.ui_font(10, "bold" if selected else "normal"), pady=0)
+            if selected:
+                button.configure(activebackground=mix_color(theme.active, theme.text, .1))
+            surface.activate(button)
+            button.pack(fill="both", expand=True, pady=(px(3), 0))
+            last = column + 1 == len(sections)
+            surface.grid(row=0, column=column, sticky="nsew", padx=(0 if column == 0 else px(2), 0 if last else px(2)))
+            inner.columnconfigure(column, weight=1, uniform="lookup-home-tabs")
+            button.lookup_home_tab, button.lookup_home_selected = category, selected
+            if self.desktop_mode:
+                self._bind_new_page_tab(button, lambda category=category: self._set_lookup(category))
+            tabs.append(button)
+        parent.lookup_home_tabs = band.lookup_home_tabs = tabs
+        return band
+
+    def _choose_lookup_home_tab(self, category):
+        """The first click shows the section below the bar; a click on the chosen tab opens its own page."""
+        if category == getattr(self, "lookup_home_shown", None):
+            self._set_lookup(category)
+            return
+        self.lookup_home_tab = category
+        self.update(self.app.state, force=True)
+
     def _render_faq_basics_links(self, parent, language):
         guide = game_settings_guide(language)
-        _, icon, accent = FAQ_TOPICS["basics"]
-        color = self.section_color(accent)
+        # White signs like the topic's other questions: its colour shows on the page's band (Fabi, 18.12.2026).
+        _, icon, _ = FAQ_TOPICS["basics"]
+        color = self.theme.text
         settings = "Which game settings should I use?" if language == "en" else (
             "Welche Spieleinstellungen sollte ich verwenden?")
         runbook_shortcuts = ("Which Runbook shortcuts should I know?" if language == "en"
@@ -1397,12 +1560,15 @@ class LookupViewMixin:
             short.append("Blueprint")
         actions.append(("Import build" if english else "Build importieren", "import", None, self.app.import_build))
         short.append("Import")
-        gap = px(5)
-        controls = tk.Frame(parent, bg=self.hud_bg, width=1)
+        gap = px(4 if hasattr(parent, "lookup_home_section") else 5)
+        controls = tk.Frame(parent, bg=parent.cget("bg"), width=1)
         controls.pack(fill="x", pady=(0, px(6)))
         cells = []
-        for column, tile in enumerate(actions):
-            surface, button = self._lookup_shortcut_card(controls, tile, padding=(px(5), px(3)), icon_size=14, points=9)
+        for column, (tile, caption) in enumerate(zip(actions, short)):
+            # Colour design B (Fabi, 18.12.2026): each action is a button of its own like the Liga-FAQ goals, a
+            # round sign with its short name below, larger and without a frame. The full name is its hover hint.
+            surface, button = self._lookup_shortcut_card(controls, (caption, *tile[1:]), padding=(px(3), px(2)),
+                                                         icon_size=22, points=10, goal=True)
             # Request a bounded width so the label cannot expand the action grid.
             button.configure(width=1)
             controls.columnconfigure(2 * column, weight=1, uniform="lookup-actions")
@@ -1412,27 +1578,22 @@ class LookupViewMixin:
             cells.append(button)
 
         labels = tuple(tile[0] for tile in actions)
-        parent.hover_actions = tuple(zip(cells, labels))
-        variants = []
-        for captions in (labels, tuple(short)):
-            for points, glyph, inset in ((9, 14, 5), (8, 13, 4), (7, 12, 3)):
-                font = self.ui_font(points, "bold")
-                icon_size, padding = self._icon_pixels(glyph), px(inset)
-                needed = max(map(font.measure, captions)) + icon_size + 2 * padding + px(6)
-                variants.append((needed, font, icon_size, padding, captions))
+        # The page's hover hints read them from the route rows, also when the buttons stand in the Builds card.
+        parent.hover_actions = self.route_rows.hover_actions = tuple(zip(cells, labels))
+        fonts = [self.ui_font(points) for points in (9, 8, 7, 6)]
 
         def fit(_event):
             width = controls.winfo_width()
             if width <= 1:
                 return
-            available = (width - gap * (len(cells) - 1)) // len(cells) - 2 * px(2)
-            _, font, icon_size, padding, captions = next(
-                (variant for variant in variants if variant[0] <= available), variants[-1])
-            for button, tile, caption in zip(cells, actions, captions):
-                if (button.cget("text"), str(button.cget("font")), button.winfo_pixels(button.cget("padx"))) != (
-                        caption, str(font), padding):
-                    button.configure(text=caption, font=font, padx=padding)
-                self._set_hud_icon(button, tile[1], icon_size, self.theme.text)
+            # The name keeps to one line under its sign: the font shrinks until the longest name fits the cell.
+            room = ((width - gap * (len(cells) - 1)) // len(cells) - 2 * cells[0].master.master.inset
+                    - self._lookup_label_chrome(cells[0], px(3)))
+            font = next((font for font in fonts if max(self._text_width(font, caption) for caption in short) <= room),
+                        fonts[-1])
+            for button in cells:
+                if str(button.cget("font")) != str(font):
+                    button.configure(font=font)
 
         controls.bind("<Configure>", fit, add="+")
         controls.bind("<Map>", fit, add="+")
@@ -1458,11 +1619,12 @@ class LookupViewMixin:
     def _faq_tiles(self, language):
         topics = self._available_faq_topics(language)
         tiles = [(display_label(names, language), icon, tone,
-                  lambda topic=topic: self._set_lookup("faq", subcategory=topic))
+                  lambda topic=topic: self._set_lookup("faq", subcategory=topic), None, faq_topic_art(topic))
                  for topic, (names, icon, tone) in FAQ_TOPICS.items() if topic in topics]
         # Where the skill points and other lasting rewards of the campaign are: one list, each row to its area.
         tiles.append((display_label(CAMPAIGN_BONUSES, language), "passive", FAQ_TOPICS["campaign"][2],
-                      lambda: self._set_lookup("campaign", subcategory=CAMPAIGN_BONUS_PAGE)))
+                      lambda: self._set_lookup("campaign", subcategory=CAMPAIGN_BONUS_PAGE), None,
+                      faq_topic_art("bonuses")))
         return tiles
 
     def _lookup_tiles(self, parent, tiles, *, columns=3):
@@ -1485,16 +1647,23 @@ class LookupViewMixin:
         if not tiles:
             return
         grouped, faq_shortcuts = bool(shortcuts), shortcuts == "faq"
+        # The classes of the Builds tab: four a row in three rows with larger pictures, the last row centred (Fabi,
+        # 18.12.2026: use the room below for one more row).
+        classes = shortcuts == "builds"
         market_shortcuts = shortcuts in {"market", "market-categories"}
         market_categories = shortcuts == "market-categories"
-        gap = px(5 if grouped else 4)
-        grid = tk.Frame(parent, bg=self.hud_bg, width=1)
-        grid.pack(fill="x", pady=(0, px(3) if grouped or roomy else 0))
+        # On the start page the goal icons stand in their section's card, closer together (Fabi, 18.12.2026).
+        carded = hasattr(parent, "lookup_home_section")
+        gap = px(3 if carded else 5 if grouped else 4)
+        grid = tk.Frame(parent, bg=parent.cget("bg"), width=1)
+        # The FAQ rows keep their gap under the last row too (even tiles), so the grid adds none of its own.
+        grid.pack(fill="x", pady=(0, px(3) if (grouped or roomy) and not faq_shortcuts else 0))
         wide = self.guide_section == "lookup" and self.desktop_mode
         # The vertical HUD is wide and low, so its tiles take as many columns as their labels allow.
         flowing = wide or self.vertical_hud
         wrap = 0 if grouped else px(220 if roomy or wide else 106)
         cells = []
+        goal_buttons = []
         minimum_width = 0 if market_shortcuts else self.layout.content_px(144 * self.layout.scale / 100)
         extra_padding = 2 if self.desktop_mode else 0
         faq_wrap = self.layout.content_px(128 * self.layout.scale / 100)
@@ -1506,13 +1675,16 @@ class LookupViewMixin:
             has_portrait = len(tile) > 4 and bool(tile[4])
             if grouped:
                 vertical_padding = px((2 if has_portrait or faq_shortcuts else 3) + extra_padding)
-                padding, points = (px(6), category_padding if market_categories else vertical_padding), 10
+                # A goal icon needs little side padding: its label wraps below the disc.
+                padding, points = (px(2), category_padding if market_categories else vertical_padding), 10
                 selected = tile[0] == selected_label
                 emphasis = selected
+                # Design C: the start tiles are round goal icons, their label below the disc.
                 cell, button = self._lookup_shortcut_card(
-                    grid, tile, padding=padding, icon_size=30 if market_categories else 22,
+                    grid, tile, padding=padding, icon_size=30 if market_categories else CLASS_ICON if classes else 22,
                     points=points, portrait_size=25,
                     emphasis=emphasis, icon_tone=self.theme.accent if faq_shortcuts or emphasis else self.theme.text,
+                    goal=True,
                 )
                 limit = faq_wrap if faq_shortcuts else None
                 if shortcuts == "beginner":
@@ -1533,14 +1705,23 @@ class LookupViewMixin:
                 cell = button = self._lookup_tile(grid, tile, padding=padding, wrap=wrap, icon_size=icon_size,
                                                   portrait_size=24 if roomy else 22, points=points)
                 limit = None if wide else wrap
-            self._fit_lookup_label(button, padding[0], limit, class_points=points if has_portrait else None)
+            goal = str(button.cget("compound")) == "top" and grouped
+            # The goal icons' labels share one size per grid, chosen below (Fabi, 18.12.2026: no mix of sizes).
+            self._fit_lookup_label(button, padding[0], limit,
+                                   class_points=points if has_portrait and not goal else None)
+            if goal:
+                goal_buttons.append((button, padding[0], limit))
             cells.append(cell)
-            if flowing or market_shortcuts:
-                text_width = self.ui_font(points, "bold").measure(tile[0])
+            if grouped:
+                # The league FAQ's topics keep room for 10 points and more: three a row where four would shrink
+                # every label (Fabi, 18.12.2026: larger and even type), on the start page and on the FAQ's own.
+                minimum_width = px(112 if faq_shortcuts else 62 if carded else 70)
+            elif flowing or market_shortcuts:
+                text_width = self._text_width(self.ui_font(points, "bold"), tile[0])
                 if limit:
                     text_width = min(text_width, limit)
                 if wide and has_portrait:
-                    text_width = self.ui_font(points - 1, "bold").measure(tile[0])
+                    text_width = self._text_width(self.ui_font(points - 1, "bold"), tile[0])
                 chrome = self._lookup_label_chrome(button, padding[0]) + (px(4) if grouped else 0)
                 minimum_width = max(minimum_width, text_width + chrome)
 
@@ -1556,12 +1737,16 @@ class LookupViewMixin:
                 grid.columnconfigure(column, weight=int(enabled), uniform="lookup" if enabled else "")
             columns = count
             row_count = (len(cells) + columns - 1) // columns
+            rest = len(cells) % columns
             for position, widget in enumerate(cells):
                 row, column = divmod(position, columns)
+                if classes and rest and row + 1 == row_count:
+                    column += (columns - rest) // 2
                 vertical_gap = ((0, gap if faq_shortcuts or row + 1 < row_count else 0) if grouped else
                                 (gap if row else 0, 0) if roomy else (0, gap))
                 widget.grid(row=row, column=column, sticky="nsew",
                             padx=(0, gap) if column + 1 < columns else 0, pady=vertical_gap)
+            # Even rows; the goal icons hang from the top of their tiles, so the discs of a row line up.
             if faq_shortcuts or market_categories or not (grouped or roomy):
                 for row in range(max(rows, row_count)):
                     enabled = row < row_count
@@ -1569,8 +1754,10 @@ class LookupViewMixin:
                                       minsize=row_minimum if enabled else 0)
                 rows = row_count
 
-        if (flowing or market_shortcuts) and len(cells) > 2:
-            max_columns = 6 if self.vertical_hud else 3 if grouped and not build_actions else 4
+        goals = grouped
+        if (flowing or market_shortcuts or goals) and len(cells) > 2:
+            # Four questions a row as in colour design B (Fabi, 18.12.2026), so their names keep a readable size.
+            max_columns = 6 if self.vertical_hud else (4 if faq_shortcuts or classes or market_shortcuts and carded else 5) if goals else 3 if grouped and not build_actions else 4
 
             def fit(event):
                 count = min(max_columns, len(cells), (event.width + gap) // (minimum_width + 2 * gap))
@@ -1578,26 +1765,86 @@ class LookupViewMixin:
 
             grid.bind("<Configure>", fit)
         reflow(2)
+        if goal_buttons:
+            self._fit_goal_labels(goal_buttons)
+
+    def _fit_goal_labels(self, entries, *, largest=GOAL_LABEL_POINTS, smallest=7):
+        """One size for all goal icon labels of a grid (Fabi, 18.12.2026: "Build-Fragen" small beside a large
+        "Kampagne"): the largest size at which every label keeps its words whole in at most two lines, else the
+        largest at which the words fit at all."""
+        fonts = [self.ui_font(points) for points in range(largest, smallest - 1, -1)]
+        labels = [(button, str(button.cget("text")).split(), str(button.cget("text"))) for button, _, _ in entries]
+        measure = self._text_width
+
+        def fit(_event=None):
+            shown = [(button, padding, limit) for button, padding, limit in entries if button.winfo_viewable()]
+            if not shown:
+                return
+            width = max(1, min(min(button.winfo_width() - self._lookup_label_chrome(button, padding), limit)
+                               if limit is not None else button.winfo_width() - self._lookup_label_chrome(button,
+                                                                                                          padding)
+                               for button, padding, limit in shown))
+
+            def words_fit(font):
+                return all(max(measure(font, word) for word in words) <= width for _, words, _ in labels if words)
+
+            def two_lines(font):
+                return all(len(tk_lines(font, text, width, lambda part, font=font: measure(font, part))) <= 2
+                           for _, _, text in labels)
+
+            chosen = next((font for font in fonts if words_fit(font) and two_lines(font)), None) \
+                or next((font for font in fonts if words_fit(font)), fonts[-1])
+            for button, _, _ in entries:
+                if button.cget("font") != str(chosen):
+                    button.configure(font=chosen)
+
+        for button, _, _ in entries:
+            button.bind("<Configure>", fit, add="+")
+            button.bind("<Map>", fit, add="+")
 
     def _lookup_shortcut_card(self, parent, tile, *, padding, icon_size, points, portrait_size=25,
-                              emphasis=False, icon_tone=None, stacked=False):
+                              emphasis=False, icon_tone=None, stacked=False, goal=False, radius=6):
         theme, px = self.theme, self.layout.px
-        surface = self.card_shell(parent, border=theme.accent if emphasis else theme.edge, radius=px(6), inset=px(2))
+        surface = self.card_shell(parent, border=theme.accent if emphasis else theme.edge, radius=px(radius),
+                                  inset=px(2))
+        if goal:
+            # A goal icon has no card of its own: only the pointer lights a round field behind it. No frame, also
+            # not for the chosen one (Fabi, 18.12.2026: "die Rahmen dort entfernen"); its name shows the choice.
+            bg = parent.cget("bg")
+            surface.set_colors(fill=bg, border=bg)
+            surface.card_backdrop_color = None
         button = self._lookup_tile(surface.body, tile, padding=padding, wrap=0, icon_size=icon_size,
                                    portrait_size=portrait_size, points=points, grouped=True, icon_tone=icon_tone,
-                                   stacked=stacked)
+                                   stacked=stacked or goal, goal=goal)
         button.pack(fill="both", expand=True)
+        if goal:
+            # The icon hangs from the top of its tile: a one-line caption must not push it below the icons of
+            # two-line captions in the same row (Fabi, 18.12.2026: Liga-FAQ, "Alle Kategorien" beside "Runes").
+            surface.body.pack_configure(fill="both")
+        if goal and hasattr(button, "lookup_badges"):
+            # Design C: the attribute chips stand under the class name.
+            button.lookup_badges.pack(pady=(0, px(3)))
         surface.activate(button)
         return surface, button
 
     def _lookup_label_chrome(self, button, padding):
+        if str(button.cget("compound")) == "top":
+            # The icon stands above the label, so only the padding narrows it (and a pixel each side for the border).
+            return 2 * padding + self.layout.px(2)
         return button.hud_icon.width() + 2 * padding + self.layout.px(6) + getattr(button, "lookup_badge_width", 0)
 
-    def _fit_lookup_label(self, button, padding, limit, *, class_points=None):
+    def _fit_lookup_label(self, button, padding, limit, *, class_points=None, goal_points=None):
         space = self._lookup_label_chrome(button, padding)
         label = str(button.cget("text"))
-        class_fonts = ([self.ui_font(points, "bold") for points in range(class_points, 6, -1)]
+        # Down to 6 points: with the larger text (Fabi, 18.12.2026) that is the old 7, so "Waldläuferin" or
+        # "Build-Fragen" keep to one word in a narrow cell.
+        class_fonts = ([self.ui_font(points, "bold") for points in range(class_points, 5, -1)]
                        if class_points else [])
+        # A goal icon's label wraps between words: the font shrinks until its longest word fits.
+        goal_fonts = [self.ui_font(points) for points in range(goal_points, 5, -1)] if goal_points else []
+        # Tk breaks a label only at spaces: "Build-Fragen" must fit as one word, else it breaks inside it.
+        words = label.split()
+        wraps = []
 
         def fit(_event):
             # Cached lookup pages have no viewport until they are mounted again.
@@ -1605,12 +1852,35 @@ class LookupViewMixin:
                 return
             available = button.winfo_width() - space
             width = max(1, min(limit, available) if limit is not None else available)
-            if isinstance(button, AttributeGradientButton):
-                button.set_wraplength(width)
-            elif button.winfo_pixels(button.cget("wraplength")) != width:
-                button.configure(wraplength=width)
+            # A new wraplength changes the label's requested width, and the grid can hand a pixel back and forth
+            # between neighbouring columns: 108, 109, 108 … px without end, every update() hung (Windows suite,
+            # 19.12.2026, goal icons of the search's start page). A width that only flips back to the one before
+            # keeps the smaller of the two.
+            if len(wraps) >= 2 and wraps[-2] == width and abs(wraps[-1] - width) <= 2:
+                width = min(width, wraps[-1])
+                if wraps[-1] == width:
+                    width = None
+            if width is not None:
+                wraps.append(width)
+                del wraps[:-3]
+                if isinstance(button, AttributeGradientButton):
+                    button.set_wraplength(width)
+                elif button.winfo_pixels(button.cget("wraplength")) != width:
+                    button.configure(wraplength=width)
+            else:
+                width = wraps[-1]
+            measure = self._text_width
+            if goal_fonts:
+                # Two lines at most where a slightly smaller font allows it, so "&" never stands alone.
+                fitting = [font for font in goal_fonts if max(measure(font, word) for word in words) <= width]
+                short = next((font for font in fitting[:3]
+                              if len(tk_lines(font, label, width, lambda text, font=font: measure(font, text))) <= 2),
+                             None)
+                font = str(short or (fitting[0] if fitting else goal_fonts[-1]))
+                if button.cget("font") != font:
+                    button.configure(font=font)
             if class_fonts:
-                font = str(next((font for font in class_fonts if font.measure(label) <= width), class_fonts[-1]))
+                font = str(next((font for font in class_fonts if measure(font, label) <= width), class_fonts[-1]))
                 if isinstance(button, AttributeGradientButton):
                     if button.style.lookup(button.style_name, "font") != font:
                         button.style.configure(button.style_name, font=font)
@@ -1620,12 +1890,28 @@ class LookupViewMixin:
         button.bind("<Configure>", fit, add="+")
         button.bind("<Map>", fit, add="+")
 
+    def _text_width(self, font, text):
+        """font.measure, remembered: a zoom or a reflow measures the same captions again and again, and every
+        measure is a round trip to Tk."""
+        layout = self.layout
+        key = str(font), layout.dpi, layout.scale, layout.content_scale, text
+        cache = self.__dict__.setdefault("text_widths", {})
+        width = cache.get(key)
+        if width is None:
+            if len(cache) > 20000:
+                cache.clear()
+            width = cache[key] = font.measure(text)
+        return width
+
     def _lookup_tile(self, parent, tile, *, padding, wrap, icon_size, portrait_size=22, points=9, stacked=False,
-                     grouped=False, icon_tone=None, new_tab=True):
+                     grouped=False, icon_tone=None, new_tab=True, goal=False):
         label, icon, tone, action, *art = tile
         key = art[0] if art else None
         artwork = art[1] if len(art) > 1 else ""
-        font = self.ui_font(points, "bold")
+        # (picture, zoom): the picture fills its whole disc (Fabi, 18.12.2026: the campaign's scene, the Abyss).
+        artwork, zoom = artwork if isinstance(artwork, tuple) else (artwork, 0)
+        # A goal icon's label is plain text, as under the build guide's topics.
+        font = self.ui_font(points - 1) if goal else self.ui_font(points, "bold")
         if isinstance(tone, tuple) and not grouped and self.card_background == "opaque":
             colors = tuple(self.section_color(color) for color in tone)
             tone = colors[0]
@@ -1663,15 +1949,33 @@ class LookupViewMixin:
                              justify=alignment, font=font, wraplength=wrap, padx=padding[0], pady=padding[1],
                              bg=surface, fg=tone, activebackground=active, activeforeground=self.theme.text)
         portrait_pixels = self._icon_pixels(portrait_size)
-        photo = build_class_photo(button, key, portrait_pixels) if key else None
-        if photo is not None:
+        photo = build_class_photo(button, key, portrait_pixels) if key and not goal else None
+        if goal:
+            # Design C: the picture or sign sits in a dark disc; signs in gold get a gold ring.
+            ink = icon_tone or tone
+            size = self._icon_pixels(icon_size + 16)
+            ref, fallback = HUD_ICON_ART.get(icon, ("", icon))
+            # A picture given with the tile shows also where the signs are gold (the league FAQ's topics).
+            if key:
+                art = build_class_ref(key) if ink != self.theme.accent else ""
+            else:
+                art = artwork or (ref if ink != self.theme.accent else "")
+            if key and build_class_photo(button, key, size) is None:
+                art = ""
+            image = disc_icon(button, size, art=art or None, glyph=fallback, color=ink,
+                              ground=mix_color(self.theme.control, "#000000", .3),
+                              edge=mix_color(self.theme.control, ink, .5), zoom=zoom if art == artwork else 0)
+            # The disc stands at the top of its cell, so every disc of a row lines up whatever its label's length.
+            button.configure(image=image, pady=max(self.layout.px(2), padding[1]), anchor="n")
+            button.hud_icon, button.hud_icon_key = image, (icon, size, ink)
+        elif photo is not None:
             button.configure(image=photo)
             button.hud_icon = photo
         else:
             icon_pixels = portrait_pixels if key else self._icon_pixels(icon_size)
             self._set_hud_icon(button, icon, icon_pixels, self.theme.text if key else icon_tone or tone, artwork=artwork)
         if grouped and key in BUILD_CLASS_ATTRIBUTES:
-            self._lookup_class_badges(button, BUILD_CLASS_ATTRIBUTES[key])
+            self._lookup_class_badges(button, BUILD_CLASS_ATTRIBUTES[key], below=goal)
         if new_tab and self.desktop_mode and callable(action):
             # Tiles lead to pages like result rows do, so a middle click opens them in a new tab too.
             self._bind_new_page_tab(button, action)
@@ -1681,12 +1985,13 @@ class LookupViewMixin:
                     self._bind_new_page_tab(part, action)
         return button
 
-    def _lookup_class_badges(self, button, attributes):
+    def _lookup_class_badges(self, button, attributes, *, below=False):
         px = self.layout.px
         surface = self.theme.control
-        badges = tk.Frame(button, bg=button.cget("bg"), cursor="hand2")
+        badges = tk.Frame(button.master if below else button, bg=button.cget("bg"), cursor="hand2")
+        button.lookup_badges = badges
         inset, gap = px(4), px(2)
-        button.lookup_badge_width = inset
+        button.lookup_badge_width = 0 if below else inset
         badges.bind("<ButtonRelease-1>", lambda _event: button.invoke())
         for attribute in attributes:
             title, raw_color = GEM_ATTRIBUTE_BADGES[attribute]
@@ -1696,8 +2001,10 @@ class LookupViewMixin:
                              padx=gap, pady=px(1), font=self.ui_font(7, "bold"), cursor="hand2", highlightthickness=0)
             badge.pack(side="left", padx=(gap, 0))
             badge.bind("<ButtonRelease-1>", lambda _event: button.invoke())
-            button.lookup_badge_width += badge.winfo_reqwidth() + gap
-        badges.place(relx=1, rely=.5, x=-inset, anchor="e")
+            if not below:
+                button.lookup_badge_width += badge.winfo_reqwidth() + gap
+        if not below:
+            badges.place(relx=1, rely=.5, x=-inset, anchor="e")
 
     def _open_league_lexicon(self):
         self.lexicon.group, self.lexicon.facet = "league", ""
@@ -1741,8 +2048,7 @@ class LookupViewMixin:
         if targets:
             sheet.links(display_label(RUNBOOK_ACTIONS_LABEL, language), targets)
         if url := entry.url or faq.get("url"):
-            sheet.links(display_label(WEB_ACTIONS_LABEL, language), [(display_label(WEB_ENTRY_LABEL, language), url)],
-                        external=True)
+            sheet.links(None, [(display_label(WEB_ENTRY_LABEL, language), url)], external=True)
 
     def _faq_target(self, faq, language):
         """Title and action of the Runbook page a FAQ answer leads on to, or None."""
@@ -1817,6 +2123,12 @@ class LookupViewMixin:
         if isinstance(widget, tk.Button):
             widget.configure(activeforeground=color, activebackground=surface)
 
+    def _map_tip_supply(self):
+        tips = getattr(self.app, "map_tips", None)
+        if tips is None or not self.lookup_query:
+            return None
+        return supply_for_query(self.lookup_query) or tips.item_query(self.lookup_query)
+
     def _lookup_result_row(self, parent, entry, tag, *, alternate=""):
         px = self.layout.px
         kind = lookup_kind(entry)
@@ -1832,7 +2144,12 @@ class LookupViewMixin:
             if art_accent:
                 accent = art_accent
         elif kind == "faq" and (topic := FAQ_TOPICS.get(entry.target["topic"])):
-            _, icon, accent = topic
+            # The questions show their topic's picture, as the FAQ's start tiles and the band of its page (Fabi,
+            # 19.12.2026: no old line signs any more); without one the sign stays white.
+            _, icon, _ = topic
+            accent = self.theme.text
+            art = faq_topic_art(entry.target["topic"])
+            fallback_art = art[0] if isinstance(art, tuple) else art
         elif kind == "market" or (entry.category == "overlay-menu" and entry.target[:2] == ("lookup", "market")):
             market = entry.target[0] if kind == "market" else (entry.target[2:] or ("Currency",))[0]
             icon, fallback_art = MARKET_ICONS[market], f"topics/market/{market}"
@@ -1857,27 +2174,47 @@ class LookupViewMixin:
         if self.favorites_visible:
             self.favorite_button(row, lookup_favorite_path(entry), entry.title).grid(row=0, column=right_column, sticky="e")
 
-    def lookup_row(self, parent, title, action, icon, color, *, badge="", image=None, subtitle=""):
+    def lookup_row(self, parent, title, action, icon, color, *, badge="", image=None, subtitle="", patch=None):
+        """One search hit as a round card. badge is a short text at the right; patch, (version, status), shows the
+        patch badge there instead (Fabi's B4, 18.12.2026)."""
         px = self.layout.px
         theme = self.theme
-        size = self._icon_pixels(18)
-        row = tk.Frame(parent, bg=self.hud_bg)
-        row.pack(fill="x", pady=(0, px(2)))
+        # Design C: each hit is a round card, its sign or picture in a dark disc.
+        shell = self.card_shell(parent, fill=theme.control, border=theme.edge, radius=px(12), inset=px(3))
+        shell.pack(fill="x", pady=(0, px(4)))
+        surface = shell.fill
+        size = self._icon_pixels(26)
+        row = tk.Frame(shell.body, bg=surface)
+        row.pack(fill="x")
+        row.lookup_card = shell
         row.columnconfigure(0, weight=1)
         button = self.small_button(row, title, action)
-        button.configure(anchor="w", justify="left", compound="left", bg=self.hud_bg, bd=0,
-                         relief="flat", overrelief="flat", highlightbackground=self.hud_bg,
-                         padx=self.layout.content_px(5), pady=self.layout.content_px(7),
+        button.configure(anchor="w", justify="left", compound="left", bg=surface, bd=0,
+                         relief="flat", overrelief="flat", highlightbackground=surface,
+                         activebackground=self._card_surface(mix_color(theme.control, theme.text, .07)),
+                         padx=self.layout.content_px(5), pady=self.layout.content_px(4),
                          wraplength=max(1, self.layout.width - size - px(125)))
+        ground, edge = mix_color(theme.control, "#000000", .3), mix_color(theme.control, color, .45)
         if image:
-            button.configure(image=image)
-            button.hud_icon = image
+            button.lookup_picture = image
+            image = disc_with(button, size, image, ground=ground, edge=edge)
         else:
-            self._set_hud_icon(button, icon, size, color)
+            ref, fallback = HUD_ICON_ART.get(icon, ("", icon))
+            image = disc_icon(button, size, art=ref or None, glyph=fallback, color=color, ground=ground, edge=edge)
+        button.configure(image=image)
+        button.hud_icon, button.hud_icon_key = image, (icon, size, color)
         button.grid(row=0, column=0, sticky="nsew")
         button.bind("<Configure>", lambda event: button.configure(wraplength=max(1, event.width - size - px(12))))
+        shell.activate(button)
         badge_label = None
-        if badge:
+        if patch:
+            version, status = patch
+            badge_label = patch_badge(row, version, self.display_language, base=theme.control, text=theme.text,
+                                      font=self.ui_font(8, "bold"), px=px, status=status)
+            badge_label.configure(cursor="hand2")
+            badge_label.bind("<ButtonRelease-1>", lambda _event: action(), add="+")
+            badge_label.grid(row=0, column=1, sticky="e", padx=(px(4), px(2)))
+        elif badge:
             badge_font = self.ui_font(8, "bold")
             wrap_width = max(self.layout.content_px(100), min(badge_font.measure(badge), self.layout.content_px(150)))
             badge_label = self.small_button(row, badge, action)
@@ -1893,14 +2230,15 @@ class LookupViewMixin:
             badge_label.grid(row=0, column=1, sticky="ew", padx=(px(4), px(2)))
         if subtitle:
             alternate = self.small_button(row, subtitle, action)
-            alternate.configure(anchor="w", justify="left", bg=self.hud_bg, bd=0, takefocus=False,
-                                relief="flat", overrelief="flat", highlightbackground=self.hud_bg,
-                                padx=size + self.layout.content_px(5), pady=0, font=self.ui_font(8),
-                                fg=mix_color(theme.text, self.hud_bg, .24))
-            alternate.grid(row=1, column=0, sticky="ew")
+            alternate.configure(anchor="w", justify="left", bg=surface, bd=0, takefocus=False,
+                                relief="flat", overrelief="flat", highlightbackground=surface,
+                                activebackground=surface,
+                                padx=size + self.layout.content_px(10), pady=0, font=self.ui_font(8),
+                                fg=mix_color(theme.text, theme.control, .3))
+            # Under the badge too: beside it the line wrapped into a narrow column (Fabi, 18.12.2026).
+            alternate.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(0, px(3)))
             alternate.bind("<Configure>", lambda event: alternate.configure(
                 wraplength=max(1, event.width - 2 * size - px(12))))
-        tk.Frame(row, bg=theme.edge, height=1).grid(row=2 if subtitle else 1, column=0, columnspan=4, sticky="ew")
         if self.desktop_mode:
             for widget in (button, badge_label, alternate if subtitle else None):
                 if widget is not None:
@@ -1938,6 +2276,9 @@ class LookupViewMixin:
                 self.app.regex_state.query, self.app.regex_state.page = "", 0
             elif entry.target == "affixes":
                 self.affix_browser = AffixBrowser()
+            elif entry.target == "crafting-helper" and getattr(self.app, "open_crafting_window", None):
+                # The search hit opens the crafting workbench itself; its page stays behind with the website's.
+                self.app.open_crafting_window()
             self._set_lookup("tools", query="", entry=entry)
         elif entry.category == "lexicon":
             self._set_lookup("lexicon", entry=entry)

@@ -353,6 +353,15 @@
     "Zum Versteck reisen (/hideout)": {
       "en": "Travel to hideout (/hideout)"
     },
+    "Runenbuch-Preise lesen": {
+      "en": "Read Runeshape book prices"
+    },
+    "Itemfilter: Item ausblenden / bearbeiten": {
+      "en": "Item filter: hide item / edit"
+    },
+    "Runbook zum Icon minimieren / öffnen": {
+      "en": "Minimise Runbook to icon / open"
+    },
     "Kontrollzentrum": {
       "en": "Control centre"
     },
@@ -500,6 +509,9 @@
     },
     "Kampagne": {
       "en": "Campaign"
+    },
+    "Gebiet": {
+      "en": "Area"
     },
     "Hybridtext · Übersetzung ausstehend": {
       "en": "Hybrid text · translation pending"
@@ -18497,9 +18509,9 @@
           "tone": "success",
           "lines": [
             {
-              "hybrid": "Gib Kaimana die Shark Fin und benutze eine Lektion. Kaom gibt 30 % erhöhte Rüstung, Ausweichen und Energieschild. Rakiata lässt 15 % deiner Rüstung auch gegen Elementarschaden wirken, gibt Ablenkungswert in Höhe von 12 % deines Ausweichwerts und startet die Energieschildaufladung 12 % schneller. Die Wahl ist endgültig.",
-              "de": "Gib Kaimana die Haiflosse und benutze eine Lektion. Kaom gibt 30 % erhöhte Rüstung, Ausweichen und Energieschild. Rakiata lässt 15 % deiner Rüstung auch gegen Elementarschaden wirken, gibt Ablenkungswert in Höhe von 12 % deines Ausweichwerts und startet die Energieschildaufladung 12 % schneller. Die Wahl ist endgültig.",
-              "en": "Give Kaimana the Shark Fin and use one lesson. Kaom grants 30% increased Armour, Evasion and Energy Shield. Rakiata lets 15% of Armour also apply to Elemental Damage, grants Deflection Rating equal to 12% of Evasion Rating and a 12% faster start of Energy Shield Recharge. The choice is permanent.",
+              "hybrid": "Gib Kaimana die Shark Fin und benutze eine Lektion. Kaom gibt 30 % erhöhte Rüstung, Ausweichen und Energieschild. Rakiata lässt 15 % deiner Rüstung auch gegen Elementarschaden wirken, gibt Ablenkungswert in Höhe von 12 % deines Ausweichwerts und startet die Energieschildaufladung 12 % schneller. Die Wahl kannst du später in der Mitte des Passive Skill Tree am Charakter ändern.",
+              "de": "Gib Kaimana die Haiflosse und benutze eine Lektion. Kaom gibt 30 % erhöhte Rüstung, Ausweichen und Energieschild. Rakiata lässt 15 % deiner Rüstung auch gegen Elementarschaden wirken, gibt Ablenkungswert in Höhe von 12 % deines Ausweichwerts und startet die Energieschildaufladung 12 % schneller. Die Wahl kannst du später in der Mitte des Passivbaums am Charakter ändern.",
+              "en": "Give Kaimana the Shark Fin and use one lesson. Kaom grants 30% increased Armour, Evasion and Energy Shield. Rakiata lets 15% of Armour also apply to Elemental Damage, grants Deflection Rating equal to 12% of Evasion Rating and a 12% faster start of Energy Shield Recharge. You can change the choice later at your character in the centre of the Passive Skill Tree.",
               "checkId": "run:a4-shark-blessing",
               "termRefs": {
                 "de": {

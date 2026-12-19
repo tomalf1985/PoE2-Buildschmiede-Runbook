@@ -1,7 +1,8 @@
 """PoE2 item cards in the look of the Buildschmiede website: framed header, centred lines, game colours.
 
 The header art comes from poe2_item_frames.zip (tools/import_item_frames.py, from the website's tooltip art):
-a left cap, a tiled middle and a right cap per rarity, scaled here to any header height without Pillow.
+a left cap, a tiled middle and a right cap per rarity, scaled here to any header height without Pillow. The headers of
+passive skill tooltips come from the game client in poe2_passive_frames.zip (tools/import_passive_frames.py).
 """
 
 from functools import lru_cache
@@ -14,7 +15,9 @@ import zipfile
 import zlib
 
 PACK = Path(__file__).with_name("poe2_item_frames.zip")
-KINDS = ("normal", "magic", "rare", "unique", "gem", "currency")
+PASSIVE_PACK = Path(__file__).with_name("poe2_passive_frames.zip")
+PASSIVE_KINDS = ("passive-normal", "passive-notable", "passive-keystone", "passive-ascendancy", "passive-jewel")
+KINDS = ("normal", "magic", "rare", "unique", "gem", "currency", *PASSIVE_KINDS)
 
 # Colours of the website card (shared-ui/craft-form.css, modules/editor/editor.css).
 CARD = {
@@ -25,22 +28,27 @@ CARD = {
     "line_dark": "#705732", "line_light": "#ae8b53",
 }
 NAME_COLORS = {"normal": "#c8c8c8", "magic": "#8888ff", "rare": "#ffff77", "unique": "#af6025",
-               "gem": "#1ba29b", "currency": "#aa9e82"}
+               "gem": "#1ba29b", "currency": "#aa9e82",
+               # Passive names in colours of the client's UI palette (metadata/ui/uisettings.xml): "normal" for small
+               # passives and sockets, the light header colour for notables, "title" for keystones, "TitleTextColour2"
+               # for ascendancy nodes.
+               "passive-normal": "#c8c8c8", "passive-notable": "#e3cd97", "passive-keystone": "#e7b478",
+               "passive-ascendancy": "#cab888", "passive-jewel": "#c8c8c8"}
 ACTION_COLORS = {"copy": "#e0d9c9", "trade": "#96cfc1", "affixes": "#95cddd", "regex": "#adcf86",
                  "crafting": "#e7bc83", "compare": "#c6a9ec", "inspect": "#cac3b6"}
 
 
-@lru_cache(maxsize=1)
-def _pack():
+@lru_cache(maxsize=2)
+def _pack(path=PACK):
     try:
-        archive = zipfile.ZipFile(PACK)
+        archive = zipfile.ZipFile(path)
         return archive, json.loads(archive.read("manifest.json"))["pieces"]
     except (OSError, KeyError, ValueError, zipfile.BadZipFile):
         return None, {}
 
 
 def _piece(name):
-    archive, pieces = _pack()
+    archive, pieces = _pack(PASSIVE_PACK if name.startswith("passive-") else PACK)
     if archive is None or name not in pieces:
         return None
     width, height = pieces[name]
@@ -140,6 +148,12 @@ class ItemHeader(tk.Canvas):
         self.px, self.title_font, self.base_font = px, title_font, base_font
         self.drawn = None
         self.bind("<Configure>", self._draw)
+
+    def set(self, kind, title, base):
+        """Another card in the same header, such as the next node of a route."""
+        self.kind = kind if kind in KINDS else "normal"
+        self.title, self.base = title, base
+        self._draw()
 
     def _draw(self, _event=None):
         width = self.winfo_width()

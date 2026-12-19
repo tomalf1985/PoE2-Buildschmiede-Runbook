@@ -89,7 +89,25 @@ while ($line = [Console]::ReadLine()) {
             [Windows.Graphics.Imaging.BitmapPixelFormat]::Bgra8,
             [Windows.Graphics.Imaging.BitmapAlphaMode]::Ignore)) $imageType
         $result = Receive ($engine.RecognizeAsync($image)) $resultType
-        if ([int]$headingHeight -eq 0) {
+        if ([int]$headingHeight -lt 0) {
+            # Every line with its box: text, left, top, width, height in image pixels.
+            $rows = [Collections.Generic.List[object]]::new()
+            foreach ($found in $result.Lines) {
+                $left = $top = [double]::MaxValue
+                $right = $bottom = 0
+                foreach ($word in $found.Words) {
+                    $box = $word.BoundingRect
+                    $left = [Math]::Min($left, $box.X)
+                    $top = [Math]::Min($top, $box.Y)
+                    $right = [Math]::Max($right, $box.Right)
+                    $bottom = [Math]::Max($bottom, $box.Bottom)
+                }
+                if ($right -gt $left) {
+                    $rows.Add(@($found.Text, [int]$left, [int]$top, [int]($right - $left), [int]($bottom - $top)))
+                }
+            }
+            $output = @{lines = $rows}
+        } elseif ([int]$headingHeight -eq 0) {
             $centered = foreach ($title in $result.Lines) {
                 $words = @(foreach ($word in $title.Words) { $word })
                 if (!$words.Count) { continue }
@@ -113,7 +131,7 @@ while ($line = [Console]::ReadLine()) {
         if ($randomAccess) { $randomAccess.Dispose() }
         if ($stream) { $stream.Dispose() }
     }
-    [Console]::WriteLine(($output | ConvertTo-Json -Compress))
+    [Console]::WriteLine((ConvertTo-Json -InputObject $output -Compress -Depth 4))
 }
 """
 
@@ -123,11 +141,25 @@ class WindowsPanelOCR:
         self.process = None
         self.closed = False
         self.lock = Lock()
+        # One request at a time: each answer is the line the worker writes after its request.
+        self.exchange = Lock()
 
     def read(self, bitmap, heading_height):
+        return self._request(bitmap, heading_height)["text"]
+
+    def read_lines(self, bitmap):
+        """Every line of text in the image with its box: ((text, left, top, width, height), ...) in pixels."""
+        return tuple((str(text), int(left), int(top), int(width), int(height))
+                     for text, left, top, width, height in self._request(bitmap, -1)["lines"] or ())
+
+    def _request(self, bitmap, heading_height):
+        with self.exchange:
+            return self._exchange(bitmap, heading_height)
+
+    def _exchange(self, bitmap, heading_height):
         with self.lock:
             if self.closed:
-                return ""
+                return {"text": "", "lines": []}
             if self.process is None or self.process.poll() is not None:
                 if self.process is not None:
                     self.process.stdin.close()
@@ -157,7 +189,7 @@ class WindowsPanelOCR:
         result = json.loads(line)
         if "error" in result:
             raise OSError(result["error"])
-        return result["text"]
+        return result
 
     def close(self):
         with self.lock:

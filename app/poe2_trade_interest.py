@@ -6,8 +6,6 @@ the theme counts more than the tier. The item check starts with the few best sco
 others stay listed for the user to add.
 """
 
-import json
-from pathlib import Path
 import re
 from functools import lru_cache
 
@@ -101,6 +99,17 @@ UNRANKED_QUALITY = .6
 CHECK_SCORE = 3.2
 CHECK_LIMIT = 4
 EXPLICIT_GROUPS = frozenset({"explicit", "desecrated", "fractured", "crafted", "mutated"})
+# Increased Rarity of Items found is always in the search, implicit and explicit, on every class it rolls on (Fabi,
+# 19.12.2026: a Gold Ring with double rarity and its implicit came to 1 Exalted Orb without it, 10-15 Chaos with it).
+RARITY_STAT = "stat_3917489142"
+
+
+def rarity_row(ident):
+    """True for a filter of Increased Rarity of Items found the item rolled or has as its implicit."""
+    group, _, stat = ident.partition(".")
+    return stat == RARITY_STAT and (group in EXPLICIT_GROUPS or group == "implicit")
+
+
 # Key modifiers: buyers pay extra for them whatever else the item rolled, so the item check marks them with a star.
 # (pattern on the English Trade text, item classes or None for every class, lowest roll or None for any roll).
 # Kept short on purpose: a star on every good line would say nothing, and the tier column already shows the best rolls.
@@ -111,10 +120,8 @@ KEY_MODIFIERS = (
 )
 _KEY_MODIFIERS = tuple((re.compile(pattern, re.I), classes, lowest) for pattern, classes, lowest in KEY_MODIFIERS)
 # Tablet modifiers of the endgame atlas pool (poe2_endgame_atlas.json, tablets.types[].affixes[]) by pool id, as
-# patterns on GGG's English Trade text. Those the pool ranks TOP_TABLET_RANKS carry the TOP tag on a tablet; a new
-# pool id needs its pattern here.
-ATLAS = Path(__file__).with_name("poe2_endgame_atlas.json")
-TOP_TABLET_RANKS = frozenset({"Jackpot"})
+# patterns on GGG's English Trade text; the item check selects them. The TOP tag on a tablet follows the market
+# instead (poe2_tablets.sought_mods, Fabi 18.12.2026: market prices replace the pool's ranks).
 TABLET_POOL_PATTERNS = {
     "waystone-quantity": r"increased quantity of waystones found in map",
     "effectiveness": r"^monsters have #% increased effectiveness$",
@@ -155,16 +162,13 @@ def _tablet_pool_patterns():
 
 
 @lru_cache(maxsize=1)
-def _tablet_key_patterns():
-    """Patterns of the tablet modifiers the atlas pool ranks among TOP_TABLET_RANKS."""
-    try:
-        tablets = json.loads(ATLAS.read_text(encoding="utf-8")).get("tablets", {})
-    except (OSError, ValueError):
-        return ()
-    ids = {affix.get("id") for kind in tablets.get("types", ()) for affix in kind.get("affixes", ())
-           if affix.get("rank") in TOP_TABLET_RANKS}
-    return tuple(re.compile(TABLET_POOL_PATTERNS[ident], re.I) for ident in sorted(ids)
-                 if ident in TABLET_POOL_PATTERNS)
+@lru_cache(maxsize=1)
+def _sought_tablet_ids():
+    """Trade ids of the tablet modifiers whose tablets the market prices clearly above their plain base."""
+    from poe2_tablets import load_tablets, sought_mods
+    data = load_tablets()
+    return frozenset(ident for mod in sought_mods(data)
+                     for ident in (data["mods"][mod]["trade"], *data["mods"][mod].get("alt", ())))
 
 
 @lru_cache(maxsize=4096)
@@ -181,11 +185,13 @@ def interest(category, english):
     return MATRIX.get(CLASSES.get(category, ""), {}).get(key, 1)
 
 
-def key_modifier(category, english, roll=None):
-    """True for a modifier buyers pay extra for on the Trade category (KEY_MODIFIERS); roll is its first number."""
+def key_modifier(category, english, roll=None, ident=None):
+    """True for a modifier buyers pay extra for on the Trade category (KEY_MODIFIERS); roll is its first number.
+
+    A tablet's modifier counts by its Trade id when the market prices its tablets as sought after."""
     kind = CLASSES.get(category, "")
     if kind == "tablet":
-        return any(pattern.search(english or "") for pattern in _tablet_key_patterns())
+        return ident in _sought_tablet_ids()
     for pattern, classes, lowest in _KEY_MODIFIERS:
         if pattern.search(english or "") and (classes is None or kind in classes):
             return lowest is None or roll is not None and roll >= lowest
@@ -239,4 +245,5 @@ def preselected(category, rows):
     chosen += [row[3] for row in worth if row[3] not in chosen]
     if not chosen and scored:
         chosen = [scored[0][3]]
-    return frozenset(chosen[:CHECK_LIMIT])
+    # Rarity on top of the limit: it is never what another line crowds out (rarity_row).
+    return frozenset(chosen[:CHECK_LIMIT]) | {ident for ident, *_ in rows if rarity_row(ident)}
