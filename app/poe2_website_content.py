@@ -30,6 +30,7 @@ from urllib.parse import unquote, urlsplit, urlunsplit
 from poe2_build_editorial import BUILD_TOPICS, PHASE_TOPICS
 from poe2_overlay_version import BUILD_LABEL
 from poe2_files import replace_file
+from poe2_website_connection import connection_problem, website_response
 
 API_BASE = "https://buildschmiede.de/wp-json/buildschmiede/v1/companion"
 BUILD_PLANNER_URL = "https://buildschmiede.de/buildplaner/"
@@ -529,10 +530,10 @@ def fetch(name, base=None, *, revision=None, limit=MAX_BYTES):
     headers = {"Accept": "application/json", "User-Agent": f"Buildschmiede-Runbook/{BUILD_LABEL}"}
     if revision and revision.isprintable() and '"' not in revision:
         headers["If-None-Match"] = f'"{revision}"'
-    with closing(connection_type(url.hostname, url.port, timeout=TIMEOUT)) as connection:
-        request_path = url.path + ("?" + url.query if url.query else "")
-        connection.request("GET", request_path, headers=headers)
-        response = connection.getresponse()
+    request_path = url.path + ("?" + url.query if url.query else "")
+    # Over the way that reaches the website (shipped roots, IPv4): poe2_website_connection.
+    with website_response(connection_type, url.hostname, url.port, "GET", request_path, timeout=TIMEOUT,
+                          headers=headers, secure=url.scheme == "https") as response:
         body = response.read(limit + 1)
     if response.status == 304 and revision:
         raise NotModified(name)
@@ -546,6 +547,18 @@ def fetch(name, base=None, *, revision=None, limit=MAX_BYTES):
         raise ContentError("Antwort ist kein gültiges JSON.") from error
 
 
+def website_problem(error):
+    """A failed download in the words of the settings (German, English), e.g. "Website nicht erreichbar: Zertifikat
+    der Website abgelehnt": Sadred's settings (20.12.2026) only said "mitgelieferte Daten" while every request from
+    the Runbook failed."""
+    problem = connection_problem(error)
+    if problem is None:
+        return "Antwort der Website ungültig", "invalid answer from the website"
+    if problem[0] == "Website nicht erreichbar":
+        return "Website nicht erreichbar", "website not reachable"
+    return f"Website nicht erreichbar: {problem[0]}", f"website not reachable: {problem[1]}"
+
+
 class WebsiteContent:
     """Validated website packages with a cached copy in the user data folder."""
 
@@ -554,6 +567,8 @@ class WebsiteContent:
         self.lock = Lock()
         self.packages = {}
         self.status = {}
+        # Why the last download of a package failed, as the settings show it (German, English); website_problem.
+        self.problems = {}
         for name in PACKAGES:
             path = self.folder / f"{name}.json"
             try:
@@ -598,12 +613,16 @@ class WebsiteContent:
             except NotModified:
                 with self.lock:
                     self.status[name] = ("current", kept["source"]["revision"])
+                    self.problems.pop(name, None)
                 continue
             except (OSError, HTTPException, ContentError) as error:
                 with self.lock:
                     kept = self.packages.get(name)
                     self.status[name] = ("cached", kept["source"]["revision"]) if kept else ("bundled", "")
-                logging.info("Website-Inhalt %s nicht aktualisiert (%s), behalte %s.", name, error,
+                    self.problems[name] = website_problem(error)
+                routes = getattr(error, "website_routes", ())
+                logging.info("Website-Inhalt %s nicht aktualisiert (%s: %s%s), behalte %s.", name,
+                             type(error).__name__, error, f"; versucht: {'; '.join(routes)}" if routes else "",
                              "den letzten gültigen Stand" if kept else "die gebündelten Daten")
                 continue
             self.folder.mkdir(parents=True, exist_ok=True)
@@ -614,6 +633,7 @@ class WebsiteContent:
             with self.lock:
                 self.packages[name] = data
                 self.status[name] = ("current", data["source"]["revision"])
+                self.problems.pop(name, None)
 
     def _store(self, relative, data):
         path = self.folder / relative

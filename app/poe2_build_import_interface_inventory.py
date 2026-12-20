@@ -10,7 +10,7 @@ from poe2_build_art import build_icon, item_art_ref
 from poe2_build_items import SECTIONS, item_card, item_rarity, rarity_color, render_item_card
 from poe2_build_loadout import CHARM_SLOTS, SLOTS, slot_label
 from poe2_lexicon import base_items, catalogue, public_stats
-from poe2_overlay_controls import AutoHideScrollbar
+from poe2_overlay_controls import AutoHideScrollbar, watch
 from poe2_overlay_lookup import search_text
 from poe2_overlay_theme_art import theme_family
 from poe2_preview import affix_label, release_affixes
@@ -436,8 +436,8 @@ class BuildImportInventoryMixin:
             lambda q: _modifier_matches(self.gear_slot, self.setup["gear"].get(self.gear_slot, {}), self.language, q),
             self.mod_text.set, self.text("Kein Katalogtreffer. Eigener Wunschwert bleibt erhalten.",
                                          "No catalogue match. Your custom target is kept."), preview=True)
-        self.goal_text.trace_add("write", self._edit_target)
-        self.mod_text.trace_add("write", self._edit_target)
+        watch(right, self.goal_text, self._edit_target)
+        watch(right, self.mod_text, self._edit_target)
         self.item_preview = tk.Frame(right, bg=theme.panel)
         self.item_preview.pack(fill="x", pady=(3, 0))
 

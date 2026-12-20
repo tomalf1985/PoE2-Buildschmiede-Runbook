@@ -6,7 +6,7 @@ from tkinter import ttk
 from poe2_build_art import gem_icon
 from poe2_build_loadout import resolve_asset
 from poe2_lexicon import public_name
-from poe2_overlay_controls import AutoHideScrollbar
+from poe2_overlay_controls import AutoHideScrollbar, watch
 from poe2_overlay_lookup import search_text
 from poe2_overlay_theme_art import theme_family
 from poe2_spectre import monsters, spectre_skill, spectre_title, unbound_name
@@ -219,7 +219,7 @@ class GemPicker:
         search.bind("<Return>", self.choose)
         search.bind("<Down>", lambda e: self.list.focus_set())
         win.bind("<Escape>", lambda e: win.destroy())
-        self.query.trace_add("write", lambda *_: self.filter())
+        watch(win, self.query, lambda *_: self.filter())
         self.filter(initial)
         interface.apply_palette(page)
         interface.looks.dress(win)
@@ -321,7 +321,7 @@ class BuildImportGemsMixin:
             entry = ttk.Spinbox(self.gem_values, width=4, from_=lo, to=hi, textvariable=var)
             entry.grid(row=0, column=2*i+1, sticky="w", padx=(0, 10))
             entry.bind("<FocusOut>", self.finish_gem_values)
-            var.trace_add("write", lambda *_: self.update_gem_values())
+            watch(self.window, var, lambda *_: self.update_gem_values())
             self.gem_vars.append(var)
         # Bind Spectre binds a monster (website: spectreField in editor.js); the group keeps its English name.
         self.gem_monster = ttk.Button(self.gem_values, command=self.choose_monster)

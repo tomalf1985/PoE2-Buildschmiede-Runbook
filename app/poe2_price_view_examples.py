@@ -8,7 +8,7 @@ from poe2_build_items import item_card, rarity_color
 from poe2_item_actions import TradeOffer, TradeOfferPage, trade_item
 from poe2_item_actions_ui import TradeDialog
 from poe2_item_check_intro import SAMPLE_ITEM
-from poe2_price_summary import price_text, unit_label
+from poe2_price_summary import price_text
 from poe2_price_views import FULL_VIEW, VIEWS, SidebarView, ToastView
 from plattform import place_window
 
@@ -67,8 +67,7 @@ def example_history(language):
     entries = []
     for raw, amount, currency, minutes in EXAMPLE_HISTORY:
         card = item_card(TradeDialog._copied_gear(raw), language)
-        price = (f"{'from' if language == 'en' else 'ab'} {price_text(amount, language)} "
-                 f"{unit_label(currency, language)}")
+        price = f"{'from' if language == 'en' else 'ab'} {price_text(amount, language)}", currency
         entries.append((time.time() - 60 * minutes, card.title or card.base, rarity_color("rare"), price, raw,
                         card.base))
     return entries

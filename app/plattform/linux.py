@@ -1086,6 +1086,13 @@ class LinuxOverlay:
 
     # The Runeshape book is not read on Linux yet (runeshape_reading): its hotkey opens the overview instead.
     runeshape_reading = False
+    busy_hotkeys = frozenset()
+
+    def game_book_view(self):
+        return self.game_panel_view()
+
+    def foreground_program(self):
+        return None
 
     def capture_game_book(self, view):
         return None

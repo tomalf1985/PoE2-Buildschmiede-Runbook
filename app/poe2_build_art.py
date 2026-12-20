@@ -273,6 +273,24 @@ def _source(ref):
     return read_pack, key
 
 
+def icon_png(ref, size=32, *, limit=108):
+    """The PNG of a square picture as build_icon makes it (no shade, circle or zoom), without Tk: a picture made in
+    another thread than Tk's (the Runeshape book's column, poe2_runeshape.BookIcons). None for unknown art; a ref
+    that is no picture of the Runbook's packs (a web address) is never fetched."""
+    if not ref or not isinstance(ref, str) or ref.startswith(PORTRAIT):
+        return None
+    read_pack, key = _source(ref)
+    if not key:
+        return None
+    size = max(1, min(limit, int(size)))
+    try:
+        images = _pixels(key, read_pack)
+        source = next((k for k in images if k >= size), max(images))
+        return _png(images[source] if source == size else _resize(images[source], source, size), size)
+    except (OSError, BadZipFile, KeyError, ValueError, struct.error):
+        return None
+
+
 def build_icon(master, ref, size=32, *, shade=1.0, circle=False, limit=None, zoom=1.0):
     """Return a filtered square PhotoImage; unknown art stays optional.
 

@@ -1,11 +1,25 @@
 {
- "checked": "2026-12-19",
+ "checked": "2026-12-20",
  "league": "Conquerors of Wraeclast",
- "exalted_per_divine": 276.7,
- "chaos_per_divine": 19.73,
+ "exalted_per_divine": 309.8,
+ "chaos_per_divine": 21.97,
  "method": "Nachtlauf tools/preis_rechenkern.py: Suchpaare über die Trade-API, je Suche die zehn billigsten Sofortkauf-Angebote in Exalted/Divine; Boden ohne Lockpreise (poe2_price_verdict.assess), in Divine Orbs.",
- "probes": 56,
+ "probes": 90,
  "rules": [
+  {
+   "kind": "dps",
+   "category": "weapon.bow",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 500,
+   "floor": 11.0,
+   "floor_against": 3.0,
+   "count": 10,
+   "count_against": 10,
+   "factor": 3.67,
+   "confidence": "mittel",
+   "checked": "2026-12-20"
+  },
   {
    "kind": "dps",
    "category": "weapon.bow",
@@ -27,10 +41,10 @@
    "against": "dps",
    "value": 380,
    "floor": 3.0,
-   "floor_against": 0.03614,
+   "floor_against": 0.03228,
    "count": 10,
    "count_against": 10,
-   "factor": 83.01,
+   "factor": 92.94,
    "confidence": "hoch",
    "checked": "2026-12-19"
   },
@@ -68,8 +82,8 @@
    "stat": "pdps",
    "against": "dps",
    "value": 300,
-   "floor": 0.003614,
-   "floor_against": 0.003614,
+   "floor": 0.003228,
+   "floor_against": 0.003228,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
@@ -83,10 +97,10 @@
    "against": "dps",
    "value": 420,
    "floor": 1.0,
-   "floor_against": 0.003614,
+   "floor_against": 0.003228,
    "count": 10,
    "count_against": 10,
-   "factor": 276.7,
+   "factor": 309.79,
    "confidence": "mittel",
    "checked": "2026-12-19"
   },
@@ -96,8 +110,8 @@
    "stat": "pdps",
    "against": "dps",
    "value": 430,
-   "floor": 0.09035,
-   "floor_against": 0.007228,
+   "floor": 0.0807,
+   "floor_against": 0.006456,
    "count": 10,
    "count_against": 10,
    "factor": 12.5,
@@ -162,6 +176,21 @@
   },
   {
    "kind": "slope",
+   "category": "weapon.bow",
+   "stat": "pdps",
+   "value": 500,
+   "value_high": 1010,
+   "floor": 250.0,
+   "floor_against": 11.0,
+   "count": 10,
+   "count_against": 10,
+   "per10": 1.53,
+   "factor": 22.73,
+   "confidence": "hoch",
+   "checked": "2026-12-19"
+  },
+  {
+   "kind": "slope",
    "category": "weapon.dagger",
    "stat": "pdps",
    "value": 380,
@@ -182,11 +211,11 @@
    "value": 430,
    "value_high": 610,
    "floor": 7.0,
-   "floor_against": 0.09035,
+   "floor_against": 0.0807,
    "count": 10,
    "count_against": 10,
-   "per10": 3.27,
-   "factor": 77.48,
+   "per10": 3.38,
+   "factor": 86.74,
    "confidence": "hoch",
    "checked": "2026-12-19"
   },
@@ -207,21 +236,6 @@
   },
   {
    "kind": "tolerance",
-   "category": "weapon.bow",
-   "stat": "dps",
-   "value": 5,
-   "low": 828,
-   "high": 1239,
-   "median": 1.1,
-   "median_usual": 1.27,
-   "count": 26,
-   "listings": 29,
-   "close": 0.65,
-   "confidence": "mittel",
-   "checked": "2026-12-19"
-  },
-  {
-   "kind": "tolerance",
    "category": "weapon.dagger",
    "stat": "dps",
    "value": 3,
@@ -233,7 +247,7 @@
    "listings": 73,
    "close": 0.83,
    "confidence": "hoch",
-   "checked": "2026-12-19"
+   "checked": "2026-12-20"
   },
   {
    "kind": "tolerance",
@@ -248,7 +262,7 @@
    "listings": 110,
    "close": 0.77,
    "confidence": "hoch",
-   "checked": "2026-12-19"
+   "checked": "2026-12-20"
   },
   {
    "kind": "tolerance",
@@ -275,8 +289,8 @@
     "explicit.stat_1754445556": 21.0,
     "explicit.stat_3032590688": 10.5
    },
-   "floor": 0.003614,
-   "floor_against": 0.003614,
+   "floor": 0.003228,
+   "floor_against": 0.003228,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
@@ -293,13 +307,49 @@
     "explicit.stat_1754445556": 21.0,
     "explicit.stat_3032590688": 10.5
    },
-   "floor": 0.3614,
-   "floor_against": 0.003614,
+   "floor": 0.3228,
+   "floor_against": 0.003228,
    "count": 10,
    "count_against": 10,
    "factor": 100.0,
    "confidence": "hoch",
    "checked": "2026-12-19"
+  },
+  {
+   "kind": "flat",
+   "category": "armour.gloves",
+   "have": 1,
+   "minimum": {
+    "explicit.stat_4067062424": 18.0,
+    "explicit.stat_1573130764": 20.0,
+    "explicit.stat_1754445556": 21.0,
+    "explicit.stat_3032590688": 10.5
+   },
+   "floor": 0.003228,
+   "floor_against": 0.003228,
+   "count": 10,
+   "count_against": 10,
+   "factor": 1.0,
+   "confidence": "hoch",
+   "checked": "2026-12-20"
+  },
+  {
+   "kind": "flat",
+   "category": "armour.gloves",
+   "have": 2,
+   "minimum": {
+    "explicit.stat_4067062424": 18.0,
+    "explicit.stat_1573130764": 20.0,
+    "explicit.stat_1754445556": 21.0,
+    "explicit.stat_3032590688": 10.5
+   },
+   "floor": 0.03228,
+   "floor_against": 0.003228,
+   "count": 9,
+   "count_against": 10,
+   "factor": 10.0,
+   "confidence": "hoch",
+   "checked": "2026-12-20"
   },
   {
    "kind": "flat-open",
@@ -312,8 +362,8 @@
     "explicit.stat_1754445556": 21.0,
     "explicit.stat_3032590688": 10.5
    },
-   "floor": 0.003614,
-   "floor_against": 0.003614,
+   "floor": 0.003228,
+   "floor_against": 0.003228,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
@@ -321,11 +371,30 @@
    "checked": "2026-12-19"
   },
   {
+   "kind": "flat-open",
+   "category": "armour.gloves",
+   "have": 2,
+   "open": true,
+   "minimum": {
+    "explicit.stat_4067062424": 18.0,
+    "explicit.stat_1573130764": 20.0,
+    "explicit.stat_1754445556": 21.0,
+    "explicit.stat_3032590688": 10.5
+   },
+   "floor": 0.003228,
+   "floor_against": 0.003228,
+   "count": 10,
+   "count_against": 10,
+   "factor": 1.0,
+   "confidence": "hoch",
+   "checked": "2026-12-20"
+  },
+  {
    "kind": "flat-any",
    "category": "accessory.ring",
    "have": 1,
-   "floor": 0.003614,
-   "floor_against": 0.003614,
+   "floor": 0.003228,
+   "floor_against": 0.003228,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
@@ -336,8 +405,8 @@
    "kind": "flat-any",
    "category": "accessory.ring",
    "have": 2,
-   "floor": 0.003614,
-   "floor_against": 0.003614,
+   "floor": 0.003228,
+   "floor_against": 0.003228,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
@@ -349,13 +418,122 @@
    "category": "accessory.ring",
    "have": 2,
    "open": true,
-   "floor": 0.003614,
-   "floor_against": 0.003614,
+   "floor": 0.003228,
+   "floor_against": 0.003228,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
    "confidence": "hoch",
    "checked": "2026-12-19"
+  },
+  {
+   "kind": "kombi",
+   "category": "accessory.ring",
+   "step": "gain",
+   "against": "alle",
+   "need": [
+    {
+     "count": 1,
+     "of": {
+      "explicit.stat_1321054058": null,
+      "desecrated.stat_1321054058": null,
+      "explicit.stat_825116955": null,
+      "desecrated.stat_825116955": null,
+      "explicit.stat_323800555": null,
+      "desecrated.stat_323800555": null,
+      "explicit.stat_555706343": null,
+      "desecrated.stat_555706343": null
+     }
+    }
+   ],
+   "need_against": [],
+   "floor": 0.03551,
+   "floor_against": 0.003228,
+   "count": 8,
+   "count_against": 10,
+   "factor": 5.5,
+   "confidence": "hoch",
+   "checked": "2026-12-20"
+  },
+  {
+   "kind": "kombi",
+   "category": "accessory.ring",
+   "step": "gain-leben",
+   "against": "gain",
+   "need": [
+    {
+     "id": "pseudo.pseudo_total_life",
+     "min": 80
+    },
+    {
+     "count": 1,
+     "of": {
+      "explicit.stat_1321054058": null,
+      "desecrated.stat_1321054058": null,
+      "explicit.stat_825116955": null,
+      "desecrated.stat_825116955": null,
+      "explicit.stat_323800555": null,
+      "desecrated.stat_323800555": null,
+      "explicit.stat_555706343": null,
+      "desecrated.stat_555706343": null
+     }
+    }
+   ],
+   "need_against": [
+    {
+     "count": 1,
+     "of": {
+      "explicit.stat_1321054058": null,
+      "desecrated.stat_1321054058": null,
+      "explicit.stat_825116955": null,
+      "desecrated.stat_825116955": null,
+      "explicit.stat_323800555": null,
+      "desecrated.stat_323800555": null,
+      "explicit.stat_555706343": null,
+      "desecrated.stat_555706343": null
+     }
+    }
+   ],
+   "floor": 1.0,
+   "floor_against": 0.03551,
+   "count": 10,
+   "count_against": 8,
+   "factor": 28.16,
+   "confidence": "hoch",
+   "checked": "2026-12-20"
+  },
+  {
+   "kind": "kombi",
+   "category": "accessory.ring",
+   "step": "leben-res3",
+   "against": "leben-res2",
+   "need": [
+    {
+     "id": "pseudo.pseudo_total_life",
+     "min": 80
+    },
+    {
+     "id": "pseudo.pseudo_total_elemental_resistance",
+     "min": 93
+    }
+   ],
+   "need_against": [
+    {
+     "id": "pseudo.pseudo_total_life",
+     "min": 80
+    },
+    {
+     "id": "pseudo.pseudo_total_elemental_resistance",
+     "min": 62
+    }
+   ],
+   "floor": 0.1291,
+   "floor_against": 0.003228,
+   "count": 10,
+   "count_against": 10,
+   "factor": 20.0,
+   "confidence": "hoch",
+   "checked": "2026-12-20"
   },
   {
    "kind": "kombi",
@@ -378,8 +556,8 @@
      "min": 20
     }
    ],
-   "floor": 0.01807,
-   "floor_against": 0.003614,
+   "floor": 0.01614,
+   "floor_against": 0.003228,
    "count": 10,
    "count_against": 10,
    "factor": 2.5,
@@ -387,11 +565,134 @@
    "checked": "2026-12-19"
   },
   {
+   "kind": "kombi",
+   "category": "armour.boots",
+   "step": "ms-res2-leben",
+   "against": "ms-res2",
+   "need": [
+    {
+     "id": "pseudo.pseudo_increased_movement_speed",
+     "min": 25
+    },
+    {
+     "id": "pseudo.pseudo_total_elemental_resistance",
+     "min": 62
+    },
+    {
+     "id": "pseudo.pseudo_total_life",
+     "min": 100
+    }
+   ],
+   "need_against": [
+    {
+     "id": "pseudo.pseudo_increased_movement_speed",
+     "min": 25
+    },
+    {
+     "id": "pseudo.pseudo_total_elemental_resistance",
+     "min": 62
+    }
+   ],
+   "floor": 0.01291,
+   "floor_against": 0.003228,
+   "count": 10,
+   "count_against": 10,
+   "factor": 2.0,
+   "confidence": "hoch",
+   "checked": "2026-12-20"
+  },
+  {
+   "kind": "kombi",
+   "category": "armour.gloves",
+   "step": "flat2-as",
+   "against": "flat2",
+   "need": [
+    {
+     "id": "explicit.stat_681332047",
+     "min": 8
+    },
+    {
+     "count": 2,
+     "of": {
+      "explicit.stat_4067062424": 18.0,
+      "explicit.stat_1573130764": 20.0,
+      "explicit.stat_1754445556": 21.0,
+      "explicit.stat_3032590688": 10.5
+     }
+    }
+   ],
+   "need_against": [
+    {
+     "count": 2,
+     "of": {
+      "explicit.stat_4067062424": 18.0,
+      "explicit.stat_1573130764": 20.0,
+      "explicit.stat_1754445556": 21.0,
+      "explicit.stat_3032590688": 10.5
+     }
+    }
+   ],
+   "floor": 0.009684,
+   "floor_against": 0.003228,
+   "count": 9,
+   "count_against": 10,
+   "factor": 1.5,
+   "confidence": "hoch",
+   "checked": "2026-12-20"
+  },
+  {
+   "kind": "kombi",
+   "category": "armour.gloves",
+   "step": "flat2-as-leben",
+   "against": "flat2-as",
+   "need": [
+    {
+     "id": "explicit.stat_681332047",
+     "min": 8
+    },
+    {
+     "id": "pseudo.pseudo_total_life",
+     "min": 100
+    },
+    {
+     "count": 2,
+     "of": {
+      "explicit.stat_4067062424": 18.0,
+      "explicit.stat_1573130764": 20.0,
+      "explicit.stat_1754445556": 21.0,
+      "explicit.stat_3032590688": 10.5
+     }
+    }
+   ],
+   "need_against": [
+    {
+     "id": "explicit.stat_681332047",
+     "min": 8
+    },
+    {
+     "count": 2,
+     "of": {
+      "explicit.stat_4067062424": 18.0,
+      "explicit.stat_1573130764": 20.0,
+      "explicit.stat_1754445556": 21.0,
+      "explicit.stat_3032590688": 10.5
+     }
+    }
+   ],
+   "floor": 1.0,
+   "floor_against": 0.009684,
+   "count": 10,
+   "count_against": 9,
+   "factor": 103.26,
+   "confidence": "hoch",
+   "checked": "2026-12-20"
+  },
+  {
    "kind": "probe",
    "category": "",
    "key": "brunnen/gloves/fabi-2",
    "about": "Handschuhe wie Fabis: Adds Phys ≥8 + Adds Lightning ≥20 to Attacks (Preischeck für brunnen-herz)",
-   "floor": 0.003614,
+   "floor": 0.003228,
    "count": 10,
    "total": 100,
    "confidence": "hoch",
@@ -402,7 +703,7 @@
    "category": "",
    "key": "brunnen/gloves/fabi-2+eva",
    "about": "dazu ≥20 % increased Evasion Rating (lokal, Fabis T7-Angebot)",
-   "floor": 0.01084,
+   "floor": 0.009684,
    "count": 9,
    "total": 100,
    "confidence": "hoch",
@@ -413,7 +714,7 @@
    "category": "",
    "key": "brunnen/gloves/fabi-2+fire",
    "about": "dazu Adds Fire ≥15 to Attacks (Fabis T4-Angebot)",
-   "floor": 0.003614,
+   "floor": 0.003228,
    "count": 10,
    "total": 100,
    "confidence": "hoch",
@@ -424,7 +725,7 @@
    "category": "",
    "key": "brunnen/gloves/fabi-2+mana",
    "about": "dazu ≥15 maximum Mana (Fabis T8-Angebot)",
-   "floor": 0.003614,
+   "floor": 0.003228,
    "count": 10,
    "total": 100,
    "confidence": "hoch",
@@ -435,7 +736,7 @@
    "category": "",
    "key": "brunnen/heart/alle",
    "about": "Heart of the Well, alle (brunnen-herz)",
-   "floor": 0.7228,
+   "floor": 0.6456,
    "count": 20,
    "total": 100,
    "confidence": "hoch",
@@ -490,7 +791,7 @@
    "category": "",
    "key": "brunnen/heart/identifiziert",
    "about": "Heart of the Well, identifiziert (Endgame-Seite des Brunnens, brunnen-endgame)",
-   "floor": 0.7698,
+   "floor": 0.6876,
    "count": 10,
    "total": 100,
    "confidence": "hoch",
@@ -528,6 +829,94 @@
    "total": 100,
    "confidence": "hoch",
    "checked": "2026-12-19"
+  },
+  {
+   "kind": "probe",
+   "category": "",
+   "key": "echt/dolch-gesamt",
+   "about": "Ende-zu-Ende: derselbe Dolch, wie das alte Verdikt suchte (Gesamt-DPS ±10 %)",
+   "floor": 3.0,
+   "count": 10,
+   "total": 100,
+   "confidence": "hoch",
+   "checked": "2026-12-20"
+  },
+  {
+   "kind": "probe",
+   "category": "",
+   "key": "echt/dolch-phys",
+   "about": "Ende-zu-Ende: genau die Suche des Verdikts für einen Dolch mit 480 Phys-DPS (502 gesamt), Phys-DPS ±5 %",
+   "floor": 54.0,
+   "count": 10,
+   "total": 28,
+   "confidence": "hoch",
+   "checked": "2026-12-20"
+  },
+  {
+   "kind": "probe",
+   "category": "",
+   "key": "echt/handschuhe",
+   "about": "Ende-zu-Ende: Verdikt-Suche für Handschuhe wie Fabis (Flats nicht in der Suche)",
+   "floor": 0.003228,
+   "count": 10,
+   "total": 100,
+   "confidence": "hoch",
+   "checked": "2026-12-20"
+  },
+  {
+   "kind": "probe",
+   "category": "",
+   "key": "echt/ring-2flat",
+   "about": "Ende-zu-Ende: Verdikt-Suche für einen Ring mit 2 guten Flats (nur Widerstände in der Suche)",
+   "floor": 0.003228,
+   "count": 10,
+   "total": 100,
+   "confidence": "hoch",
+   "checked": "2026-12-20"
+  },
+  {
+   "kind": "probe",
+   "category": "",
+   "key": "echt/ring-3flat",
+   "about": "Ende-zu-Ende: Verdikt-Suche für einen Ring mit 3 guten Flats (jeder Flat ±10 %)",
+   "floor": 60.0,
+   "count": 1,
+   "total": 1,
+   "confidence": "niedrig",
+   "checked": "2026-12-20"
+  },
+  {
+   "kind": "probe",
+   "category": "",
+   "key": "echt/ring-3flat-min",
+   "about": "Ende-zu-Ende: Ring mit 3 guten Flats, Flats nur mit Untergrenze",
+   "floor": 25.0,
+   "count": 10,
+   "total": 33,
+   "confidence": "hoch",
+   "checked": "2026-12-20"
+  },
+  {
+   "kind": "probe",
+   "category": "",
+   "key": "qualitaet/ring/3flat-bis-20",
+   "about": "Ringe mit 3 guten Flats und höchstens 20 % Qualität",
+   "floor": 3.0,
+   "count": 9,
+   "total": 100,
+   "confidence": "hoch",
+   "checked": "2026-12-20"
+  },
+  {
+   "kind": "probe",
+   "category": "",
+   "key": "qualitaet/ring/3flat-ueber-20",
+   "about": "Ringe mit 3 guten Flats und mehr als 20 % Qualität (Essenz des Risses + Katalysator)",
+   "floor": 10.0,
+   "count": 10,
+   "total": 100,
+   "confidence": "hoch",
+   "checked": "2026-12-20"
   }
  ]
 }

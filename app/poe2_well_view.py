@@ -956,7 +956,7 @@ class WellView(VerdictView):
         self.pool_more = tk.Label(parent, text="", bg=self.panel, fg=WELL_COLOR, bd=0, anchor="w", cursor="hand2",
                                   font=(self.family, 9, "bold"))
         self.pool_more.bind("<Button-1>", lambda _: self._show_all_pool(not self.pool_all))
-        self.pool_query.trace_add("write", lambda *_: self._show_pool_rows())
+        self._watch(self.pool_query, lambda *_: self._show_pool_rows())
         self._show_pool_rows()
 
     def _show_pool_rows(self):

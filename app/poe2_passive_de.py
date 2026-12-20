@@ -1,6 +1,5 @@
 """Overlay verified German passive records on the English, ID-based build catalogue."""
 
-from collections import Counter
 from functools import lru_cache
 import gzip
 import json
@@ -13,9 +12,14 @@ _NUMBER = re.compile(r"(-?\d+(?:[.,]\d+)?)(\s*%)?")
 
 
 def effect_numbers(lines):
-    """Compare displayed rolls, including percentage units, across both languages."""
-    text = _LINK.sub(lambda m: m[1].split("|")[-1], " ".join(lines))
-    return Counter((amount.replace(",", "."), bool(percent)) for amount, percent in _NUMBER.findall(text))
+    """Compare displayed rolls, including percentage units, across both languages: equal when both carry the same
+    numbers, in any order."""
+    # A sorted list compares like the Counter it replaces, in less time: building the Lexicon catalogue calls this
+    # some 35,000 times.
+    text = " ".join(lines)
+    if "[" in text:
+        text = _LINK.sub(lambda m: m[1].split("|")[-1], text)
+    return sorted((amount.replace(",", "."), bool(percent)) for amount, percent in _NUMBER.findall(text))
 
 
 def passive_records(data):

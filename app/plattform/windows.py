@@ -194,6 +194,9 @@ class WindowsOverlay:
     runeshape_reading = True  # the hotkey reads the Runeshape book on screen (Windows OCR)
     atlas_reading = True  # the Atlas tree page takes the own tree over from a picture of the game
     price_close_active = False  # a price window is open: Escape and B close it, see set_price_close
+    # Hotkeys another program registered first: the hotkey thread reads their keys' state instead, and both programs
+    # act on the key (the Runeshape key's log names it).
+    busy_hotkeys = frozenset()
     last_game = None  # the game window the last item check copied from
     # Item copies where the game missed the first Ctrl+C, for Fabi's test before 2.1 (19.12.2026): how often the
     # Runbook sent its second one, and how often that one copied the item. Both go to overlay_fehler.txt.
@@ -616,6 +619,38 @@ class WindowsOverlay:
         title = c.create_unicode_buffer(128)
         if not hwnd or not self.window_title(hwnd, title, len(title)) or not is_poe2_window(title.value):
             return None
+        return self._window_view(hwnd)
+
+    def game_book_view(self):
+        """The game window for the Runeshape key: the game in front, or, while a Runbook window has the keyboard (a
+        price check opened from a gem's chip, a click into the HUD), the game under the mouse. Its picture is read the
+        same, the Runbook's window in it."""
+        view = self.game_panel_view()
+        if view is not None or not self._own_foreground():
+            return view
+        hwnd = self._game_under_mouse()
+        return self._window_view(hwnd) if hwnd else None
+
+    def foreground_program(self):
+        """The program whose window has the keyboard, for the log of a key that found no game: its file name,
+        "Runbook" for the Runbook's own windows, None when unknown."""
+        hwnd = self.foreground_window()
+        pid = w.DWORD()
+        if not hwnd or not self.window_pid(hwnd, c.byref(pid)) or not pid.value:
+            return None
+        if pid.value == os.getpid():
+            return "Runbook"
+        handle = self.open_process(0x1000, False, pid.value)  # QUERY_LIMITED_INFORMATION
+        if not handle:
+            return None
+        try:
+            name = c.create_unicode_buffer(1024)
+            length = w.DWORD(len(name))
+            return name.value.rsplit("\\", 1)[-1] if self.process_image(handle, 0, name, c.byref(length)) else None
+        finally:
+            self.close_handle(handle)
+
+    def _window_view(self, hwnd):
         rect, point = w.RECT(), w.POINT()
         if not self.client_rect(hwnd, c.byref(rect)) or not self.client_to_screen(hwnd, c.byref(point)):
             return None
@@ -763,9 +798,9 @@ class WindowsOverlay:
         return self._capture_game_regions(view, (game_boss_header_region(*view[-2:]),),
                                           include_layers=False, max_width=1536)
 
-    def _capture_game_regions(self, view, regions, *, include_layers=True, max_width=3840):
+    def _capture_game_regions(self, view, regions, *, include_layers=True, max_width=3840, behind_own=False):
         hwnd, screen_x, screen_y, _, _ = view
-        if self.foreground_window() != hwnd:
+        if self.foreground_window() != hwnd and not (behind_own and self._own_foreground()):
             return None
         user, gdi = c.WinDLL("user32"), c.WinDLL("gdi32")
         hdc, handle, integer = w.HDC, w.HANDLE, c.c_int
@@ -839,12 +874,13 @@ class WindowsOverlay:
         self._panel_ocr.close()
 
     def capture_game_book(self, view):
-        """The game picture without the Runbook's own windows, for read_game_lines; None while the game is not in
-        front or the driver withholds its picture. Wide pictures shrink to BOOK_MAX_WIDTH: the book's lines stay
-        large enough to read and the OCR stays fast."""
+        """The game picture without the Runbook's layered windows (HUD, chips, notes), for read_game_lines; None
+        while neither the game nor a Runbook window is in front (game_book_view) or the driver withholds the game's
+        picture. Wide pictures shrink to BOOK_MAX_WIDTH: the book's lines stay large enough to read and the OCR stays
+        fast."""
         _, screen_x, screen_y, width, height = view
         frame = self._capture_game_regions(view, ((0, 0, width, height),), include_layers=False,
-                                           max_width=BOOK_MAX_WIDTH)
+                                           max_width=BOOK_MAX_WIDTH, behind_own=True)
         if not frame:
             return None
         out_w, out_h, data = frame
@@ -1183,6 +1219,7 @@ class WindowsOverlay:
                         down = {action: down.get(action, True) if fallback.get(action) == binding else True
                                 for action, binding in wanted_fallback.items()}
                         fallback, bindings = wanted_fallback, wanted
+                        self.busy_hotkeys = frozenset(action for action, (_, key) in fallback.items() if key < PAD_KEY)
                 if result is not None:
                     self.extra_hotkeys = wanted
                     result.set_result(None)

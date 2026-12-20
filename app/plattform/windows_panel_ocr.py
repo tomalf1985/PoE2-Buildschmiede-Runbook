@@ -136,9 +136,18 @@ while ($line = [Console]::ReadLine()) {
 """
 
 
+# How long one request may take before the worker is stopped (seconds). The first of a new worker waits longer: it
+# starts PowerShell and loads Windows' text recognition, a few seconds on a slow PC. With five seconds there it was
+# stopped before its first answer, and so at every press of the Runeshape key (19.12.2026, users in the chat: "Alt+R
+# does nothing").
+TIMEOUT = 5
+FIRST_TIMEOUT = 20
+
+
 class WindowsPanelOCR:
     def __init__(self):
         self.process = None
+        self.fresh = False  # the worker has not answered yet
         self.closed = False
         self.lock = Lock()
         # One request at a time: each answer is the line the worker writes after its request.
@@ -171,8 +180,9 @@ class WindowsPanelOCR:
                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                     text=True, encoding="utf-8", creationflags=subprocess.CREATE_NO_WINDOW,
                 )
+                self.fresh = True
             process = self.process
-        timeout = Timer(5, process.kill)
+        timeout = Timer(FIRST_TIMEOUT if self.fresh else TIMEOUT, process.kill)
         timeout.daemon = True
         timeout.start()
         try:
@@ -186,6 +196,7 @@ class WindowsPanelOCR:
             timeout.cancel()
         if not line:
             raise OSError("Windows OCR worker returned no result")
+        self.fresh = False
         result = json.loads(line)
         if "error" in result:
             raise OSError(result["error"])

@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 import webbrowser
 
 from poe2_hud_icons import hud_icon
-from poe2_overlay_controls import GuideSearchEntry, patch_badge
+from poe2_overlay_controls import GuideSearchEntry, patch_badge, set_command
 from poe2_overlay_lookup import FAQ_TOPICS, QUERY_LIMIT, editorial_entries, search_text
 from poe2_overlay_theme_art import mix_color
 from poe2_r18_features import BASE_DIR, read_json
@@ -270,7 +270,7 @@ def render_settings_panel(parent, language, theme, px, ui_font, *, window=None, 
         title.configure(text=caption)
         if window:
             window.game_settings_filter = category_id, query
-            window.lookup_back.configure(command=back)
+            set_command(window.lookup_back, back)
         elif active or in_faq:
             previous.pack(before=intro if intro.winfo_manager() else search_box, anchor="w", pady=(0, px(4)))
             if not terms:

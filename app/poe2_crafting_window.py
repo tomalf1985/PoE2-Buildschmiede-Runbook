@@ -18,6 +18,7 @@ from poe2_build_items import SECTIONS, ItemCard, _display_line, _items, item_art
 from poe2_build_values_ui import STAT_COLORS
 import poe2_crafting_engine as engine
 from poe2_crafting_import import ImportProblem, read_item
+from poe2_overlay_controls import watch
 from poe2_overlay_theme_art import mix_color
 from poe2_round_art import pill_image
 from poe2_overlay_version import APP_NAME
@@ -409,7 +410,7 @@ class CraftingWindow:
         entry = ttk.Entry(rail, textvariable=self.search, style=self.looks.entry(colors.rail), font=self.font(10))
         entry.pack(fill="x", pady=(px(6), px(6)))
         # Typing only restarts a short timer; the list follows once the keys rest, Enter at once.
-        self.search.trace_add("write", lambda *_: self.schedule_search())
+        watch(entry, self.search, lambda *_: self.schedule_search())
         entry.bind("<Return>", lambda _e: self.flush_search())
         groups = tk.Frame(rail, bg=colors.rail)
         groups.pack(fill="x")
@@ -1275,7 +1276,7 @@ class Picker:
         self.query = tk.StringVar()
         entry = ttk.Entry(frame, textvariable=self.query, style=owner.looks.entry(colors.shell), font=owner.font(10))
         entry.pack(fill="x", pady=(px(6), px(6)))
-        self.query.trace_add("write", lambda *_: self.fill())
+        watch(entry, self.query, lambda *_: self.fill())
         holder = tk.Frame(frame, bg=colors.shell)
         holder.pack(fill="both", expand=True)
         self.box = tk.Listbox(holder, bg=colors.field, fg=colors.text, selectbackground=mix_color(colors.field, ACCENT, .35),

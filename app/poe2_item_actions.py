@@ -2291,7 +2291,8 @@ class TradeRateLimit:
         self._lock = Lock()
 
     @staticmethod
-    def _allowed(hits):
+    def _allowed(hits, seconds=None):
+        """How many of a window's `hits` this limit sends; `seconds`, the window, for SchonendesLimit."""
         return max(1, int(hits * trade_budget()))
 
     def reserve(self):
@@ -2304,7 +2305,7 @@ class TradeRateLimit:
             self._sent = [moment for moment in self._sent if moment > now - longest]
             wait = 0.0
             for hits, seconds in self.rules:
-                allowed, window = self._allowed(hits), seconds + TRADE_LATENCY
+                allowed, window = self._allowed(hits, seconds), seconds + TRADE_LATENCY
                 recent = [moment for moment in self._sent if moment > now - window]
                 if len(recent) >= allowed:
                     wait = max(wait, recent[-allowed] + window - now)
@@ -2322,7 +2323,7 @@ class TradeRateLimit:
                 continue
             limits = _rate_triples(header(f"X-Rate-Limit-{name}"))
             rules += [(hits, seconds) for hits, seconds, _ in limits if hits and seconds]
-            allowed = {seconds: self._allowed(hits) for hits, seconds, _ in limits if hits}
+            allowed = {seconds: self._allowed(hits, seconds) for hits, seconds, _ in limits if hits}
             published = {seconds: hits for hits, seconds, _ in limits if hits}
             for hits, seconds, restricted in _rate_triples(header(f"X-Rate-Limit-{name}-State")):
                 counted[seconds] = max(hits, counted.get(seconds, 0))
@@ -2363,7 +2364,7 @@ class TradeRateLimit:
             blocked = max(0.0, self._blocked_until - now)
             nearest, wait, others = None, blocked, False
             for hits, seconds in self.rules:
-                allowed, window = self._allowed(hits), seconds + TRADE_LATENCY
+                allowed, window = self._allowed(hits, seconds), seconds + TRADE_LATENCY
                 recent = [moment for moment in self._sent if moment > now - window]
                 used, free = len(recent), (recent[-1] + window - now if recent else 0.0)
                 if len(recent) >= allowed:

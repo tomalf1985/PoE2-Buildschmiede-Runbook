@@ -76,8 +76,11 @@ def _axis_samples(count, low, high, radii):
     return rows
 
 
+@lru_cache(maxsize=None)
 def _cover_grid(width, height, box, radii):
-    """_cover for every pixel of a width × height grid, with the same arithmetic but without a call per sample."""
+    """_cover for every pixel of a width × height grid, with the same arithmetic but without a call per sample.
+    Cached: the surfaces of a window share a few shapes in many colours (the first price check drew 46 surfaces
+    from about a dozen shapes)."""
     left, top, right, bottom = box
     columns, lines = _axis_samples(width, left, right, set(radii)), _axis_samples(height, top, bottom, set(radii))
     grid = []
@@ -95,8 +98,8 @@ def _cover_grid(width, height, box, radii):
                     if radius <= 0 or x_square[radius] + y_square[radius] <= radius * radius:
                         hits += 1
             row.append(hits / 16)
-        grid.append(row)
-    return grid
+        grid.append(tuple(row))
+    return tuple(grid)
 
 
 @lru_cache(maxsize=None)
@@ -109,16 +112,20 @@ def surface_grid(width, height, radius, fill, edge, ground, corners=(1, 1, 1, 1)
     inner = (margin + left, margin + top, width - margin - right, height - margin - bottom)
     ground, edge, fill = rgb(ground), rgb(edge), rgb(fill)
     outer_cover, inner_cover = _cover_grid(width, height, outer, radii), _cover_grid(width, height, inner, inner_radii)
+    # Most pixels share a few coverages (inside, outside, the edge): each colour is mixed once.
+    shades = {}
     rows = []
-    for y in range(height):
+    for outer_row, inner_row in zip(outer_cover, inner_cover):
         row = []
-        for x in range(width):
-            out = outer_cover[y][x]
-            core = inner_cover[y][x] if out else 0
-            row.append("#%02x%02x%02x" % tuple(round(g * (1 - out) + e * (out - core) + f * core)
-                                               for g, e, f in zip(ground, edge, fill)))
-        rows.append(row)
-    return tuple(tuple(row) for row in rows)
+        for out, core in zip(outer_row, inner_row):
+            core = core if out else 0
+            color = shades.get((out, core))
+            if color is None:
+                color = shades[out, core] = "#%02x%02x%02x" % tuple(round(g * (1 - out) + e * (out - core) + f * core)
+                                                                    for g, e, f in zip(ground, edge, fill))
+            row.append(color)
+        rows.append(tuple(row))
+    return tuple(rows)
 
 
 def _segment_distance(x, y, start, end):
@@ -167,13 +174,8 @@ def glyph_photo(master, cover, color):
     width, height = len(cover[0]), len(cover)
     raw = b"".join(b"\x00" + bytes(value for hit in row for value in (red, green, blue, round(hit * 255)))
                    for row in cover)
-
-    def chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
-
-    png = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)) +
-           chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
-    return tk.PhotoImage(master=master, data=base64.b64encode(png).decode("ascii"), format="png")
+    return tk.PhotoImage(master=master, data=base64.b64encode(_png(width, height, raw, 6)).decode("ascii"),
+                         format="png")
 
 
 @lru_cache(maxsize=None)
@@ -203,8 +205,26 @@ def stretched(grid, extra):
     return rows[:middle] + (rows[middle],) * (extra + 1) + rows[middle + 1:]
 
 
+def _png(width, height, raw, color_type):
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
+
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, color_type, 0, 0, 0)) +
+            chunk(b"IDAT", zlib.compress(raw, 1)) + chunk(b"IEND", b""))
+
+
 def photo(master, grid):
-    image = tk.PhotoImage(master=master, width=len(grid[0]), height=len(grid))
+    """A photo of a grid of "#rrggbb" colours. Handed to Tk as a PNG: `image put` parsed every pixel's colour
+    name, 55 ms for the surfaces of the first price check."""
+    width, height = len(grid[0]), len(grid)
+    try:
+        raw = b"".join(b"\x00" + bytes.fromhex("".join(row).replace("#", "")) for row in grid)
+    except ValueError:
+        raw = b""
+    if len(raw) == height * (1 + 3 * width):
+        return tk.PhotoImage(master=master, data=base64.b64encode(_png(width, height, raw, 2)).decode("ascii"),
+                             format="png")
+    image = tk.PhotoImage(master=master, width=width, height=height)  # colour names other than #rrggbb
     image.put(" ".join("{" + " ".join(row) + "}" for row in grid))
     return image
 

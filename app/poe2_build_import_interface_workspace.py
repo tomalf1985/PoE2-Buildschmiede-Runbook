@@ -16,7 +16,7 @@ from poe2_build_import_interface_inventory import SILHOUETTES, _slot_kind
 from poe2_build_import_interface_rail import tree_nodes
 from poe2_build_loadout import slot_label
 from poe2_build_values_ui import STAT_COLORS, number, phase_reading
-from poe2_overlay_controls import AutoHideScrollbar
+from poe2_overlay_controls import AutoHideScrollbar, watch
 from poe2_overlay_theme_art import mix_color, theme_family as chrome_family
 from poe2_round_art import disc_icon, pill_image, progress_ring
 
@@ -405,7 +405,7 @@ class BuildImportWorkspaceMixin:
         self.name_entry.pack(fill="x")
         self.name_fonts = {}
         self.name_entry.bind("<Configure>", lambda _event: self.fit_name(), add="+")
-        self.name.trace_add("write", lambda *_args: self.fit_name())
+        watch(self.window, self.name, lambda *_args: self.fit_name())
         self.identity = tk.Label(who, bg=colors.rail, fg=colors.muted, anchor="w", justify="left", font=(family, 9))
         self.identity.pack(fill="x", padx=(3, 0))
         pickers = tk.Frame(inner, bg=colors.rail)

@@ -285,23 +285,8 @@ class MarketViewMixin:
             unit_controls.append(button)
             unit_tiles[unit] = button
 
-        # The sign comes beside the name only where the whole button fits: measured with the sign, plus the round
-        # pill's inset on both sides.
-        for button in unit_controls:
-            button.configure(compound="left")
-        full = max(button.winfo_reqwidth() for button in unit_controls) + 2 * px(2) + px(2)
-        for button in unit_controls:
-            button.configure(compound="none")
-
-        def fit_unit_labels(event):
-            count = len(unit_controls)
-            available = (event.width - (count - 1) * gap) // count
-            compound = "left" if available >= full else "none"
-            for button in unit_controls:
-                if str(button.cget("compound")) != compound:
-                    button.configure(compound=compound)
-
-        units.bind("<Configure>", fit_unit_labels)
+        # Only the currency's sign, whatever the width; its name shows as the hover hint (unit_actions below), as in
+        # the price check's "Preis in" (Fabi, 20.12.2026: no currency word beside its picture).
         unit_actions = tuple((button, str(button.cget("text"))) for button in unit_controls)
         unit_image = build_icon(choices, market_unit_art(self.market_unit), self._icon_pixels(13))
 
@@ -490,8 +475,10 @@ class MarketViewMixin:
         if not self.app.website_enabled and snapshot is None:
             status = "Website content is disabled in Settings." if english else "Website-Inhalte sind in den Optionen deaktiviert."
         elif state.status == "unavailable":
-            status = ("Market prices for this league are currently unavailable." if english else
-                      "Marktpreise für diese Liga sind derzeit nicht verfügbar.")
+            status = ("Market prices for this league are currently unavailable" if english else
+                      "Marktpreise für diese Liga sind derzeit nicht verfügbar")
+            # Why the last request failed, so a player can tell it (Sadred, 20.12.2026: only "nicht verfügbar").
+            status += f": {state.problem[english]}." if state.problem else "."
         elif snapshot is not None and not snapshot.rows:
             status = "No exchange prices for this league." if english else "Für diese Liga liegen keine Marktpreise vor."
         else:

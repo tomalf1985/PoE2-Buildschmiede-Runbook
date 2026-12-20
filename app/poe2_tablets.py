@@ -57,6 +57,14 @@ TEXT = {
     "valuable": ("Wertvoll", "Wertvoll", "Valuable"),
     "normal": ("Normal", "Normal", "Normal"),
     "from": ("ab ≈ {value} Ex", "ab ≈ {value} Ex", "from ≈ {value} ex"),
+    # The price check's chip of a copied tablet (tablet_chip).
+    "chip_good": ("Gute Tafel", "Gutes Tablet", "Good Tablet"),
+    "chip_great": ("Sehr gute Tafel", "Sehr gutes Tablet", "Great Tablet"),
+    "chip_sell": ("Lieber verkaufen", "Lieber verkaufen", "Better to sell"),
+    "sell_tip": ("Wahllos eingesetzt lohnt es sich meist nicht. Verkaufen oder gezielt nutzen{goal}.",
+                 "Wahllos eingesetzt lohnt es sich meist nicht. Verkaufen oder gezielt nutzen{goal}.",
+                 "Slotted in at random, it is rarely worth it. Sell it or use it on purpose{goal}."),
+    "sell_goal": (", etwa für {goal}", ", etwa für {goal}", ", such as for {goal}"),
 }
 
 
@@ -274,8 +282,11 @@ def tree_nodes(allocation, city=False):
 
 # ---------------------------------------------------------------------------------------------- stash and trade
 
+NUMBERS = r"[+−-]?\(?\d+(?:[.,]\d+)?(?:-\d+(?:[.,]\d+)?)?\)?%?"
+
+
 def _words(line):
-    plain = re.sub(r"[+−-]?\(?\d+(?:[.,]\d+)?(?:-\d+(?:[.,]\d+)?)?\)?%?", " ", line.lower())
+    plain = re.sub(NUMBERS, " ", line.lower())
     return [word for word in re.split(r"\s+", plain) if word]
 
 
@@ -430,3 +441,143 @@ def estimate(tablet, data=None):
     values = [value for mod in tablet.mods if (value := market_value(mod, data)) is not None]
     sought = tuple(mod for mod in tablet.mods if sought_after(mod, data))
     return (max(values) if values else base_value(tablet.base, data)), sought
+
+
+# --------------------------------------------------------------------------------------- the price check's chip
+
+# Fabi's choice of 20.12.2026 (Doku/Entwurf-Tablet-Chip, design A, the reason in the chip instead of free text): a
+# copied tablet the price check prices at about 10 Chaos Orbs (about half a Divine Orb) or more is a good tablet, from
+# 1 Divine Orb a great one. The bounds go by the live exchange rates the price check reads, never by fixed ones; the
+# stored market values are no bound either (their base values count nearly used tablets, too, and lie too low).
+GOOD_CHAOS = 10
+GREAT_DIVINE = 1
+CHAOS, DIVINE = "Chaos Orb", "Divine Orb"
+# Fabi (20.12.2026): a Delirium tablet is worth about 10 Chaos Orbs as a base alone. Without a reliable price of its
+# own a Delirium tablet with every use left is a good tablet by its base; a price below the bound says otherwise.
+VALUABLE_BASES = ("delirium",)
+# The chip names a sought-after modifier (sought_after) by a short name of at most this many characters: German in the
+# German client's words, Hybrid and English in the English client's (Regelwerk §3, "Spielbegriffe in drei Sprachen").
+SHORT_LIMIT = 18
+SHORT_NAMES = {
+    "TowerAdditionalExile1": ("+1 Abtrünniger", "+1 Rogue Exile", "+1 Rogue Exile"),
+    "TowerBreachBossChance": ("Vruun-Chance", "Vruun chance", "Vruun chance"),
+    "TowerBreachHivebloodQuantity": ("Mehr Schwarmblut", "More Hiveblood", "More Hiveblood"),
+    "TowerBreachRareMonsterPotency": ("Riss-Schlagkraft", "Rare Effectiveness", "Rare Effectiveness"),
+    "TowerBreachWombgiftLevelChance": ("Fruchtkeim-Stufe", "Wombgift level", "Wombgift level"),
+    "TowerBreachWombgiftQuantity": ("Mehr Fruchtkeime", "More Wombgifts", "More Wombgifts"),
+    "TowerDeliriumAdditionalShardsChance": ("Spiegel-Splitter", "More Mirror Shards", "More Mirror Shards"),
+    "TowerDeliriumBossChance": ("Einzigartige Bosse", "Unique Bosses", "Unique Bosses"),
+    "TowerDeliriumDoodadsIncrease": ("Mehr Spiegel", "Fracturing Mirrors", "Fracturing Mirrors"),
+    "TowerDeliriumFogDissipationDelayNew": ("Nebel hält länger", "Fog lasts longer", "Fog lasts longer"),
+    "TowerDeliriumFogPersistence": ("Langsamer Nebel", "Fog fades slower", "Fog fades slower"),
+    "TowerDeliriumMonsterSplinterIncrease": ("Splitter-Stapel", "Splinter stacks", "Splinter stacks"),
+    "TowerDeliriumPackSizeIncrease": ("Delirium-Gruppen", "Delirium Pack Size", "Delirium Pack Size"),
+    "TowerDeliriumRareMonsterPause": ("Spiegeltimer-Pause", "Mirror Timer pause", "Mirror Timer pause"),
+    "TowerExpeditionChanceForVerisiumRemnant": ("Verisium-Relikt", "Verisium Remnant", "Verisium Remnant"),
+    "TowerIncursionTokenChance": ("Extra-Kristall", "Extra Crystal", "Extra Crystal"),
+    "TowerMapAdditionalModifier": ("+1 Modifikator", "+1 Map Modifier", "+1 Map Modifier"),
+    "TowerMapAdditionalUniqueMonsterModifier": ("Einzigartige +Mod", "Unique Monster Mod", "Unique Monster Mod"),
+    "TowerMapBossExperience": ("Boss-Erfahrung", "Boss Experience", "Boss Experience"),
+    "TowerMapBossQuantity": ("Boss-Itemmenge", "Boss Item Quantity", "Boss Item Quantity"),
+    "TowerMapBossRarity": ("Boss-Seltenheit", "Boss Item Rarity", "Boss Item Rarity"),
+    "TowerMapBossWaystoneChance": ("Boss-Wegsteine", "Boss Waystones", "Boss Waystones"),
+    "TowerRitualAdditionalReroll": ("Gaben neu würfeln", "Rerolling Favours", "Rerolling Favours"),
+}
+
+
+def short_name(mod, language, data=None):
+    """The modifier's short name for the chip; one without its own its line without numbers, cut to SHORT_LIMIT."""
+    if mod in SHORT_NAMES:
+        return display_label(SHORT_NAMES[mod], language)
+    line = re.sub(NUMBERS, " ", " ".join(mod_lines(mod, language, data)))
+    line = re.sub(r"\s+", " ", line).strip()
+    return line if len(line) <= SHORT_LIMIT else line[:SHORT_LIMIT - 1].rstrip() + "…"
+
+
+def base_league(base, language, data=None):
+    """The base's league as the chip names it: "Delirium" for a Delirium-Tafel or Delirium Tablet."""
+    name = base_name(base, language, data)
+    return name.removesuffix("-Tafel").removesuffix(" Tablet")
+
+
+def price_in(amount, currency, unit, rates):
+    """A price in another currency by the price check's exchange rates (each currency's value in one unit, as
+    market_exchange_rates gives them); None where they do not tell."""
+    if currency == unit:
+        return float(amount)
+    have, want = (rates or {}).get(currency), (rates or {}).get(unit)
+    if not all(type(value) in (int, float) and value > 0 for value in (have, want)):
+        return None
+    return float(amount) * have / want
+
+
+def price_tier(amount, currency, rates):
+    """"great" from GREAT_DIVINE Divine Orbs, "good" from GOOD_CHAOS Chaos Orbs, by the live exchange rates; None
+    below, and where the rates do not tell (a price in Exalted Orbs without them)."""
+    divines = price_in(amount, currency, DIVINE, rates)
+    if divines is not None and divines >= GREAT_DIVINE * (1 - 1e-9):
+        return "great"
+    chaos = price_in(amount, currency, CHAOS, rates)
+    return "good" if chaos is not None and chaos >= GOOD_CHAOS * (1 - 1e-9) else None
+
+
+@dataclass(frozen=True)
+class Chip:
+    """The price check's word on a copied tablet: its tier ("good" or "great"), why as (German, Hybrid, English) or
+    empty, and for a great one the Atlas goal it fits best (fits), None without one."""
+    tier: str
+    reason: tuple = ()
+    goal: str | None = None
+
+    @property
+    def sell(self):
+        """A great tablet carries the second chip: better sold or used on purpose than slotted in at random."""
+        return self.tier == "great"
+
+
+def tablet_chip(tablet, price=None, rates=None, *, reliable=False, searching=False, data=None):
+    """The chip of a copied tablet in the price check; None for none.
+
+    `price` (amount, currency) is the low end of what the price check found for this very item, `reliable` whether it
+    found enough comparable listings to say so (its badge "Sicher" or "Mittel"). A reliable price alone decides. Without
+    one only the Delirium base counts (VALUABLE_BASES): a Delirium tablet with every use left is a good one, as long as
+    the price check is not still searching (`searching`) and no listing it found lies below the bound."""
+    if tablet is None:
+        return None
+    data = data or load_tablets()
+    by_base = tablet.base in VALUABLE_BASES
+    if price is not None and reliable:
+        tier = price_tier(*price, rates)
+    elif (searching or not by_base or tablet.uses is None or tablet.uses < data.get("uses", 10)
+          or price is not None and price_tier(*price, rates) is None):
+        return None
+    else:
+        tier = "good"
+    if tier is None:
+        return None
+    sought = [mod for mod in tablet.mods if sought_after(mod, data)]
+    if sought and (price is not None and reliable):
+        # The dearest sought-after modifier on it, the first one of equal value.
+        top = max(sought, key=lambda mod: market_value(mod, data) or 0)
+        reason = tuple(short_name(top, language, data) for language in ("de", "hybrid", "en"))
+    elif by_base:
+        reason = tuple(base_league(tablet.base, language, data) for language in ("de", "hybrid", "en"))
+    else:
+        reason = ()
+    found = fits(tablet) if tier == "great" else []
+    return Chip(tier, reason, found[0][0] if found else None)
+
+
+def chip_text(chip, language):
+    """(the chip's tier, its reason or "") in the language."""
+    return text(f"chip_{chip.tier}", language), display_label(chip.reason, language) if chip.reason else ""
+
+
+def sell_tip(chip, language):
+    """The tooltip of the second chip: rarely worth slotting in at random, better sold or used for its goal."""
+    goal = ""
+    if chip.goal:
+        from poe2_map_advice import goal_label  # poe2_map_advice reads this module
+
+        goal = text("sell_goal", language, goal=goal_label(chip.goal, language))
+    return text("sell_tip", language, goal=goal)

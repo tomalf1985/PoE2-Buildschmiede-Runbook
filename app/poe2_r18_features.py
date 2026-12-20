@@ -55,13 +55,61 @@ def term_pattern(aliases):
     return re.compile(r"(?<!\w)(?:" + "|".join(variants) + r")(?!\w)", re.IGNORECASE)
 
 
-def term_matches(text, aliases):
-    pattern = term_pattern(tuple(aliases))
-    if pattern:
-        for match in pattern.finditer(text):
-            key = term_key(match[0])
-            if key in aliases:
-                yield match.start(), match.end(), aliases[key]
+def term_matches(text, aliases, *layers):
+    """(start, end, value) of every name in text: whole words only, at each place the longest name.
+
+    layers: more {name: value} dicts over aliases; a later one wins, and the matches equal
+    term_matches(text, {**aliases, **layer, ...}). Each dict gets a pattern only for the names the dicts before it
+    lack, so a large shared dict (item_and_route_names) is compiled once and a guide row adds a
+    small pattern for its own words: a merged pattern per row cost 11 ms in the VM (20.12.2026).
+    """
+    layers = [layer for layer in layers if layer]
+    if layers and ("" in aliases or any("" in layer for layer in layers)):
+        # An empty name matches nothing visible; the side-by-side search does not step over empty matches.
+        aliases = {key: value for layer in (aliases, *layers) for key, value in layer.items()}
+        layers = []
+    if layers:
+        patterns = [term_pattern(tuple(aliases))]
+        for index, layer in enumerate(layers):
+            # Set differences in C: a Python test per name cost 0.8 ms per guide row (review 20.12.2026). Sorted, so the
+            # same names hit the cache of term_pattern; their order does not change the matches.
+            new = layer.keys() - aliases.keys()
+            for known in layers[:index]:
+                new.difference_update(known)
+            patterns.append(term_pattern(tuple(sorted(new))))
+        found = _side_by_side(text, *patterns)
+    else:
+        pattern = term_pattern(tuple(aliases))
+        found = pattern.finditer(text) if pattern else ()
+    layers.reverse()
+    for match in found:
+        key = term_key(match[0])
+        layer = next((layer for layer in layers if key in layer), aliases)
+        if key in layer:
+            yield match.start(), match.end(), layer[key]
+
+
+def _side_by_side(text, *patterns):
+    """The matches of one pattern over the names of all these patterns: leftmost first, there the longest."""
+    patterns = [pattern for pattern in patterns if pattern is not None]
+    if len(patterns) < 2:
+        yield from (patterns[0].finditer(text) if patterns else ())
+        return
+    ahead = [None] * len(patterns)  # next match at or after pos; False: none left
+    pos = 0
+    while True:
+        best = None
+        for i, pattern in enumerate(patterns):
+            match = ahead[i]
+            if match is not False and (match is None or match.start() < pos):
+                match = ahead[i] = pattern.search(text, pos) or False
+            if match and (best is None or match.start() < best.start()
+                          or match.start() == best.start() and match.end() > best.end()):
+                best = match
+        if best is None:
+            return
+        yield best
+        pos = best.end()
 
 
 def template_labels(entry):
@@ -88,6 +136,16 @@ def term_aliases(language=None):
 
 
 ITEM_COLORS = {name: PALETTE.get(TERM_CATALOG[ident]["role"], PALETTE["normal"]) for name, ident in term_aliases().items()}
+
+
+@lru_cache(maxsize=4)
+def item_and_route_names(language):
+    """ITEM_COLORS and the route names of a language in one dict: the shared pattern of every guide row.
+
+    Values of names in both are route ids, so term_matches needs a later dict with colours for every route name
+    (route_term_colors). One shared dict searched 250 µs faster per row than two (review 20.12.2026).
+    """
+    return {**ITEM_COLORS, **term_aliases(language)}
 
 
 def item_spans(text):
@@ -161,9 +219,23 @@ class Checklists:
         with self.lock:
             return self._snapshot(read_json(self.path), character)
 
+    def _saved(self):
+        """The file for a change. A file that cannot be read now (locked by a scanner) raises OSError instead of
+        being overwritten with this one tick; a damaged one is kept beside it as .defekt.json."""
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return {}
+        except ValueError:  # also a UnicodeDecodeError
+            data = None
+        if not isinstance(data, dict):
+            replace_file(self.path, self.path.with_name(self.path.stem + ".defekt.json"))
+            return {}
+        return data
+
     def update(self, character, payload):
         with self.lock:
-            data = read_json(self.path)
+            data = self._saved()
             current = self._snapshot(data, character)
             if payload.get("runId") != current["runId"] or payload.get("character") != character:
                 raise ValueError("Die aktive Checkliste hat gewechselt.")

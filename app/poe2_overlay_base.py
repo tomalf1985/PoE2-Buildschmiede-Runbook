@@ -66,14 +66,21 @@ HUD_TABS = {
     "endgame": ("Endgame", "Endgame", "atlas"),
 }
 SEARCH_BAR_SECTIONS = {**HUD_TABS, "notes": ("Notizen", "Notes", None)}
+# The pages of the options (Fabi's draft of 20.12.2026): first by situation in the game, then the Runbook itself.
+# poe2_settings_catalog says which option stands where.
 SETTINGS_TABS = {
-    "general": ("Allgemein", "General"),
-    "hud": ("Spielansicht", "In-game view"),
-    "design": ("Design", "Appearance"),
-    "campaign": ("Spiel", "Gameplay"),
-    "price": ("Preis-Check", "Price check"),
-    "website": ("Website & Clips", "Website & Clips"),
-    "hotkeys": ("Tastenkürzel", "Shortcuts"),
+    # One page per campaign group instead of "Leveln" with all of them (Fabi, 20.12.2026).
+    "kampagne": ("Kampagne", "Campaign"),
+    "abschnitte": ("Gebietsabschnitte", "Area sections"),
+    "checkliste": ("Checkliste", "Checklist"),
+    "bosse": ("Bosse", "Bosses"),
+    "level": ("Level & Speedrun", "Level & speedrun"),
+    "endgame": ("Endgame", "Endgame"),
+    "handeln": ("Handeln & Preise", "Trade & prices"),
+    "streamen": ("Streamen & Website", "Streaming & website"),
+    "aussehen": ("Aussehen", "Appearance"),
+    "tasten": ("Alle Tasten", "All keys"),
+    "start": ("Start & Updates", "Startup & updates"),
 }
 CAMPAIGN_CONTEXT_TIPS_LABEL = ("Situative Kampagnenhinweise", "Contextual campaign tips")
 ENDGAME_READER_PAGES = frozenset((*ATLAS_TABS, "home", "boss"))
@@ -533,6 +540,8 @@ SEARCH_FOCUS_CHECK_MS = 250
 # Windows may take a moment to hand the focus over; without it, the HUD locks again after this time.
 SEARCH_FOCUS_GRACE_S = 2.0
 SEARCH_WARMUP_DELAY_MS = 2000
+# Without a finished start (startup_finished_at) the search catalogue is still built after this long.
+SEARCH_WARMUP_START_LIMIT_MS = 30000
 MENU_LAYOUT_SETTLE_MS = 40
 BUILD_LAYOUT_SETTLE_MS = 80
 # A new page is arranged outside the viewport and shown once it settles, at the latest after this time.

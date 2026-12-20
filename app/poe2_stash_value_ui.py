@@ -201,9 +201,11 @@ class StashScanner:
         self.watch = None
 
     def stop(self):
+        """Ends the scan: a picture still read in its thread is not looked at, the next press scans afresh."""
         if self.poll_job is not None:
             self.app.root.after_cancel(self.poll_job)
             self.poll_job = None
+        self.busy = False
         self.close()
 
 

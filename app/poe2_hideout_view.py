@@ -383,7 +383,6 @@ TEXT = {
     "no_day": ("Für gestern fehlt noch der Verlauf.", "The course of yesterday is still missing."),
     "movers": ("Größte Sprünge seit gestern", "Biggest moves since yesterday"),
     "no_movers": ("Seit gestern hat sich kaum etwas bewegt.", "Hardly anything moved since yesterday."),
-    "mover_value": ("{value} Chaos", "{value} Chaos"),
     "invest": ("Worin du jetzt investieren kannst", "Where to invest now"),
     "invest_days": ("steigt seit {count} Tagen gegen Divine", "rising against Divine for {count} days"),
     "invest_hours": ("steigt seit {count} Std. gegen Divine", "rising against Divine for {count} h"),
@@ -626,10 +625,12 @@ class HideoutViewMixin:
             widget.configure(cursor="hand2")
 
     def hideout_row(self, parent, title, action, *, art="", glyph="", picture=None, subtitle="", badge="",
-                    badge_color=None, highlight=None, bold=True, icons=None, subtitle_icons=None):
+                    badge_color=None, highlight=None, bold=True, icons=None, subtitle_icons=None, price=None):
         """One line of the hideout as a grey tile: its picture in a dark disc,
         the title large and light with the glossary's colours, one muted line below, a coloured value at the right.
-        The whole line opens `action`. subtitle_icons {word: picture} for the line below (a price's unit)."""
+        The whole line opens `action`. subtitle_icons {word: picture} for the line below (a price's unit).
+        price (number, currency) stands at the right on the title's height, bold in the text colour with the
+        currency's picture behind it, the badge smaller below it (Fabi's choice a, 20.12.2026: the biggest moves)."""
         px, theme = self.layout.px, self.theme
         shell, inner, surface = self._hideout_surface(parent, 12)
         shell.pack(fill="x", pady=(0, px(4)))
@@ -642,7 +643,19 @@ class HideoutViewMixin:
         disc.image = image
         disc.pack(side="left", padx=(0, px(8)))
         parts = [row, disc]
-        if badge:
+        if price:
+            column = tk.Frame(row, bg=surface, cursor="hand2")
+            column.pack(side="right", anchor="n", padx=(px(6), px(2)))
+            amount = self.hideout_amount(column, *price, surface)
+            amount.pack(anchor="e")
+            parts += [column, amount]
+            if badge:
+                value = tk.Label(column, text=badge, bg=surface, fg=badge_color or theme.text,
+                                 font=self.ui_font(10, "bold"), bd=0, padx=0, pady=0, cursor="hand2")
+                value.pack(anchor="e")
+                parts.append(value)
+            row.hideout_price = amount
+        elif badge:
             value = tk.Label(row, text=badge, bg=surface, fg=badge_color or theme.text, font=self.ui_font(11, "bold"),
                              cursor="hand2")
             value.pack(side="right", padx=(px(6), px(2)))
@@ -657,6 +670,17 @@ class HideoutViewMixin:
         self._hideout_click(parts, action)
         row.invoke, row.hideout_title, shell.hideout_row = action, title, row
         return row
+
+    def hideout_amount(self, parent, number, currency, surface, *, points=11, icon=22):
+        """A price bold in the text colour with the picture of its currency (English name) behind it, never its word
+        (Fabi, 19.12.2026), as the Well's market writes its prices."""
+        from poe2_build_art import build_icon
+
+        image = build_icon(self.window, currency_art(currency), self.layout.px(icon))
+        label = tk.Label(parent, text=number + " ", image=image or "", compound="right", bg=surface,
+                         fg=self.theme.text, font=self.ui_font(points, "bold"), bd=0, padx=0, pady=0)
+        label.icon, label.hideout_amount = image, (number, currency)
+        return label
 
     def _hideout_surface(self, parent, radius):
         """(outer, inner, colour) of a line: a grey tile of its own."""
@@ -927,12 +951,12 @@ class HideoutViewMixin:
             course = self._hideout_divine(part, report, language)
             if course is not None:
                 body.hideout_course = course
-        chaos = {word: art for word in ("Chaos",) if (art := currency_art(CHAOS))}
+        # The price at the right on the name's height, its change in green or red below it (Fabi's choice a in round 5
+        # of the Well's draft, 20.12.2026).
         movers = [lambda where, mover=mover: self.hideout_row(
             where, mover.name, lambda name=mover.name: self._open_hideout_price(name), art=mover.icon,
-            badge=percent(mover.change, language), badge_color=SUCCESS if mover.change >= 0 else DANGER,
-            subtitle=say("mover_value", language, value=number(mover.value, language)),
-            highlight=number(mover.value, language), subtitle_icons=chaos) for mover in report.movers]
+            price=(number(mover.value, language), CHAOS), badge=percent(mover.change, language),
+            badge_color=SUCCESS if mover.change >= 0 else DANGER) for mover in report.movers]
         invest = []
         for tip in report.invest:
             count = round(tip.hours / 24) if tip.hours >= 36 else max(1, round(tip.hours))

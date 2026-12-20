@@ -416,6 +416,8 @@ LOCATION = {
     "character_level": None,
     "manual_level": None,
     "atlasLocation": {"kind": "", "entry": ""},
+    # (serial, name) of the last character seen reaching level 2 live: a new one (_announce_new_character).
+    "new_character": None,
 }
 
 
@@ -546,7 +548,9 @@ def find_client_log(settings):
     return None
 
 
-def _read_client_events(lines, pending_area, previous, client_pid, character_level, *, area_events=None):
+def _read_client_events(lines, pending_area, previous, client_pid, character_level, *, area_events=None,
+                        level_events=None):
+    """level_events: a list that gets (character name, level) of every level-up in these lines."""
     latest = None
     endgame_entered = False
     character_updated = False
@@ -570,6 +574,8 @@ def _read_client_events(lines, pending_area, previous, client_pid, character_lev
                 if 1 <= level <= 100:
                     character_level = level
                     character_updated = True
+                    if level_events is not None:
+                        level_events.append((level_up[1], level))
                 continue
         generated = AREA_GENERATED.match(message)
         if generated:
@@ -634,6 +640,21 @@ def _set_watched_location(settings, **values):
         if any(LOCATION[key] != value for key, value in settings.items()):
             return False
         LOCATION.update(values)
+        return True
+
+
+def _announce_new_character(settings, level_events):
+    """A character reaching level 2 was made just now, the one clear sign of a new character in Client.txt. Count
+    it in LOCATION["new_character"] for the HUD's offer of a fresh checklist (tresto89, 20.12.2026). The watcher
+    hands only lines written while the Runbook runs, never the backlog read at its start."""
+    name = next((name for name, level in reversed(level_events or ()) if level == 2), "")
+    if not name:
+        return False
+    with LOCATION_LOCK:
+        if any(LOCATION[key] != value for key, value in settings.items()):
+            return False
+        serial = (LOCATION.get("new_character") or (0, ""))[0] + 1
+        LOCATION["new_character"] = (serial, name)
         return True
 
 
@@ -781,15 +802,18 @@ def _watch_client_log(stop):
                 complete, _, pending_line = (pending_line + appended).rpartition(b"\n")
                 lines = complete.decode("utf-8", errors="replace").splitlines()
                 area_events = None if is_new_log else []
+                level_events = None if is_new_log else []
                 try:
                     latest, pending_area, endgame_entered, client_pid, character_level, level_updated, \
                         session_changed = _read_client_events(lines, pending_area, previous, client_pid,
-                                                              character_level, area_events=area_events)
+                                                              character_level, area_events=area_events,
+                                                              level_events=level_events)
                 except Exception:
                     # A log line the parser does not know (a new game version) costs only these lines.
                     logging.exception("Gebietserkennung: %d Zeilen aus Client.txt übersprungen.", len(lines))
                     stop.wait(.7)
                     continue
+                _announce_new_character(settings, level_events)
                 level_values = {"character_level": character_level}
                 if not is_new_log and (level_updated or session_changed):
                     level_values["manual_level"] = None

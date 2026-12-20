@@ -34,27 +34,31 @@ STANDARD_VIEW_NAME = "Intelligent"
 # (art, glyph if the art is missing, title, text), each text per language: de with the German client's names,
 # hybrid and en with the English ones (rulebook § 3).
 NEWS_POINTS = (
+    # v.2.1 (20.12.2026), from the release notes of 2.1.
     (HUD_ICON_ART["market_currency"][0], "currency",
-     {"de": "Preis-Check", "en": "Price check"},
-     # Fabi, 19.12.2026: a copied item searches at once; the old point still asked for "Suche starten".
-     {"de": "Kopierst du ein Item, sucht der Preis-Check sofort. Groß oben steht der Preis, darunter, wie sicher er "
-            "ist und was ihn treibt.",
-      "en": "Copy an item and the price check searches at once. The price stands large at the top, below it how "
-            "sure it is and what drives it."}),
-    (HUD_ICON_ART["atlas_waystone"][0], "atlas_progression",
-     {"de": "Map-Seite mit Bildern", "en": "Map page with pictures"},
-     {"de": "Bilder aus dem Spiel: der Wegstein am Namen, das Ziel groß und kleine Bilder an Gründen und "
-            "Atlas-Zuständen.",
-      "hybrid": "Bilder aus dem Spiel: der Waystone am Namen, das Ziel groß und kleine Bilder an Gründen und "
-                "Atlas-Zuständen.",
-      "en": "Pictures from the game: the Waystone by its name, the goal in large and small pictures on reasons and "
-            "Atlas states."}),
+     {"de": "Preise wieder da", "en": "Prices are back"},
+     {"de": "Bei manchen PCs blieben Preise und Lexikon leer. Das Runbook bringt die nötigen Zertifikate jetzt "
+            "selbst mit. Neu: der Preis für einen ganzen Stapel, etwa ×10 oder ×300.",
+      "en": "On some PCs prices and the lexicon stayed empty. The Runbook now brings the certificates it needs. "
+            "New: the price of a whole stack, such as ×10 or ×300."}),
     ("topics/runbook-brand.png", "settings",
-     {"de": "Neues Aussehen", "en": "New look"},
-     {"de": "Grau mit Blau für deine Auswahl, runde Kacheln, größere Schrift und Bilder aus dem Spiel statt "
-            "einfacher Zeichen.",
-      "en": "Grey with blue for what you pick, round tiles, larger text and pictures from the game instead of plain "
-            "symbols."}),
+     {"de": "Optionen neu geordnet", "en": "Options rearranged"},
+     {"de": "Links „Im Spiel“ und „Runbook“, oben eine Suche, die direkt zur Einstellung springt. Unten rot "
+            "„Problem melden“: Es schickt uns dein Fehlerprotokoll, du bekommst einen Code.",
+      "en": "“In game” and “Runbook” on the left, a search on top that jumps right to the setting. Red at the "
+            "bottom, “Report a problem” sends us your error log and gives you a code."}),
+    (HUD_ICON_ART["market_expedition"][0], "currency",
+     {"de": "Runenbuch-Preise", "en": "Runeshape book prices"},
+     {"de": "Jede Zeile des Buchs mit Anzahl und Preis pro Stück, alle in einer Währung. Am Titel verschiebst du "
+            "das Fenster.",
+      "en": "Every row of the book with its count and price per piece, all in one currency. Drag the window by its "
+            "title."}),
+    (None, "checkbox",
+     {"de": "Haken bleiben", "en": "Ticks stay"},
+     {"de": "Deine Haken in Kampagne und Atlas bleiben nach einem Neustart. Bei einem neuen Charakter fragt das "
+            "HUD, ob du neu beginnst.",
+      "en": "Your ticks in the campaign and the Atlas stay after a restart. With a new character the HUD asks "
+            "whether you start over."}),
 )
 
 
@@ -693,6 +697,8 @@ class OnboardingMixin:
             self.welcome.focus_force()
             return
         if self.settings_open():
+            # The options open again on the page they showed (StandaloneOverlay.open_settings).
+            self.settings_resume_page = self.settings.current_page()
             self.settings.destroy()
             if on_done is None:
                 on_done = self.open_settings
@@ -1136,8 +1142,8 @@ class OnboardingMixin:
                 (tr("Kampagnenansichten", "Campaign views"), (
                     *campaign_rows,
                     ("settings", tr("Kampagnenansicht", "Campaign view"),
-                     tr("Unter Optionen → Spiel wählst du jederzeit zwischen Intelligent, Kompakt und Ausführlich.",
-                        "In Options → Gameplay, choose Intelligent, Compact, or Detailed at any time.")),
+                     tr("Unter Optionen → Kampagne wählst du jederzeit zwischen Intelligent, Kompakt und Ausführlich.",
+                        "In Options → Campaign, choose Intelligent, Compact, or Detailed at any time.")),
                 )),
                 (tr("Was steckt in den Reitern?", "What is in each tab?"), tabs),
                 (tr("Die Spielansicht bedienen", "Control the in-game view"), (
@@ -1156,7 +1162,7 @@ class OnboardingMixin:
                                             "Shows or hides the entire in-game view.")),
                     ("locked", shortcut(2), tr("Sperrt oder entsperrt die Spielansicht.",
                                                "Locks or unlocks the in-game view.")),
-                    ("settings", tr("Optionen → Tastenkürzel", "Options → Shortcuts"),
+                    ("settings", tr("Optionen → Alle Tasten", "Options → All keys"),
                      tr("Hier kannst du die Runbook-Tastenkürzel selbst belegen.",
                         "Assign your own Runbook shortcuts here.")),
                 )),

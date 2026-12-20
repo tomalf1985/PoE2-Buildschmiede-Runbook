@@ -24,7 +24,7 @@ from poe2_overlay_base import (
     OBJECTIVE_INSET, QUEST, ROLE_COLORS, ROUTE_STAGE_POLL_MS, SUCCESS, TRACKER_TOPICS, VERTICAL_SHELL_PADDING, area_clues,
     campaign_focus_xp_tip, campaign_layout_id, next_objective, quest_clues, reward_key, zone_key,
 )
-from poe2_overlay_controls import GuideSearchEntry, detail_action, detail_variant, round_corners
+from poe2_overlay_controls import GuideSearchEntry, detail_action, detail_variant, round_corners, watch
 from poe2_overlay_layout import VERTICAL_HUD_MIN_HEIGHT
 from poe2_overlay_theme_art import mix_color
 from poe2_r18_features import AREA_TERM_ALIASES, TERM_CATALOG, hub_kind, hud_check_id, item_spans
@@ -47,6 +47,25 @@ MAP_INDEX_GROUPS = (
 # The index builds the rows that fill the HUD at once and the rest in batches of this many once the page shows: all
 # 124 maps at once took half a second and more before the page appeared (Fabi, 19.12.2026: "lädt sehr langsam").
 MAP_INDEX_BATCH = 12
+
+
+def fold_card_body(body, closed):
+    """Hide or show the body of a section card in place. It goes back where it was packed, with its padding."""
+    if closed:
+        if body.winfo_manager() != "pack":
+            return
+        siblings = body.master.pack_slaves()
+        place = siblings.index(body) + 1
+        info = {key: value for key, value in body.pack_info().items() if key != "in"}
+        if place < len(siblings):
+            info["before"] = siblings[place]
+        body.fold_pack = info
+        body.pack_forget()
+    elif not body.winfo_manager() and getattr(body, "fold_pack", None) is not None:
+        before = body.fold_pack.get("before")
+        info = body.fold_pack if before is None or before.winfo_manager() == "pack" else {
+            key: value for key, value in body.fold_pack.items() if key != "before"}
+        body.pack(**info)
 
 
 class CampaignViewMixin:
@@ -236,7 +255,10 @@ class CampaignViewMixin:
         fold_completed = checklist_enabled and not book and self.app.prefs.get("checklist_fold_completed", True)
         show_completion = checklist_enabled and tracker_sections is None and (book or self.view_mode != "focus")
 
-        def toggle_section(ident, closed):
+        folds = {}  # section -> (button, body, closed) of the cards finish_sections made foldable
+
+        def toggle_section(ident):
+            button, body, closed = folds[ident]
             if ident == "Tipps" and town_id is not None:
                 self._remember_town_tips(town_id, not closed)
             elif closed:
@@ -245,7 +267,16 @@ class CampaignViewMixin:
             else:
                 self.review_sections.discard(ident)
                 self.folded_sections.add(ident)
-            self.update(self.app.state, force=True)
+            if not (body.winfo_exists() and button.winfo_exists()):
+                self.update(self.app.state, force=True)
+                return
+            # Only this card opens or closes: rebuilding the page took 140 ms and 49 new widgets per click (Qt
+            # prototype report, 19.12.2026). The page keeps its scroll position; its new height reaches the HUD
+            # through the <Configure> of route_rows (_refit_route).
+            folds[ident] = button, body, not closed
+            fold_card_body(body, not closed)
+            button.section_caret.show_fold(not closed)
+            self._schedule_targets()
 
         def route_message(value, *, heading=False, task=None, boss_ref=None, section_label=None, **options):
             nonlocal visible, current_heading
@@ -349,14 +380,15 @@ class CampaignViewMixin:
                     if hide_completed and complete and not self.review_completed:
                         getattr(body.master, "guide_shell", body.master).pack_forget()
                         continue
-                button.configure(text=title, command=lambda i=ident, c=closed: toggle_section(i, c))
+                folds[ident] = button, body, closed
+                button.configure(text=title, command=lambda i=ident: toggle_section(i))
                 button.section_caret.show_fold(closed)
                 if complete and show_completion:
                     button.section_status.configure(text="✓ Done" if language == "en" else "✓ Erledigt")
                     button.section_status.pack(side="right", before=button,
                                                padx=(self.layout.px(4), self.layout.px(3)))
                 if closed:
-                    body.pack_forget()
+                    fold_card_body(body, True)
             if hide_completed and (has_completed or self.review_completed):
                 labels = ("Erledigte ausblenden", "Hide completed") if self.review_completed else (
                     "Erledigte anzeigen", "Show completed")
@@ -1047,7 +1079,7 @@ class CampaignViewMixin:
             sync_hint()
             show()
 
-        query.trace_add("write", changed)
+        watch(field, query, changed)
         parent.map_index_field, parent.map_index_results = field, results
         show()
 

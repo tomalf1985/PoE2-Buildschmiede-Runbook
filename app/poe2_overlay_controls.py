@@ -2,12 +2,13 @@
 
 import logging
 import math
+from queue import Empty, SimpleQueue
 import re
+import threading
 import tkinter as tk
-from tkinter import ttk
+from tkinter import font as tkfont, ttk
 
 from poe2_build_import_interface_controls import photo, surface_grid, switch_grid
-from poe2_hud_icons import hud_icon
 from poe2_overlay_theme_art import mix_color
 from poe2_round_art import arrow_disc, as_font, corner, disc, draw_box, safe_inset, solid, split_pill
 
@@ -379,7 +380,9 @@ class RoundBar(tk.Canvas):
         self.pictures = []
         # A class tag, so callers that bind <Configure> to the bar itself do not replace the drawing.
         self.bindtags((str(self), "RoundBar", *self.bindtags()[1:]))
-        self.bind_class("RoundBar", "<Configure>", lambda event: event.widget._paint())
+        # Once per Tk: bind_class never frees the command it replaces, one more per bar otherwise.
+        if not self.bind_class("RoundBar", "<Configure>"):
+            self.bind_class("RoundBar", "<Configure>", lambda event: event.widget._paint())
 
     def set_colors(self, *, bg=None, fill=None, border=None):
         if bg is not None and bg != self.cget("bg"):
@@ -527,6 +530,107 @@ class SettingsSwitch(tk.Frame):
         for value, trace in self.traces:
             value.trace_remove("write", trace)
         super().destroy()
+
+
+def set_command(widget, command):
+    """configure(command=…) that frees the callback it replaces. Tk keeps every command a widget was given until the
+    widget goes: the long-lived Back button collected one per page, each holding on to its page."""
+    old = str(widget.cget("command"))
+    widget.configure(command=command)
+    if old and old in (widget._tclCommands or ()) and old != str(widget.cget("command")):
+        widget.deletecommand(old)
+
+
+def watch(owner, variable, callback):
+    """trace_add that ends with `owner`. Tcl holds a trace callback, and whatever it reaches, until the trace is
+    removed: one left on a variable keeps its whole page in memory (Dauertest 19.12.2026)."""
+    trace = variable.trace_add("write", callback)
+
+    def release(event):
+        if event.widget is owner:
+            try:
+                variable.trace_remove("write", trace)
+            except tk.TclError:
+                pass
+
+    owner.bind("<Destroy>", release, add="+")
+    return trace
+
+
+# Tk pictures, variables and fonts that a worker thread's garbage collection let go of: the Tk thread deletes them.
+_FREED = SimpleQueue()
+_TK_THREAD = None
+
+
+def _in_tk_thread():
+    return _TK_THREAD is None or threading.get_ident() == _TK_THREAD
+
+
+def _image_del(self, original=tk.Image.__del__):
+    if _in_tk_thread():
+        original(self)
+    elif self.name:
+        _FREED.put((self.tk.call, ("image", "delete", self.name)))
+        self.name = None
+
+
+def _unset_variable(app, name, commands):
+    if app.getboolean(app.call("info", "exists", name)):
+        app.globalunsetvar(name)
+    for command in commands:
+        app.deletecommand(command)
+
+
+def _variable_del(self, original=tk.Variable.__del__):
+    if _in_tk_thread():
+        original(self)
+    elif self._tk is not None:
+        _FREED.put((_unset_variable, (self._tk, self._name, tuple(self._tclCommands or ()))))
+        self._tclCommands = None
+
+
+def _font_del(self, original=tkfont.Font.__del__):
+    if _in_tk_thread():
+        original(self)
+    elif getattr(self, "delete_font", False):
+        _FREED.put((self._call, ("font", "delete", self.name)))
+        self.delete_font = False
+
+
+def defer_tk_finalizers(root, interval=500):
+    """Free Tk objects in the Tk thread, whichever thread the garbage collector runs in.
+
+    Tkinter's own __del__ calls Tcl. From another thread that call waits until the main loop has run it, so a
+    collection in the hotkey thread, while the main thread waited for that thread in HotkeyUpdates.apply, hung both
+    for good (reproduced in the VM, 20.12.2026). Here a finalizer outside the Tk thread only queues the name, and the
+    Tk thread deletes it within `interval` ms."""
+    global _TK_THREAD
+    if _TK_THREAD is None:
+        _TK_THREAD = threading.get_ident()
+        tk.Image.__del__, tk.Variable.__del__, tkfont.Font.__del__ = _image_del, _variable_del, _font_del
+
+    job = None
+
+    def drain():
+        nonlocal job
+        while True:
+            try:
+                call, args = _FREED.get_nowait()
+            except Empty:
+                break
+            try:
+                call(*args)
+            except Exception:  # deleted already, or its interpreter is gone; like tkinter's own Font.__del__
+                pass
+        job = root.after(interval, drain)
+
+    def stop(event):
+        # Tcl keeps a destroyed root's timers; without this one fired into a deleted command.
+        if event.widget is root:
+            root.after_cancel(job)
+
+    job = root.after(interval, drain)
+    root.bind("<Destroy>", stop, add="+")
 
 
 def round_corners(widget, radius, fill, ground, edge=None, lit=None, focus=None, corners=("nw", "ne", "se", "sw")):
@@ -739,277 +843,6 @@ class BrassSlider(tk.Canvas):
             self.create_rectangle(x-w, y-h, x+w, y+h, fill=handle, outline=outline)
             self.create_line(x, y-h+2, x, y+h-2, fill=outline)
 
-
-
-class SettingsSearch(tk.Frame):
-    """Search the current settings controls and reveal the selected result."""
-
-    def __init__(self, parent, pages, page_names, select_page, viewport, sheet, px, normalize, aliases):
-        super().__init__(parent)
-        self.pages, self.page_names = pages, page_names
-        self.page_actions = {}
-        self.select_page = select_page
-        self.viewport, self.sheet = viewport, sheet
-        self.px, self.normalize = px, normalize
-        self.aliases = {normalize(label): normalize(terms) for labels, terms in aliases for label in labels}
-        self.matches = []
-        self.on_ring = None
-        self.result_limit = 5
-        self.reveal_job = self.highlight_job = None
-        self.query = tk.StringVar(self)
-        self.field = tk.Frame(self)
-        self.field.pack(fill="x")
-        self.search_box = tk.Frame(self.field, bd=0, highlightthickness=1)
-        self.search_box.pack(fill="x")
-        self.search_box.columnconfigure(1, weight=1)
-        self.focus_color = self.search_box.cget("highlightcolor")
-        self.border_color = self.search_box.cget("highlightbackground")
-        self.icon = tk.Label(self.search_box, bd=0)
-        self.icon.grid(row=0, column=0, sticky="ns", padx=(px(8), px(6)))
-        self.entry = tk.Entry(self.search_box, width=1, textvariable=self.query)
-        self.entry.grid(row=0, column=1, sticky="nsew", ipady=px(4))
-        self.caption = tk.Label(self.search_box, anchor="w", padx=0, bd=0)
-        self.shortcut = tk.Label(self.search_box, padx=px(5), pady=px(1), bd=0)
-        self.shortcut.grid(row=0, column=2, padx=px(7))
-        for widget in (self.icon, self.caption, self.shortcut):
-            widget.bind("<Button-1>", self.focus_search)
-        self.entry.bind("<FocusIn>", self._sync_prompt)
-        self.entry.bind("<FocusOut>", self._sync_prompt)
-        self.result_panel = tk.Frame(self.field)
-        self.result_panel.columnconfigure(0, weight=1)
-        self.results = tk.Listbox(self.result_panel, height=1, activestyle="none", exportselection=False,
-                                  bd=0, highlightthickness=1)
-        self.results.grid(row=0, column=0, sticky="ew")
-        scroll = AutoHideScrollbar(self.result_panel, orient="vertical", command=self.results.yview,
-                                   style="Settings.Vertical.TScrollbar")
-        scroll.grid(row=0, column=1, sticky="ns")
-        self.results.configure(yscrollcommand=scroll.set)
-        self.results.bind("<ButtonRelease-1>", self._click_result)
-        bind_wheel(self.results, self._scroll_results)
-        self.outline = [tk.Frame(sheet, bd=0, highlightthickness=0) for _ in range(4)]
-        self.trace = self.query.trace_add("write", self.refresh)
-        for sequence, step in (("<Up>", -1), ("<Down>", 1)):
-            self.entry.bind(sequence, lambda event, step=step: self._move_selection(step))
-            self.results.bind(sequence, lambda event, step=step: self._move_selection(step))
-        for widget in (self.entry, self.results):
-            widget.bind("<Return>", self._choose)
-            widget.bind("<Escape>", self._dismiss_results)
-        parent.bind("<Control-f>", self.focus_search)
-
-    def focus_search(self, _event=None):
-        self.entry.focus_set()
-        self.entry.selection_range(0, "end")
-        return "break"
-
-    def limit_results(self, rows):
-        if rows != self.result_limit:
-            self.result_limit = rows
-            self.results.configure(height=min(rows, max(1, len(self.matches))))
-
-    def set_language(self, language):
-        self.english = language == "en"
-        self.caption.configure(text="Search settings" if self.english else "Optionen durchsuchen")
-        self.shortcut.configure(text="Ctrl+F" if self.english else "Strg+F")
-        self.refresh()
-
-    def _sync_prompt(self, _event=None):
-        focused = self.focus_get() is self.entry
-        if self.query.get() or focused:
-            self.caption.place_forget()
-        else:
-            self.caption.place(in_=self.entry, relwidth=1, relheight=1)
-            self.caption.lift()
-        color = self.focus_color if focused else self.border_color
-        # The frame counts as focused while its entry is: both ring colours follow the entry's focus.
-        self.search_box.configure(highlightbackground=color, highlightcolor=color)
-        if self.on_ring is not None:
-            self.on_ring(color)
-
-    def apply_theme(self, theme, family):
-        font = (family, -self.px(40 / 3))
-        muted = mix_color(theme.text, theme.field_color, 0.30)
-        self.focus_color, self.border_color = theme.accent, theme.edge
-        self.configure(bg=theme.panel)
-        self.field.configure(bg=theme.panel)
-        self.search_box.configure(bg=theme.field_color)
-        self.search_icon = hud_icon(self.icon, "lookup", self.px(15), muted)
-        self.icon.configure(image=self.search_icon, bg=theme.field_color)
-        self.caption.configure(bg=theme.field_color, fg=muted, font=font)
-        self.shortcut.configure(bg=theme.control, fg=muted, font=(family, -self.px(11), "bold"))
-        self.result_panel.configure(bg=theme.panel)
-        self.entry.configure(bg=theme.field_color, fg=theme.text, insertbackground=theme.text,
-                             relief="flat", bd=0, highlightthickness=0, font=font)
-        self.results.configure(bg=theme.control, fg=theme.text, selectbackground=theme.active,
-                               selectforeground=theme.accent, highlightbackground=theme.edge,
-                               highlightcolor=theme.accent, font=font)
-        for line in self.outline:
-            line.configure(bg=theme.accent)
-        self._sync_prompt()
-
-    @staticmethod
-    def _label(widget):
-        variable = widget.cget("textvariable")
-        # Entry key bindings invoke the search trace inside a Tcl procedure.
-        # Widget textvariables belong to the global scope, outside that procedure.
-        return str(widget.tk.globalgetvar(variable) if variable else widget.cget("text")).strip()
-
-    def _entries(self, parent, group=""):
-        widgets = [widget for widget in parent.winfo_children()
-                   if widget.winfo_manager() or isinstance(parent, FlowRow)]
-        for widget in widgets:
-            if isinstance(widget, SettingsSwitch):
-                yield self._label(widget.button), group, widget, widget, ()
-            elif isinstance(widget, (tk.Button, ttk.Button)):
-                yield self._label(widget), group, widget, widget, ()
-            elif isinstance(widget, tk.LabelFrame):
-                heading = self.nametowidget(str(widget.cget("labelwidget")))
-                title = self._label(heading)
-                yield from self._entries(widget, title)
-                yield title, "", heading, heading, ()
-            elif isinstance(widget, (ttk.Combobox, tk.Entry, BrassSlider)):
-                label = self._row_label(widget, widgets)
-                choices = widget.cget("values") if isinstance(widget, ttk.Combobox) else ()
-                if label is not None:
-                    yield self._label(label), group, label, widget, choices
-                elif group and isinstance(widget, ttk.Combobox):
-                    yield group, "", widget, widget, choices
-            elif isinstance(widget, tk.Frame):
-                yield from self._entries(widget, group)
-
-    @staticmethod
-    def _row_label(widget, siblings):
-        position = widget.grid_info()
-        if not position:
-            return None
-        row, column = int(position["row"]), int(position["column"])
-        labels = []
-        for sibling in siblings:
-            if isinstance(sibling, tk.Label):
-                other = sibling.grid_info()
-                if other and int(other["row"]) == row and int(other["column"]) < column:
-                    labels.append((int(other["column"]), sibling))
-        return max(labels, default=(0, None), key=lambda item: item[0])[1]
-
-    def refresh(self, *_):
-        self._sync_prompt()
-        query = self.normalize(self.query.get())
-        self.results.delete(0, "end")
-        self.matches = []
-        if not query:
-            self.result_panel.pack_forget()
-            return
-        matches = []
-        words = query.split()
-        seen = set()
-        for key, page in self.pages.items():
-            name = self.page_names[key][self.english]
-            entries = list(self._entries(page))
-            if action := self.page_actions.get(key):
-                entries.insert(0, (self._label(action), "", action, action, ()))
-            for title, group, label, target, choices in entries:
-                if not title:
-                    continue
-                entry = key, title, group
-                if entry in seen:
-                    continue
-                seen.add(entry)
-                normalized_title = self.normalize(title)
-                title_terms = f"{normalized_title} {self.aliases.get(normalized_title, '')}"
-                scope = self.normalize(" ".join((group, name, *choices)))
-                if not all(word in title_terms or word in scope for word in words):
-                    continue
-                rank = (0 if normalized_title == query else 1 if normalized_title.startswith(query)
-                        else 2 if all(word in title_terms for word in words) else 3)
-                matches.append((rank, f"{name} › {title}", key, label, target))
-        matches.sort(key=lambda item: item[0])
-        self.matches = [match[2:] for match in matches]
-        for _, summary, *_ in matches:
-            self.results.insert("end", summary)
-        if matches:
-            self.results.selection_set(0)
-        else:
-            self.results.insert("end", "No settings found" if self.english else "Keine passende Option")
-        self.results.configure(height=min(self.result_limit, max(1, len(matches))))
-        self.result_panel.pack(fill="x", pady=(self.px(4), 0))
-
-    def _move_selection(self, step):
-        if self.matches:
-            current = self.results.curselection()
-            index = min(len(self.matches) - 1, max(0, (current[0] if current else 0) + step))
-            self.results.selection_clear(0, "end")
-            self.results.selection_set(index)
-            self.results.see(index)
-        return "break"
-
-    def _click_result(self, event):
-        index = self.results.nearest(event.y)
-        box = self.results.bbox(index)
-        if box and box[1] <= event.y < box[1] + box[3]:
-            return self._choose(index=index)
-        return "break"
-
-    def _scroll_results(self, steps):
-        self.results.yview_scroll(steps, "units")
-        return "break"
-
-    def _dismiss_results(self, _event):
-        if self.query.get():
-            self.query.set("")
-            return "break"
-
-    def _choose(self, _event=None, *, index=None):
-        selected = self.results.curselection()
-        index = index if index is not None else (selected[0] if selected else 0)
-        if index < len(self.matches):
-            key, label, target = self.matches[index]
-            self.query.set("")
-            self.clear_highlight()
-            self.select_page(key)
-            self.reveal_job = self.after_idle(lambda: self._reveal(label, target))
-        return "break"
-
-    def _reveal(self, label, target):
-        self.reveal_job = None
-        self.update_idletasks()
-        if not target.winfo_viewable():
-            return
-        if target in self.page_actions.values():
-            target.focus_set()
-            return
-        sheet_x, sheet_y = self.sheet.winfo_rootx(), self.sheet.winfo_rooty()
-        pad = self.px(2)
-        left = min(label.winfo_rootx(), target.winfo_rootx()) - sheet_x - pad
-        top = min(label.winfo_rooty(), target.winfo_rooty()) - sheet_y - pad
-        right = max(widget.winfo_rootx() + widget.winfo_width() for widget in (label, target)) - sheet_x + pad
-        bottom = max(widget.winfo_rooty() + widget.winfo_height() for widget in (label, target)) - sheet_y + pad
-        region = self.viewport.bbox("all")
-        if region:
-            y = top - (self.viewport.winfo_height() - (bottom - top)) / 2
-            self.viewport.yview_moveto(y / max(1, region[3]))
-        width, height = right - left, bottom - top
-        for line, (x, y, w, h) in zip(self.outline, (
-                (left, top, width, pad), (left, bottom-pad, width, pad),
-                (left, top, pad, height), (right-pad, top, pad, height))):
-            line.place(x=x, y=y, width=w, height=h)
-            line.lift()
-        self.highlight_job = self.after(1750, self.clear_highlight)
-        self.entry.focus_set()
-
-    def clear_highlight(self):
-        if self.reveal_job is not None:
-            self.after_cancel(self.reveal_job)
-            self.reveal_job = None
-        if self.highlight_job is not None:
-            self.after_cancel(self.highlight_job)
-            self.highlight_job = None
-        for line in self.outline:
-            if line.winfo_exists():
-                line.place_forget()
-
-    def destroy(self):
-        self.clear_highlight()
-        self.query.trace_remove("write", self.trace)
-        super().destroy()
 
 
 class SearchCategories(tk.Frame):

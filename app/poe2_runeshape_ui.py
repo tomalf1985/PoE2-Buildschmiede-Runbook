@@ -1,22 +1,34 @@
 """The Runeshape book's hotkey: prices beside the open book.
 
-With the book open, the hotkey reads the game picture (poe2_runeshape). Each reward row it recognises gets a chip
-beside the book at the row's height, on the book's fixed grid of rows: currency its market price, a Kalguuran gem its price from GGG's Trade
-(poe2_runeshape.GemPrices, one search per gem and level, kept an hour); a click on a gem opens the price check with its
-listings. The grid is kept per game window: a reading elsewhere (a picture taken while the book still slid open) is
-checked against a second picture before its prices show. Where no book is read (the game not in front, no book on
-screen) a short note at the mouse says so and goes by itself. On Linux, without text
-recognition, the same key opens the overview instead: the book's currency by value and its gems, each a Trade search
-away.
+With the book open, the hotkey reads the game picture (poe2_runeshape). Beside the book stands one column of prices
+(variant C of the draft, Fabi 20.12.2026): from the book's first row on, each of its rows gets a row of the column at
+its height, on the book's fixed grid of rows. The count as the book writes it stands before the price of one piece
+("3× 1,2"), all prices in one currency: currency its market price, a Kalguuran gem its price from GGG's Trade
+(poe2_runeshape.GemPrices, one search per gem and level, kept an hour; a click on a gem opens the price check with
+its listings), a row the Runbook cannot price a dash. Writing and pictures keep the size of a full book's column, only
+the rows follow the book's. The grid is kept per game window: a reading elsewhere (a picture taken while the book
+still slid open) is checked against a second picture before its prices show. The column moves by its title; where
+the player put it is kept as a shift from its place at the book's edge, a double click on the title takes it back.
+
+A picture without the book is followed by a few more for about a second (the book still opening, an older picture of
+the game); a reading that takes longer shows a note that it runs. Where no book is read (the game not in front, its
+picture empty, no book on screen) a short note at the mouse says why and goes by itself, and overlay_fehler.txt gets
+one line with what the Runbook saw. On Linux, without text recognition, the same key opens the overview instead: the
+book's currency by value and its gems, each a Trade search away.
+
+The key may be the Runbook key, shared with "Item prüfen" (runbook_key): in game the item under the mouse is copied
+while the book is read. A copied item wins and this press's reading stops; without one the reading goes on, and its
+notes wait for that answer.
 """
 
 from __future__ import annotations
 
-from dataclasses import replace
 import logging
 import queue
+import re
 from statistics import median
 from threading import Thread
+import time
 import tkinter as tk
 from tkinter import font as tkfont
 from types import SimpleNamespace
@@ -24,13 +36,14 @@ from types import SimpleNamespace
 from poe2_build_art import build_icon
 from poe2_build_import_interface_controls import PlanLooks, Pill, RoundCard
 from poe2_build_import_interface_workspace import plan_palette
-from poe2_hotkeys import RUNESHAPE_ACTION, display_hotkey
+from poe2_hotkeys import ITEM_CHECK_ACTION, ITEM_COPY_WAIT, RUNESHAPE_ACTION, display_hotkey, shared_runbook_key
 from poe2_market import market_exchange_rates, market_unit_art
 from poe2_overlay_base import SUCCESS, TRANSPARENT
 from poe2_overlay_theme_art import mix_color
 from poe2_price_summary import price_text
-from poe2_runeshape import (BOOK_CLOSED_SHARE, BookLine, GemPrices, book_area, book_grid, book_overview,
-                            changed_share, gem_item_text, read_book, reward_quote)
+from poe2_runeshape import (BOOK_CLOSED_SHARE, BookLine, BookReward, GemPrices, best_row, book_area, book_grid,
+                            book_overview, book_pitch, changed_share, column_lines, column_price, column_sizes,
+                            column_unit, gem_item_text, read_book, reward_quote, size_pitch)
 
 
 # How often the window looks for the OCR's result, and for prices that still load (ms, times). The reading takes a few
@@ -43,6 +56,22 @@ PRICE_TRIES = 20
 GEM_TRIES = 400
 # How long the note "Runenbuch nicht erkannt" stays (ms).
 HINT_MS = 6000
+# A press that finds no book reads new pictures of the game before it says so, RETRY_MS apart, at most RETRY_PICTURES
+# in all and none started later than RETRY_SECONDS after the press: right after the book opens its rows are not on
+# the picture yet, and Windows may hand an older one (users in the chat, 19.12.2026: Alt+R did nothing, or only at the
+# second or third try). A reading that has no answer after PROGRESS_MS shows a note that it runs.
+RETRY_MS = 120
+RETRY_PICTURES = 4
+RETRY_SECONDS = .8
+PROGRESS_MS = 600
+# The note stays at most this long (ms): the first reading after the start may take several seconds.
+PROGRESS_LASTS = 25000
+# The Runbook key's copy answers within a second, or ITEM_COPY_WAIT longer while the keys are held or the copy is tried
+# again. A copy that never answers (another key's copy took its place) counts as nothing copied after this long (ms).
+COPY_ANSWER_MS = round((1 + ITEM_COPY_WAIT) * 1000) + 500
+# Why a press showed no prices, in the log (overlay_fehler.txt), so users can send it.
+MISSED = {"no_game": "Spiel nicht im Vordergrund", "blank": "Spielbild leer", "not_found": "kein Buch im Bild",
+          "error": "Texterkennung fehlgeschlagen"}
 # How often the book's picture in the game is compared with the one read (ms), and how many looks in a row must find
 # it changed before the prices close (Fabi, 18.12.2026: they should go with the book).
 WATCH_POLL = 600
@@ -50,33 +79,44 @@ WATCH_CLOSED = 2
 # The most valuable row reads green, as on the draft page.
 BEST = SUCCESS
 # Colour direction B (Fabi, 18.12.2026): grey ground, round cards without a frame, buttons in the theme's blue,
-# white headings, larger pictures and writing.
-WIDTH = 250
+# white headings, larger pictures and writing. The book's column takes its sizes from the book (column_sizes).
 # Wide enough for the longest gem name at 11 pt in each of the two columns.
 OVERVIEW_WIDTH = 580
 PRICE_ICON = 26
 ITEM_ICON = 30
-
-
-def stack_quote(quote, count):
-    """The price of `count` pieces, in every unit the quote has; None stays None."""
-    if quote is None:
-        return None
-    return replace(quote, value=quote.value * count, values=tuple((unit, value * count) for unit, value in quote.values))
+# Where the player moved the book's column (Fabi, 20.12.2026): [right, down] in pixels from its place at the book's
+# edge, so it stands right again at the next book wherever that is.
+SHIFT_PREF = "runeshape_column_shift"
 
 
 def _text(app, german, english):
     return english if app.language == "en" else german
 
 
+def _pictures(reasons):
+    """'3× kein Buch im Bild, 1× Spielbild leer': what the pictures of a press showed, for the log."""
+    counts = {}
+    for reason in reasons:
+        counts[reason] = counts.get(reason, 0) + 1
+    return ", ".join(f"{count}× {MISSED[reason]}" for reason, count in counts.items())
+
+
 class RuneshapeReader:
-    """What the hotkey does: one reading of the book per press, then its prices beside it or a note why not."""
+    """What the hotkey does: the book's prices beside it, or a note why not."""
 
     def __init__(self, app):
         self.app = app
         self.window = None
         self.reading = False
         self.poll_job = None
+        # The press being answered: its pictures so far and what they showed; the next picture's job; the note that
+        # the reading runs, and its job; a press while the book is read; whether a reading ever answered.
+        self.attempt = None
+        self.retry_job = None
+        self.progress = None
+        self.progress_job = None
+        self.again = False
+        self.answered = False
         # The book's grid of rows per game window (poe2_runeshape.BookGrid), once two pictures agreed on it; the
         # second look in the background after the first book; the press a look belongs to.
         self.places = {}
@@ -95,11 +135,95 @@ class RuneshapeReader:
         # While that scan runs the book is read too; what it found shows once the scan found no tab.
         self.book_held = False
         self.book_pending = None
+        # The Runbook key's press (runbook_key) while it is this reading's: its item copy's answer (item None while
+        # there is none yet). Until then a note waits (held_note, progress_held): over an item none shows.
+        self.shared = None
+        self.held_note = None
+        self.progress_held = False
 
-    def press(self, stash=True):
+    def runbook_key(self, check):
+        """The Runbook key: "Item prüfen" on this key too (poe2_hotkeys.RUNBOOK_KEY_ACTIONS), pressed in game. The
+        book, the Well of Souls or the stash tab is read while the game copies the item under the mouse: check(on_item)
+        (the overlay's check_hovered_item) hands on_item the copied text, or nothing. Neither waits for the other (Fabi,
+        20.12.2026: the book must not come a second later).
+
+        A copied item wins: this press's reading stops (cancel) and the price check opens with the item. At the Well
+        of Souls nothing stops: the item opens the well's helper, the reading fills its offers. Without an item (or
+        with a copied text that is none, no "Rarity:" in it) no empty "Item prüfen" opens; the reading goes on and its
+        notes, held until then, show."""
+        from poe2_build_items import RARITY_HEADER
+
+        shared = SimpleNamespace(item=None)
+
+        def on_item(item_text=None):
+            if shared.item is not None:
+                return
+            if not item_text or not RARITY_HEADER.search(item_text):
+                self._nothing_copied(shared)
+                return
+            shared.item = True
+            # At the Well of Souls the press does not take `shared` (press): nothing stops there.
+            if shared is self.shared:
+                self.cancel()
+            guide = getattr(self.app, "current", None)
+            if guide is not None and not getattr(self.app, "closed", False):
+                guide._open_market_item_check(item_text)
+
+        # The copy first: the game copies as soon as the keys are let go, the pictures below take a moment.
+        check(on_item)
+        if shared.item is not True:
+            self.press(shared=shared)
+        if shared.item is None:
+            self.app.root.after(COPY_ANSWER_MS, on_item)
+
+    def _nothing_copied(self, shared):
+        """The Runbook key copied no item: the reading is the press's alone, the notes it held show."""
+        shared.item = False
+        if shared is not self.shared:
+            return
+        progress, self.progress_held = self.progress_held, False
+        if progress and (self.reading or self.retry_job is not None):
+            self._show_progress()
+        held, self.held_note = self.held_note, None
+        if held is not None and not getattr(self.app, "closed", False):
+            held()
+
+    def _item_open(self):
+        """The Runbook key's item copy has no answer yet."""
+        return self.shared is not None and self.shared.item is None
+
+    def _note(self, show):
+        """Shows a note (on Linux the overview) now, or, while the Runbook key's copy has no answer, once it copied
+        nothing: over an item the price check opens instead, no note flashes before it."""
+        if self._item_open():
+            self.held_note = show
+        else:
+            show()
+
+    def cancel(self):
+        """Stops this press as if it had not run: the item of the Runbook key won. Its jobs, note and window go, the
+        stash scan stops; a picture still read in its thread shows nothing (its generation is gone). The next press
+        starts afresh."""
+        self.generation += 1
+        root = self.app.root
+        for name in ("poll_job", "retry_job", "confirm_job"):
+            job = getattr(self, name)
+            if job is not None:
+                root.after_cancel(job)
+                setattr(self, name, None)
+        self._stop_progress()
+        self.reading, self.attempt, self.again = False, None, False
+        self.book_held, self.book_pending = False, None
+        self.shared, self.held_note = None, None
+        if self.stash is not None:
+            self.stash.stop()
+        self.close()
+
+    def press(self, stash=True, shared=None):
+        """One press of the key. shared: the Runbook key's press (runbook_key), whose item copy runs beside it."""
         app = self.app
         guide = getattr(app, "current", None)
-        if guide is None or self.reading:
+        if guide is None:
             return
         from poe2_item_actions_ui import at_the_well
 
@@ -110,10 +234,18 @@ class RuneshapeReader:
                 self.well = WellReader(app)
             self.well.press()
             return
+        if self.reading or self.retry_job is not None:
+            # Pressed again while the book is read: that reading goes on, and where it finds no book the next picture
+            # is read at once. The note shows the key was heard.
+            self.shared = shared
+            self.again = True
+            self._show_progress()
+            return
         # A second look of an earlier press no longer counts.
         self.generation += 1
         self._stop_confirm()
         self.book_held, self.book_pending = False, None
+        self.shared, self.held_note, self.progress_held = shared, None, False
         if stash:
             if self.stash is None:
                 from poe2_stash_value_ui import StashScanner
@@ -127,19 +259,117 @@ class RuneshapeReader:
         self.close()
         native = getattr(app, "native", None)
         if not (native and getattr(native, "runeshape_reading", False)):
-            self.show_overview("linux")
+            self._note(lambda: self.show_overview("linux"))
             return
+        self.attempt = SimpleNamespace(started=time.monotonic(), pictures=0, reasons=[], lines=None, view=None)
+        self.again = False
+        self.progress_job = app.root.after(PROGRESS_MS, self._progress_due)
+        self._try()
+
+    def _try(self):
+        """Takes a picture of the game and reads it; without a picture tries again a moment later."""
+        self.retry_job = None
+        if self._stash_shown():
+            self._stop_progress()
+            return
+        attempt, native = self.attempt, self.app.native
+        attempt.pictures += 1
+        find = getattr(native, "game_book_view", native.game_panel_view)
         try:
-            view = self.view = native.game_panel_view()
+            view = self.view = find()
         except OSError:
             logging.exception("Runenbuch: Spielfenster nicht gefunden.")
-            view = None
+            view = self.view = None
+        attempt.view = view or attempt.view
         capture = self._capture()
         if capture is None:
-            logging.info("Runenbuch nicht gelesen: %s.", "kein Bild vom Spiel" if view else "Spiel nicht im Vordergrund")
-            self._outcome(lambda: self.show_hint("no_game"))
+            self._missed("no_game" if view is None else "blank")
             return
         self._read(capture, self._first_reading)
+
+    def _missed(self, reason, lines=None):
+        """A picture without the book: the next one, or, once the press has used its pictures, a note why not."""
+        attempt = self.attempt
+        attempt.reasons.append(reason)
+        if lines:
+            attempt.lines = lines
+        again, self.again = self.again, False
+        late = time.monotonic() - attempt.started >= RETRY_SECONDS
+        if reason != "error" and (again or attempt.pictures < RETRY_PICTURES and not late):
+            # Without a picture nothing is read: the next look waits longer, over the whole time, for a game that is
+            # back in front.
+            delay = 1 if again else RETRY_MS if reason == "not_found" else 2 * RETRY_MS
+            self.retry_job = self.app.root.after(delay, self._try)
+            return
+        self._diagnose(reason)
+        program = self._front_program() if reason == "no_game" else None
+        busy = self._key_busy()
+        self._outcome(lambda: self._note(lambda: self.show_hint(reason, program=program, busy=busy)))
+
+    def _front_program(self):
+        try:
+            return self.app.native.foreground_program()
+        except (AttributeError, OSError):
+            return None
+
+    def _key_busy(self):
+        """Whether another program uses the key too: the native layer then polls it (busy_hotkeys). The Runbook key
+        is there as "Item prüfen"."""
+        busy = getattr(self.app.native, "busy_hotkeys", ())
+        return RUNESHAPE_ACTION in busy or (ITEM_CHECK_ACTION in busy
+                                            and shared_runbook_key(getattr(self.app, "keys", None) or {}))
+
+    def _diagnose(self, reason):
+        """One line per press without prices in overlay_fehler.txt: why, and what the Runbook saw."""
+        attempt = self.attempt
+        view = attempt.view
+        window = f"{view[3]}×{view[4]} bei {view[1]},{view[2]}" if view else "nicht gefunden"
+        busy = self._key_busy()
+        lines = attempt.lines or ()
+        seen = " | ".join(str(line[0])[:40] for line in lines[:4])
+        key = display_hotkey(getattr(self.app, "keys", {}).get(RUNESHAPE_ACTION, "") or "Alt+R", False)
+        if self.shared is not None:
+            key += " (Runbook-Taste)"
+        logging.info("Runenbuch: %s ohne Preise – %s; %d Bilder in %d ms (%s); Spielfenster %s; vorn %s; Taste %s; "
+                     "Texterkennung %s; %d Textzeilen: %s.", key, MISSED[reason], attempt.pictures,
+                     (time.monotonic() - attempt.started) * 1000, _pictures(attempt.reasons), window,
+                     self._front_program() or "unbekannt", "auch von einem anderen Programm belegt" if busy else "frei",
+                     "bereit" if self.answered else "noch nie gelesen", len(lines), seen or "–")
+
+    def _stash_shown(self):
+        """The stash scan of this press found a tab: the press is its, the book's reading ends."""
+        window = self.stash.window if self.book_held and self.stash is not None else None
+        return window is not None and window.winfo_exists()
+
+    def _progress_due(self):
+        self.progress_job = None
+        self._show_progress()
+
+    def _show_progress(self):
+        """The note that the book is read, at the mouse; it goes with the prices or the note why not."""
+        if self.progress_job is not None:
+            # Shown early, for a press while the book is read: the job would show it again later, over the prices.
+            self.app.root.after_cancel(self.progress_job)
+            self.progress_job = None
+        if self.progress is not None and self.progress.winfo_exists() or self._stash_shown():
+            return
+        if self._item_open():
+            self.progress_held = True
+            return
+        self.close()
+        self.window = self.progress = BookHint(self.app, "reading", self, first=not self.answered).window
+
+    def _stop_progress(self):
+        self.progress_held = False
+        if self.progress_job is not None:
+            self.app.root.after_cancel(self.progress_job)
+            self.progress_job = None
+        if self.progress is not None:
+            if self.progress.winfo_exists():
+                self.progress.destroy()
+            if self.window is self.progress:
+                self.window = None
+            self.progress = None
 
     def _capture(self):
         """A picture of the game for the book's reading; None without one."""
@@ -178,16 +408,18 @@ class RuneshapeReader:
             result.put((lines, rewards))
 
         Thread(target=work, name="runeshape-ocr", daemon=True).start()
-        self._poll_later(result, done, second)
+        self._poll_later(result, done, second, self.generation)
 
-    def _poll_later(self, result, done, second):
-        job = self.app.root.after(READ_POLL, lambda: self._poll(result, done, second))
+    def _poll_later(self, result, done, second, generation=None):
+        job = self.app.root.after(READ_POLL, lambda: self._poll(result, done, second, generation))
         if second:
             self.confirm_job = job
         else:
             self.poll_job = job
 
-    def _poll(self, result, done, second=False):
+    def _poll(self, result, done, second=False, generation=None):
+        if generation is not None and generation != self.generation:
+            return  # the press was stopped meanwhile (cancel): its picture shows nothing
         if second:
             self.confirm_job = None
         else:
@@ -195,22 +427,26 @@ class RuneshapeReader:
         try:
             lines, rewards = result.get_nowait()
         except queue.Empty:
-            self._poll_later(result, done, second)
+            self._poll_later(result, done, second, generation)
             return
         if not second:
             self.reading = False
+        if lines is not None:
+            self.answered = True
         if not getattr(self.app, "closed", False):
             done(lines, rewards)
 
     def _first_reading(self, lines, rewards):
-        if not rewards:
-            if lines is not None:
-                # What the text recognition saw, so a book it missed can be looked into (overlay_fehler.txt).
-                seen = " | ".join(str(line[0])[:40] for line in lines[:4])
-                logging.info("Runenbuch nicht erkannt: %d Textzeilen, keine Belohnung darunter (%s).", len(lines),
-                             seen)
-            self._outcome(lambda: self.show_hint("error" if lines is None else "not_found"))
+        if self._stash_shown():
+            self._stop_progress()
             return
+        if not rewards:
+            self._missed("error" if lines is None else "not_found", lines)
+            return
+        attempt = self.attempt
+        if attempt is not None and attempt.pictures > 1:
+            logging.info("Runenbuch: Buch im %d. Bild erkannt nach %d ms (davor %s).", attempt.pictures,
+                         (time.monotonic() - attempt.started) * 1000, _pictures(attempt.reasons))
         grid = book_grid(rewards)
         known = self.places.get(self._place())
         if grid is None or known is not None and known.matches(grid):
@@ -277,6 +513,7 @@ class RuneshapeReader:
 
     def _outcome(self, show):
         """Shows what the book reading found: now, or while the stash scan runs once it found no tab."""
+        self._stop_progress()
         if self.book_held:
             self.book_pending = show
         else:
@@ -298,21 +535,44 @@ class RuneshapeReader:
         self.close()
         self.window = BookOverview(self.app, reason, self).window
 
-    def show_hint(self, reason):
-        """No book read: a short note at the mouse; the prices of an earlier reading are gone already."""
+    def show_hint(self, reason, *, program=None, busy=False):
+        """No book read: a short note at the mouse; the prices of an earlier reading are gone already. After the
+        Runbook key it names the item check too."""
         self.close()
-        self.window = BookHint(self.app, reason, self).window
+        self.window = BookHint(self.app, reason, self, program=program, busy=busy,
+                               shared=self.shared is not None).window
 
     def gem_prices(self):
         if self.gems is None:
             self.gems = GemPrices()
         return self.gems
 
+    def column_shift(self):
+        """(right, down) in pixels: where the player moved the book's column from its place at the book's edge."""
+        prefs = getattr(self.app, "prefs", None)
+        shift = prefs.get(SHIFT_PREF) if isinstance(prefs, dict) else None
+        if (isinstance(shift, (list, tuple)) and len(shift) == 2
+                and all(isinstance(value, int) and not isinstance(value, bool) for value in shift)):
+            return tuple(shift)
+        return 0, 0
+
+    def keep_shift(self, shift):
+        """Keeps where the player moved the column, for this and every later book; (0, 0) back to the book's edge."""
+        shift = [int(shift[0]), int(shift[1])]
+        if shift == list(self.column_shift()):
+            return
+        save = getattr(self.app, "save_preferences", None)
+        if callable(save):
+            save(**{SHIFT_PREF: shift})
+        elif isinstance(getattr(self.app, "prefs", None), dict):
+            self.app.prefs[SHIFT_PREF] = shift
+
     def close(self):
         self._stop_watch()
         if self.window is not None and self.window.winfo_exists():
             self.window.destroy()
         self.window = None
+        self.progress = None
 
     def _watch_book(self, area):
         """Closes the prices once the book closes in the game: its picture there then changes almost entirely. A
@@ -363,15 +623,10 @@ class RuneshapeReader:
             self.confirm_job = None
 
     def stop(self):
-        if self.poll_job is not None:
-            self.app.root.after_cancel(self.poll_job)
-            self.poll_job = None
-        self._stop_confirm()
+        # As cancel, which leaves no reading behind that would hold the next press (`reading` stayed True here).
+        self.cancel()
         if self.well is not None:
             self.well.stop()
-        if self.stash is not None:
-            self.stash.stop()
-        self.close()
 
 
 class _PriceWindow:
@@ -396,7 +651,7 @@ class _PriceWindow:
         active = getattr(theme, "active", "") or theme.control
         # Gems as buttons in the theme's blue with white writing.
         colors.tones["rune-gem"] = (active, active, theme.text, mix_color(active, theme.text, .1))
-        family = tkfont.Font(root=window, font=guide.ui_font(10)).actual("family")
+        self.family = family = tkfont.Font(root=window, font=guide.ui_font(10)).actual("family")
         self.looks = PlanLooks.of(window, colors, family, max(1.0, self.px(100) / 100))
         window.configure(bg=colors.shell)
         self.body = tk.Frame(window, bg=colors.shell)
@@ -411,9 +666,13 @@ class _PriceWindow:
     def font(self, points, weight="normal"):
         return self.guide.ui_font(points, weight)
 
-    def label(self, parent, text, *, color=None, points=11, weight="normal", bg=None, **options):
+    def pixels(self, size, weight="normal"):
+        """The window's font `size` pixels high, for writing measured on the game's picture (the book's column)."""
+        return self.family, -max(1, int(size)), weight
+
+    def label(self, parent, text, *, color=None, points=11, weight="normal", bg=None, font=None, **options):
         return tk.Label(parent, text=text, bg=bg or parent.cget("bg"), fg=color or self.colors.text, bd=0,
-                        font=self.font(points, weight), **options)
+                        font=font or self.font(points, weight), **options)
 
     def card(self, parent, *, fill=None, padx=14, pady=10, radius=None):
         """A round card without a frame on the window's ground."""
@@ -443,13 +702,19 @@ class _PriceWindow:
             loading |= state.status == "loading"
         return snapshots, loading
 
-    def price(self, parent, quote, *, prefix="", color=None, points=13, weight="bold"):
-        """'1,5 ⬤' with the unit's icon; '…' without a quote."""
+    def price(self, parent, quote, *, prefix="", color=None, points=13, weight="bold", font=None, icon=None):
+        """'1,5 ⬤' with the unit's icon; '…' without a quote. font and icon (pixels) for the book's column."""
         quote = quote.priced_in() if quote else None
-        text = prefix + (price_text(quote.value, self.app.language) if quote else "…")
-        label = self.label(parent, text, color=color, points=points, weight=weight)
-        if quote and (art := build_icon(label, market_unit_art(quote.unit), self.px(PRICE_ICON))):
-            label.configure(image=art, compound="right", padx=self.px(3))
+        return self.amount(parent, (quote.value, quote.unit) if quote else None, prefix=prefix, color=color,
+                           points=points, weight=weight, font=font, icon=icon)
+
+    def amount(self, parent, priced, *, prefix="", color=None, points=13, weight="bold", font=None, icon=None):
+        """'1,5 ⬤': priced (value, currency) with the currency's icon; '…' without one."""
+        text = prefix + (price_text(priced[0], self.app.language) if priced else "…")
+        label = self.label(parent, text, color=color, points=points, weight=weight, font=font)
+        size = icon or self.px(PRICE_ICON)
+        if priced and (art := build_icon(label, market_unit_art(priced[1]), size)):
+            label.configure(image=art, compound="right", padx=self.px(3) if icon is None else max(2, round(size / 13)))
             label.image = art
         return label
 
@@ -518,49 +783,139 @@ class _PriceWindow:
 
 
 class BookPrices(_PriceWindow):
-    """A narrow column right of the book, a chip at the height of each row it recognised. With the book's grid
-    (poe2_runeshape.BookGrid) each chip stands on its row's place in it, a row the OCR read a little off included."""
+    """Variant C of the draft (Fabi, 20.12.2026): one column at the book's edge, the title on top, a row at the height
+    of each of the book's rows from the first on, fine lines between them, the most valuable row green. A row shows
+    the count as the book writes it and the price of one piece ("3× 1,2" beside "3x Orb of Alchemy"), all in the
+    column's currency (poe2_runeshape.column_unit), one picture of it down the column; a row the Runbook cannot price
+    a quiet dash. No item's picture and no "für 3": a row with pictures of two currencies confused.
+
+    With the book's grid (poe2_runeshape.BookGrid) each row stands on its row's place in it, a row the OCR read a
+    little off included, one it missed between two read gets a dash. Writing and pictures take their sizes from the
+    book's writing (poe2_runeshape.size_pitch): on a smaller screen the column is smaller too, at two tall rows of the
+    book no larger than at a full book. The title moves the column (it stays on its monitor); a double click on it
+    takes the column back to the book's edge."""
 
     def __init__(self, app, rewards, reader, grid=None):
         super().__init__(app, reader)
-        self.rewards = rewards
-        self.centres = [grid.slot(y + height / 2) if grid else y + height / 2
-                        for _, y, _, height in (reward.line.box for reward in rewards)]
-        # Windows: the colour key leaves only the chips over the game; elsewhere they sit on a grey column.
+        boxes = [reward.line.box for reward in rewards]
+        centres = [grid.slot(y + height / 2) if grid else y + height / 2 for _, y, _, height in boxes]
+        # Every row of the book gets its row, one the OCR missed between two read a dash too.
+        rows = sorted(zip(centres, rewards), key=lambda row: row[0])
+        if grid is not None and rows:
+            places = {round((centre - grid.origin) / grid.pitch) for centre in centres}
+            rows += [(grid.origin + place * grid.pitch, BookReward("other", ""))
+                     for place in range(min(places), max(places)) if place not in places]
+            rows.sort(key=lambda row: row[0])
+        self.centres = [centre for centre, _ in rows]
+        self.rewards = [reward for _, reward in rows]
+        # The rows stand at the book's distance; writing and pictures as large as at a full book's (size_pitch).
+        self.pitch = book_pitch(rewards, grid)
+        self.sizes = sizes = column_sizes(size_pitch(rewards, grid))
+        # Windows: the colour key leaves only the column over the game; elsewhere it stands on the panel's grey.
         self.ground = TRANSPARENT if getattr(app, "color_key", False) else self.colors.shell
         self.window.configure(bg=self.ground)
         self.body.configure(bg=self.ground)
-        boxes = [reward.line.box for reward in rewards]
-        px = self.px
-        height = median(box[3] for box in boxes)
-        row_height = max(px(16), round(height))
-        right = round(grid.right) if grid else max(box[0] + box[2] for box in boxes)
-        top = round(min(self.centres) - height / 2)
-        bottom = round(max(self.centres) + height / 2)
-        # The title as a chip of its own: the window shows only its chips. No button beside it: a stray click there
-        # opened the overview in place of the prices (Fabi, 19.12.2026).
-        bar = self.card(self.body, padx=12, pady=5, radius=12)
-        bar.pack(anchor="w", pady=(0, px(4)))
-        self.label(bar.body, self.text("Runenbuch", "Runeshape book"), points=12, weight="bold").pack(side="left")
-        self.close_mark(bar.body).pack(side="right", padx=(px(14), 0))
-        self.window.update_idletasks()
-        heading = self.body.winfo_reqheight() + px(4)
-        self.rows = tk.Frame(self.body, bg=self.ground, height=bottom - top + px(24))
-        self.rows.pack(fill="both", expand=True)
+        self.fill = self.colors.card
+        self.line_color = mix_color(self.fill, self.colors.line, .5)
+        # The window: the title above the first row, a narrow foot under the last.
+        self.top = round(min(self.centres) - sizes.row / 2 - sizes.gap - sizes.head)
+        self.height = round(max(self.centres) + sizes.row / 2 + sizes.foot) - self.top
+        self.rows_height = self.height - sizes.head - sizes.foot
+        self.panel = RoundCard(self.body, self.looks, fill=self.fill, edge=self.fill, ground=self.ground,
+                               radius=sizes.radius, padx=0, pady=0)
+        self.panel.body.pack_forget()
+        self.panel.pack(fill="both", expand=True)
+        # The title in the column's head, no button beside it: a stray click there opened the overview in place of
+        # the prices (Fabi, 19.12.2026).
+        self.title = self.label(self.panel, self.text("Runenbuch", "Runeshape book"), bg=self.fill,
+                                font=self.pixels(sizes.title, "bold"))
+        self.title.place(x=sizes.inset + sizes.pad, y=round(sizes.head / 2), anchor="w")
+        close = self.label(self.panel, "✕", color=self.colors.muted, bg=self.fill, font=self.pixels(sizes.close),
+                           cursor="hand2")
+        close.bind("<Button-1>", lambda _: self.window.destroy())
+        close.place(relx=1, x=-(sizes.inset + sizes.pad), y=round(sizes.head / 2), anchor="e")
+        self.close = close
         self.layer = None
         self.shown = None
         self.asked = False
-        width = px(WIDTH)
-        # Beside the book's edge: the rows end a little inside it, its frame and scroll bar follow.
-        x, y = right + round(2.6 * row_height), top - heading
-        native = getattr(app, "native", None)
-        area = native.work_area(point=(right, top)) if native is not None else None
-        if area:
-            x = min(x, area[2] - width)
-            y = max(area[1], y)
-        self.origin = top
+        self.visible = False
+        self.width = sizes.width
+        # Beside the book's edge: the rows end a little inside it, its frame and scroll bar follow. Moved by the
+        # player, the column keeps that distance from there (RuneshapeReader.column_shift).
+        row_height = max(self.px(16), round(median(box[3] for box in boxes)))
+        right = round(grid.right) if grid else max(box[0] + box[2] for box in boxes)
+        self.wanted = right + round(2.6 * row_height), self.top
+        self.shift = reader.column_shift()
+        self.drag = None  # (pointer x, pointer y, window x, window y) while the title is dragged
+        for widget in (self.panel, self.title):
+            widget.bind("<ButtonPress-1>", self._drag_start, add="+")
+            widget.bind("<B1-Motion>", self._drag_move, add="+")
+            widget.bind("<ButtonRelease-1>", self._drag_end, add="+")
+            widget.bind("<Double-Button-1>", self._back_to_book, add="+")
+        self.title.configure(cursor="fleur")
         self.draw()
-        self.show(x, y, width, heading + bottom - top + px(24))
+        self.show(*self.place(), self.width, self.height)
+        self.visible = True
+
+    def place(self):
+        """(x, y) of the window: beside the book, moved as far as the player moved it, whole on the work area of its
+        monitor."""
+        x, y = self.wanted[0] + self.shift[0], self.wanted[1] + self.shift[1]
+        area = self._area((x, y))
+        if area is None:
+            return x, y
+        left, top, right, bottom = area
+        return max(left, min(x, right - self.width)), max(top, min(y, bottom - self.height))
+
+    def _area(self, point):
+        """(left, top, right, bottom) of the work area of the monitor at `point`; None without the native layer."""
+        native = getattr(self.app, "native", None)
+        if native is None or not hasattr(native, "work_area"):
+            return None
+        try:
+            return native.work_area(point=point) or None
+        except (OSError, tk.TclError):
+            return None
+
+    def origin(self):
+        """(x, y) of the window's top left corner, as last placed."""
+        found = re.search(r"\+(-?\d+)\+(-?\d+)$", self.window.geometry())
+        if found:
+            return int(found.group(1)), int(found.group(2))
+        return self.window.winfo_rootx(), self.window.winfo_rooty()
+
+    def _drag_start(self, event):
+        self.drag = (event.x_root, event.y_root, *self.origin())
+
+    def _drag_move(self, event):
+        """Moves the column with the mouse; it stays whole on the monitor under the mouse."""
+        if self.drag is None:
+            return
+        start_x, start_y, x, y = self.drag
+        x, y = x + event.x_root - start_x, y + event.y_root - start_y
+        if area := self._area((event.x_root, event.y_root)):
+            left, top, right, bottom = area
+            x, y = max(left, min(x, right - self.width)), max(top, min(y, bottom - self.height))
+        self.window.geometry(f"+{x}+{y}")
+
+    def _drag_end(self, _event):
+        """Keeps where the column stands now as its shift from the book's edge, for every later book."""
+        if self.drag is None:
+            return
+        start = self.drag[2:]
+        self.drag = None
+        x, y = self.origin()
+        if (x, y) != start:
+            self.shift = x - self.wanted[0], y - self.wanted[1]
+            self.reader.keep_shift(self.shift)
+
+    def _back_to_book(self, _event=None):
+        """A double click on the title: back to the book's edge, for later books too."""
+        self.drag = None
+        self.shift = (0, 0)
+        self.reader.keep_shift(self.shift)
+        x, y = self.place()
+        self.window.geometry(f"+{x}+{y}")
 
     def gem_states(self, snapshots):
         """{row: Trade price state} of the book's gems (poe2_runeshape.GemPrices); asks for them once per window, as
@@ -600,73 +955,121 @@ class BookPrices(_PriceWindow):
         snapshots, loading = self.snapshots(key[0] for reward in self.rewards if (key := reward.market_key()))
         quotes = {index: reward_quote(reward, snapshots) for index, reward in enumerate(self.rewards)}
         gems = self.gem_states(snapshots)
-        worth = {}
-        for index, reward in enumerate(self.rewards):
-            if reward.kind == "item" and quotes[index] is not None:
-                worth[index] = quotes[index].priced_in("Divine Orb").value * reward.count
-            elif (state := gems.get(index)) and state[0] == "ok":
-                worth[index] = state[2].priced_in("Divine Orb").value
-        best = max(worth, key=worth.get) if worth else None
+        best = best_row(self.rewards, quotes, gems)
         waiting = any(state is not None and state[0] == "wait" for state in gems.values())
         # A new look only where something changed, laid over the old one before it goes: no flicker.
         shown = (tuple(quotes.values()), tuple(gems.values()), best, loading)
         if shown != self.shown:
             self.shown = shown
-            layer = tk.Frame(self.rows, bg=self.ground)
-            layer.place(x=0, y=0, relwidth=1, relheight=1)
+            sizes = self.sizes
+            layer = tk.Frame(self.panel, bg=self.fill)
+            layer.place(x=sizes.inset, y=sizes.head, relwidth=1, width=-2 * sizes.inset, height=self.rows_height)
+            # Rows and lines in the layer's own heights: the window starts `top`, the layer `head` lower.
+            down = self.top + sizes.head
+            margin = sizes.line - sizes.inset
+            for line in column_lines(self.centres, self.pitch):
+                tk.Frame(layer, bg=self.line_color, height=1).place(x=margin, y=round(line - down), relwidth=1,
+                                                                    width=-2 * margin)
+            bodies = []
+            # One currency for the column; the count as the book writes it before each price, in a column of its own.
+            unit = column_unit(self.rewards, quotes, gems)
+            counts = {index: text for index, reward in enumerate(self.rewards) if (text := self.count_text(reward))}
+            measure = tkfont.Font(root=self.window, font=self.pixels(sizes.price))
+            count_width = max((measure.measure(text) for text in counts.values()), default=0)
             for index, reward in enumerate(self.rewards):
-                if reward.gem:
-                    chip = self.gem_chip(layer, reward, gems.get(index), index == best)
+                cell, body = self.cell(layer, index == best)
+                if counts:
+                    self.count_place(body, counts.get(index, ""), count_width)
+                if reward.kind == "other":
+                    # A row the Runbook cannot price: a quiet dash.
+                    self.label(body, "–", color=self.colors.muted, font=self.pixels(sizes.price)).pack(side="left")
+                elif reward.gem:
+                    self.gem_row(body, reward, gems.get(index), index == best, unit)
+                    self.clickable(cell, lambda reward=reward: self.check_gem(reward))
                 else:
-                    chip = self.currency_chip(layer, reward, quotes[index], index == best, loading)
-                # The window starts `heading` above the first row; the rows below the title, px(4) lower.
-                chip.place(x=0, y=round(self.centres[index]) - self.origin + self.px(4), anchor="w")
+                    self.currency_row(body, reward, quotes[index], index == best, loading, unit)
+                cell.place(x=0, y=round(self.centres[index] - down), relwidth=1, height=sizes.row, anchor="w")
+                bodies.append(body)
             if self.layer is not None:
                 self.layer.destroy()
             self.layer = layer
+            self.fit(bodies)
         online = getattr(self.app, "website_enabled", True) is True
         if loading and self.price_tries < PRICE_TRIES or waiting or gems and online and not self.asked:
             self.wait_for_prices(True, GEM_TRIES)
 
-    def currency_chip(self, parent, reward, quote, best, loading):
-        px, muted = self.px, self.colors.muted
-        # The most valuable row on a faint green card, its price green.
-        chip = self.card(parent, fill=mix_color(self.colors.card, BEST, .14) if best else None, padx=10, pady=4,
-                         radius=12)
-        if reward.kind == "verisium":
-            price = self.price(chip.body, quote, prefix=self.text("je Verisium ", "per Verisium "), color=muted,
-                               points=11, weight="normal")
-        else:
-            # A stack shows what all of it is worth, not one piece "× 3" (Fabi, 18.12.2026).
-            stack = reward.kind == "item" and reward.count > 1
-            price = self.price(chip.body, stack_quote(quote, reward.count) if stack else quote,
-                               color=BEST if best else None, points=14)
-        price.pack(side="left")
-        if reward.kind == "item" and reward.count > 1:
-            self.label(chip.body, self.text(f"für {reward.count}", f"for {reward.count}"), color=muted,
-                       points=11).pack(side="left", padx=(px(6), 0))
-        if quote is None and not loading:
-            price.configure(text=self.text("kein Marktpreis", "no market price"), fg=muted, font=self.font(11))
-        return chip
+    def fit(self, bodies):
+        """Widens the column to its widest row (a gem's "kein Angebot", a price of four digits); it never narrows,
+        so the column does not jump while prices come."""
+        sizes = self.sizes
+        self.window.update_idletasks()
+        rows = max((body.winfo_reqwidth() for body in bodies), default=0) + 2 * sizes.pad
+        head = self.title.winfo_reqwidth() + self.close.winfo_reqwidth() + 2 * sizes.pad + sizes.space
+        width = max(self.width, max(rows, head) + 2 * sizes.inset)
+        if width != self.width:
+            self.width = width
+            if self.visible:
+                x, y = self.place()
+                self.window.geometry(f"{width}x{self.height}+{x}+{y}")
 
-    def gem_chip(self, parent, reward, state, best):
-        """A gem's Trade price as a capsule like the currency's (Fabi, 19.12.2026: in place of the blue Trade button);
-        a click opens the price check with its listings."""
-        px, muted = self.px, self.colors.muted
-        chip = self.card(parent, fill=mix_color(self.colors.card, BEST, .14) if best else None, padx=10, pady=4,
-                         radius=12)
+    def cell(self, layer, best):
+        """A row of the column and the frame that holds its content, centred in it. The best row on a faint green
+        card with round corners, the others on the column's ground."""
+        sizes = self.sizes
+        if best:
+            fill = mix_color(self.fill, BEST, .14)
+            cell = RoundCard(layer, self.looks, fill=fill, edge=fill, ground=self.fill, radius=sizes.cell_radius,
+                             padx=0, pady=0)
+            body = cell.body
+            body.pack_forget()
+        else:
+            cell = tk.Frame(layer, bg=self.fill)
+            body = tk.Frame(cell, bg=self.fill)
+        body.place(x=sizes.pad, rely=.5, anchor="w", relwidth=1, width=-2 * sizes.pad)
+        return cell, body
+
+    def count_text(self, reward):
+        """What stands before a row's price: its count as the book writes it ("3×", "1×"), "je" before Verisium's
+        price of one piece; "" for a row the book writes without a count."""
+        if reward.kind == "verisium":
+            return self.text("je", "each")
+        return f"{reward.count}×" if reward.counted else ""
+
+    def count_place(self, body, text, width):
+        """The count before the price, right-aligned in a column of its own: the prices start in one line."""
+        sizes = self.sizes
+        holder = tk.Frame(body, bg=body.cget("bg"), width=width, height=sizes.price + 4)
+        holder.pack(side="left", padx=(0, sizes.space))
+        holder.pack_propagate(False)
+        if text:
+            self.label(holder, text, color=self.colors.muted, font=self.pixels(sizes.price)).pack(side="right")
+
+    def currency_row(self, body, reward, quote, best, loading, unit=None):
+        """One piece's price in the column's currency (Fabi, 20.12.2026: "3× 0,08" as the book writes "3x"); green
+        where the row is worth the most, Verisium muted (a pile's size varies, never the best row)."""
+        sizes, muted = self.sizes, self.colors.muted
+        small = self.pixels(sizes.small)
+        color = muted if reward.kind == "verisium" else BEST if best else None
+        weight = "normal" if reward.kind == "verisium" else "bold"
+        price = self.amount(body, column_price(reward, quote, unit), color=color, font=self.pixels(sizes.price, weight),
+                            icon=sizes.unit)
+        if quote is None and not loading:
+            price.configure(text=self.text("kein Marktpreis", "no market price"), fg=muted, font=small)
+        price.pack(side="left")
+
+    def gem_row(self, body, reward, state, best, unit=None):
+        """A gem's Trade price like the currency's (Fabi, 19.12.2026: in place of the blue Trade button); a click
+        opens the price check with its listings."""
+        sizes, muted = self.sizes, self.colors.muted
+        small = self.pixels(sizes.small)
         kind = state[0] if state else "off"
         if kind == "ok":
-            self.price(chip.body, state[2], color=BEST if best else None, points=14).pack(side="left")
-            self.label(chip.body, "Trade", color=muted, points=10).pack(side="left", padx=(px(6), 0))
-        elif kind == "wait":
-            self.label(chip.body, "Trade …", color=muted, points=11).pack(side="left")
-        elif kind == "none":
-            self.label(chip.body, self.text("kein Angebot", "no listings"), color=muted, points=11).pack(side="left")
-        else:
-            self.label(chip.body, "Trade ›", color=muted, points=11).pack(side="left")
-        self.clickable(chip, lambda: self.check_gem(reward))
-        return chip
+            self.amount(body, column_price(reward, state[2], unit), color=BEST if best else None,
+                        font=self.pixels(sizes.price, "bold"), icon=sizes.unit).pack(side="left")
+            self.label(body, "Trade", color=muted, font=small).pack(side="right", padx=(sizes.space, 0))
+            return
+        text = {"wait": "Trade …", "none": self.text("kein Angebot", "no listings")}.get(kind, "Trade ›")
+        self.label(body, text, color=muted, font=small).pack(side="left")
 
     def redraw(self):
         super().redraw()
@@ -675,33 +1078,59 @@ class BookPrices(_PriceWindow):
 
 
 class BookHint(_PriceWindow):
-    """No book read: a short note at the mouse in place of the prices. Clicks go through it to the game, it goes by
-    itself after HINT_MS or with Escape. It never reads the game again on its own: one look per press of the key."""
+    """A short note at the mouse in place of the prices: why no book was read, or, while a reading takes longer, that
+    it runs. Clicks go through it to the game, it goes by itself after HINT_MS or with Escape."""
 
     NOTES = {
         "not_found": (("Runenbuch nicht erkannt", "Buch offen lassen und {key} nochmal drücken."),
                       ("Runeshape book not found", "Keep the book open and press {key} again.")),
-        "no_game": (("Runenbuch nicht erkannt", "Das Spiel war nicht im Vordergrund. Buch öffnen und {key} im Spiel "
-                     "drücken."),
-                    ("Runeshape book not found", "The game was not in front. Open the book and press {key} in game.")),
+        "no_game": (("Runenbuch nicht erkannt", "Das Spiel war nicht im Vordergrund{program}. Buch öffnen und {key} "
+                     "im Spiel drücken."),
+                    ("Runeshape book not found", "The game was not in front{program}. Open the book and press {key} "
+                     "in game.")),
+        "blank": (("Runenbuch nicht gelesen", "Das Spielbild war leer, wie im exklusiven Vollbild. Im Spiel Fenster "
+                   "oder randloses Fenster wählen und {key} nochmal drücken."),
+                  ("Runeshape book not read", "The game's picture was empty, as in exclusive fullscreen. Choose "
+                   "windowed or borderless in the game and press {key} again.")),
         "error": (("Runenbuch nicht gelesen", "Die Texterkennung ist fehlgeschlagen. {key} nochmal drücken."),
                   ("Runeshape book not read", "Text recognition failed. Press {key} again.")),
+        "reading": (("Runenbuch wird gelesen …", ""), ("Reading the Runeshape book …", "")),
     }
+    # The Runbook key ("Item prüfen" on this key too) found neither an item under the mouse nor a book.
+    SHARED = (("Kein Item und kein Runenbuch erkannt", "Maus über ein Item für den Preis-Check, oder Runenbuch, "
+               "Brunnen bzw. Truhe öffnen und {key} nochmal drücken."),
+              ("No item or Runeshape book found", "Point at an item for the price check, or open the Runeshape book, "
+               "the Well of Souls or the stash and press {key} again."))
+    FIRST = ("Das erste Lesen nach dem Start dauert ein paar Sekunden.",
+             "The first reading after the start takes a few seconds.")
+    PROGRAM = (", sondern {program}", ", {program} was")
+    BUSY = ("{key} nutzt auch ein anderes Programm, etwa ein Grafik-Overlay. In den Optionen unter Handeln & Preise "
+            "eine andere Taste wählen.",
+            "Another program uses {key} too, such as a graphics overlay. Choose another key in the options under "
+            "Trade & prices.")
 
-    def __init__(self, app, reason, reader):
+    def __init__(self, app, reason, reader, *, program=None, busy=False, first=False, shared=False):
         super().__init__(app, reader)
         self.reason = reason
         px = self.px
         ground = TRANSPARENT if getattr(app, "color_key", False) else self.colors.shell
         self.window.configure(bg=ground)
         self.body.configure(bg=ground)
-        title, note = self.NOTES.get(reason, self.NOTES["not_found"])[self.english]
+        texts = self.SHARED if shared and reason == "not_found" else self.NOTES.get(reason, self.NOTES["not_found"])
+        title, note = texts[self.english]
         key = display_hotkey(getattr(app, "keys", {}).get(RUNESHAPE_ACTION, "") or "Alt+R", self.english)
+        program = self.PROGRAM[self.english].format(program=program) if program and program != "Runbook" else ""
+        notes = [note.format(key=key, program=program)] if note else []
+        if reason == "reading" and first:
+            notes.append(self.FIRST[self.english])
+        if busy and reason != "reading":
+            notes.append(self.BUSY[self.english].format(key=key))
         card = self.card(self.body, padx=14, pady=8, radius=12)
         card.pack()
         self.label(card.body, title, points=12, weight="bold", anchor="w").pack(fill="x")
-        self.label(card.body, note.format(key=key), color=self.colors.muted, points=11, anchor="w", justify="left",
-                   wraplength=px(440)).pack(fill="x", pady=(px(2), 0))
+        for line in notes:
+            self.label(card.body, line, color=self.colors.muted, points=11, anchor="w", justify="left",
+                       wraplength=px(440)).pack(fill="x", pady=(px(2), 0))
         window = self.window
         window.update_idletasks()
         width, height = self.body.winfo_reqwidth(), self.body.winfo_reqheight()
@@ -713,7 +1142,7 @@ class BookHint(_PriceWindow):
         place_y = min(max(top, y + px(20)), bottom - height)
         self.show(max(left, place_x), max(top, place_y), width, height, through=True)
         # As a price job: it ends with the window, also when Escape closed it first.
-        self.price_job = window.after(HINT_MS, window.destroy)
+        self.price_job = window.after(PROGRESS_LASTS if reason == "reading" else HINT_MS, window.destroy)
 
 
 class BookOverview(_PriceWindow):

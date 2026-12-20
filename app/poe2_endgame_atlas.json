@@ -557,7 +557,7 @@
         "compact_milestones": {
           "de": [
             "Wegstein bei Doryani holen → identifizieren, Mods lesen, erreichbare Karte öffnen und Kartenboss besiegen.",
-            "Ersten Wegbereiter-Turm abschließen → Leuchtfeuer aktivieren und zur Festung der Wegbereiter."
+            "Ersten Wegbereiter-Turm abschließen → Leuchtfeuer aktivieren und zur Wegbereiter-Festung."
           ],
           "hybrid": [
             "Waystone bei Doryani holen → identifizieren, Mods lesen, erreichbare Map öffnen und Map Boss besiegen.",
@@ -4638,7 +4638,7 @@
       "Pick the lowest safe tier that can drop your target base at the required item level. For example, a tier 15 map is area level 79. Irradiation adds one monster level and a unique boss drop adds two item levels, so the boss can drop item level 82 boots. That unlocks the 35% movement speed roll on eligible boots without guaranteeing it.": "Wähle eine Kartenstufe, die du sicher spielen kannst und auf der die benötigte Basis mit der passenden Gegenstandsstufe fallen kann. Beispiel: Eine Karte der Stufe 15 hat Gebietsstufe 79. Bestrahlung erhöht die Monsterstufe um eins, der Fund eines einzigartigen Bosses die Gegenstandsstufe um zwei. So kann der Boss Stiefel der Gegenstandsstufe 82 fallen lassen. Auf geeigneten Stiefeln sind damit 35 % Bewegungsgeschwindigkeit möglich.",
       "Aim for 0% or better as a gearing target.": "Peile als Ausrüstungsziel mindestens 0 % an.",
       "In the Ziggurat Refuge, ask Doryani for a Waystone. Identify it, read the modifiers and open a connected map. Defeat its boss to complete it.": "Sprich in der Zikkurat-Zuflucht mit Doryani. Identifiziere deinen Wegstein, lies seine Modifikatoren und öffne eine verbundene Karte. Besiege den Kartenboss, um sie abzuschließen.",
-      "Reach your first Precursor Tower and activate its beacon. Follow the newly revealed route towards the Precursor Fortress.": "Erreiche deinen ersten Wegbereiter-Turm und aktiviere sein Leuchtfeuer. Folge der aufgedeckten Route zur Festung der Wegbereiter.",
+      "Reach your first Precursor Tower and activate its beacon. Follow the newly revealed route towards the Precursor Fortress.": "Erreiche deinen ersten Wegbereiter-Turm und aktiviere sein Leuchtfeuer. Folge der aufgedeckten Route zur Wegbereiter-Festung.",
       "Aim for +30% or better as a gearing target.": "Peile als Ausrüstungsziel mindestens +30 % an.",
       "Check the tablet slots in your Map Device. Each placed tablet normally spends a use when the map opens. Each empty slot contributes to random league content, including locked slots.": "Prüfe die Tafelplätze im Kartengerät. Eine eingelegte Tafel verbraucht beim Öffnen der Karte normalerweise eine Nutzung. Jeder leere Platz trägt zu zufälligen Liga-Begegnungen bei, auch ein gesperrter.",
       "For the two fragments, be present for the bosses in both Enigma Chambers. Spend Atlas points on tablet crafting once the relevant node is unlocked.": "Für die beiden Fragmente musst du beim Tod der Bosse in beiden Rätselkammern anwesend sein. Sobald die Herstellung seltener Tafeln im Atlasbaum zugänglich ist, kannst du dort Punkte vergeben.",

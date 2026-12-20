@@ -103,8 +103,12 @@ class NativeOverlay(Protocol):
     def capture_game_boss_header(self, view) -> tuple[int, int, bytes] | None: ...
     def read_game_boss_header(self, bitmap: bytes) -> str: ...
     def stop_game_panel_reader(self) -> None: ...
-    # The Runeshape book's hotkey reads the game picture once per press (Windows); False: it shows the overview.
+    # The Runeshape book's hotkey reads the game picture (Windows); False: it shows the overview.
     runeshape_reading: bool
+    # The game for that key: in front, or under the mouse while a Runbook window has the keyboard.
+    def game_book_view(self): ...
+    def foreground_program(self) -> str | None: ...  # the program in front, for the log of a key that found no game
+    busy_hotkeys: frozenset  # actions whose key another program registered first: read as a fallback, both act on it
     def capture_game_book(self, view): ...  # opaque picture of the game for read_game_lines, None: not in front
     def read_game_lines(self, capture) -> tuple[tuple[str, int, int, int, int], ...]: ...  # text, x, y, w, h on screen
     # A small grey picture of a screen area of the game (x, y, width, height), to see it change; None: unknown.
@@ -229,6 +233,39 @@ def data_dir(base_dir: Path, installed: bool) -> Path:
         root = os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share"
         return Path(root) / "Buildschmiede" / "PoE2-Companion"
     return base_dir / "userdata"
+
+
+def desktop_dir(environ=None, home=None, *, windows=None) -> Path:
+    """The user's desktop folder (a desktop moved to OneDrive included, the XDG one on Linux); home without one.
+    environ, home and windows stand in for this computer's in tests."""
+    environ = os.environ if environ is None else environ
+    windows = IS_WINDOWS if windows is None else windows
+    real_home = home is None
+    home = Path.home() if real_home else Path(home)
+    if windows and real_home:
+        try:
+            import ctypes
+
+            buffer = ctypes.create_unicode_buffer(260)
+            # CSIDL_DESKTOPDIRECTORY: the folder the shell shows as the desktop.
+            if ctypes.windll.shell32.SHGetFolderPathW(None, 0x10, None, 0, buffer) == 0 and buffer.value:
+                return Path(buffer.value)
+        except (AttributeError, OSError):
+            pass
+    if not windows:
+        config = Path(environ.get("XDG_CONFIG_HOME") or home / ".config") / "user-dirs.dirs"
+        try:
+            for line in config.read_text(encoding="utf-8").splitlines():
+                if line.startswith("XDG_DESKTOP_DIR="):
+                    value = line.split("=", 1)[1].strip().strip('"').replace("$HOME", str(home))
+                    if value and Path(value).is_dir() and Path(value) != home:
+                        return Path(value)
+        except (OSError, UnicodeDecodeError):
+            pass
+    for name in ("Desktop", "Schreibtisch"):
+        if (home / name).is_dir():
+            return home / name
+    return home
 
 
 def send_command(name: str) -> bool:

@@ -21,6 +21,7 @@ import zlib
 
 from poe2_overlay_version import BUILD_LABEL
 from poe2_website_content import EDITOR_FORMAT, MAX_BYTES, TIMEOUT, ContentError
+from poe2_website_connection import website_response
 
 PREFIX, LEGACY_PREFIX = "BSBP2.", "BSBP1."
 LIMIT = 8_000_000
@@ -213,10 +214,8 @@ def short_link_key(text):
 
 
 def _page(path):
-    with closing(HTTPSConnection(SITE, timeout=TIMEOUT)) as connection:
-        connection.request("GET", path, headers={"Accept": "text/html",
-                                                 "User-Agent": f"Buildschmiede-Runbook/{BUILD_LABEL}"})
-        response = connection.getresponse()
+    with website_response(HTTPSConnection, SITE, None, "GET", path, timeout=TIMEOUT,
+                          headers={"Accept": "text/html", "User-Agent": f"Buildschmiede-Runbook/{BUILD_LABEL}"}) as response:
         body = response.read(MAX_BYTES + 1)
     if response.status == 404:
         raise ContentError("Der Kurzlink ist abgelaufen oder wurde zurückgezogen.")

@@ -17,6 +17,7 @@ from threading import Lock, Thread
 from weakref import WeakSet
 
 import poe2_hud_stream as hud_stream
+import poe2_lexicon
 import server
 from poe2_affix_ui import AffixBrowser
 from poe2_crafting_helper import CraftingHelperState
@@ -44,7 +45,8 @@ from poe2_market import MarketStore
 from poe2_notes import ImageViewer, NoteContent, NoteImages, NotesStore
 from poe2_overlay_controls import (
     BackgroundMirror, ClickTargets, FlowRow, GuideAreaTitle, GuideNotesText, InputRegion, RoundBar, RoundedSurface,
-    ScrollArrows, WHEEL_EVENTS, arc_rect_points, children_in_view, patch_badge, split_patch,
+    ScrollArrows, WHEEL_EVENTS, arc_rect_points, children_in_view, defer_tk_finalizers, patch_badge, set_command,
+    split_patch,
 )
 from poe2_overlay_layout import HUD_MIN_SIZE, HUD_SIZE, ICON_BOOST, OverlayLayout
 from poe2_overlay_lookup import (
@@ -65,13 +67,14 @@ from poe2_overlay_version import (APP_NAME, BUILD, BUILD_LABEL, DISPLAY_LABEL, I
                                   VERSION)
 from poe2_companion_update import UpdateError, check_for_update, release_label, stage_setup, verified_setup
 from poe2_r18_features import PALETTE, hud_check_id, hub_kind
-from poe2_r18_features import ITEM_COLORS, TERM_CATALOG, term_aliases, term_key, term_matches
+from poe2_r18_features import (ITEM_COLORS, TERM_CATALOG, item_and_route_names, term_aliases, term_key,
+                                term_matches)
 from poe2_language import LANGUAGES, CATALOG, ui_text, boss_text, display_label, guide_edit, guide_edit_roles
 from poe2_r18_panel import show_checklist
 from poe2_hotkeys import (HIDEOUT_ACTION, HUD_HOTKEYS, ITEM_CHECK_ACTION, ITEM_CHECK_OLD_DEFAULT, ITEM_COPY_ACTION,
                           ITEM_COPY_WAIT, BUBBLE_ACTION, PRICE_CLOSE_ACTION, RUNESHAPE_ACTION, SEARCH_FOCUS_ACTION,
                           hotkey_binding, is_pad_binding, HotkeyRegistrationError, saved_hotkeys,
-                          timer_bindings)
+                          shared_runbook_key, timer_bindings)
 from poe2_hotkeys import ITEM_FILTER_ACTION, ITEM_FILTER_COPY_ACTION
 from poe2_website_content import WebsiteContent, merge_builds
 from poe2_term_tooltip import TermTooltips
@@ -116,7 +119,7 @@ ENDGAME_TAB_RED = "#744346"
 class GuideWindow(CampaignViewMixin, HideoutViewMixin, LookupViewMixin, MarketViewMixin, WellEndgameMixin):
     @property
     def favorites_visible(self):
-        # Opt-in under Options › HUD & controls (StandaloneOverlay.favorites_enabled)
+        # Opt-in under Options › Aussehen › Bedienelemente (StandaloneOverlay.favorites_enabled)
         return getattr(self.app, "favorites_enabled", False) is True
 
     def __init__(self, app, *, welcome_sample=None):
@@ -382,7 +385,7 @@ class GuideWindow(CampaignViewMixin, HideoutViewMixin, LookupViewMixin, MarketVi
                     where[0] != "boss" or (self.app.state.get("bossEncounter") or {}).get("phase") == "endgame")
             if route == "lookup":
                 return self.lookup_category_available(where[0])
-            if route == "settings" and where == ["website"]:
+            if route == "settings" and where == ["streamen"]:
                 return self.allows("campaign_tools")
             if route == "campaign-boss":
                 return bool(self._lookup_campaign_boss())
@@ -1006,6 +1009,10 @@ class GuideWindow(CampaignViewMixin, HideoutViewMixin, LookupViewMixin, MarketVi
             self.endgame.atlas_tree_store = (lambda: self.app.prefs.get(ATLAS_TREE_PREFERENCE),
                                              lambda data: self.app.save_preferences(**{ATLAS_TREE_PREFERENCE: data}))
             self.endgame.open_atlas_planner = lambda: self.app.open_atlas_planner(self.endgame)
+            # The Atlas path's Softcore Trade / SSF choice and the tips hidden on the progression page stay in the
+            # profile's preferences (hidden_tips, as the Well helper's); the options bring hidden tips back.
+            self.endgame.preferences = (lambda key, default=None: self.app.prefs.get(key, default),
+                                        lambda **changes: self.app.save_preferences(**changes))
         self._style_endgame()
         self.notes_text = GuideNotesText(self.body, wrap="word", undo=True, width=1, height=1, relief="flat", bd=0)
         self.note_images = NoteImages(self.notes_text, self.notes_store, on_open=self._open_note_image)
@@ -1812,7 +1819,9 @@ class GuideWindow(CampaignViewMixin, HideoutViewMixin, LookupViewMixin, MarketVi
         if not (self.content_hidden or self.welcome_sample):
             waiting = self.app.waiting_guide()  # also hands waiting versions to guides no longer in use
             update = self.app.waiting_runbook_update()
-            offer = ("runbook", *update) if update else ("guide", *waiting) if waiting else None
+            newcomer = getattr(self.app, "new_character_offer", None)
+            offer = (("checklist", newcomer, newcomer) if newcomer else ("runbook", *update) if update else
+                     ("guide", *waiting) if waiting else None)
         shown = (*offer, self.display_language) if offer else None
         if shown == self.guide_update_shown and bool(shown) == (self.guide_update_bar.winfo_manager() == "grid"):
             return
@@ -1821,7 +1830,14 @@ class GuideWindow(CampaignViewMixin, HideoutViewMixin, LookupViewMixin, MarketVi
             kind, key, detail, language = shown
             english = language == "en"
             self.guide_update_key = kind, key
-            if kind == "runbook":
+            later = "Later" if english else "Später"
+            if kind == "checklist":
+                text = (f"New character “{detail}” detected. Start a fresh checklist? The old ticks stay saved."
+                        if english else f"Neuer Charakter „{detail}“ erkannt. Checkliste neu beginnen? "
+                        "Die alten Haken bleiben gespeichert.")
+                button = "Start fresh" if english else "Neu beginnen"
+                later = "Keep ticks" if english else "Haken behalten"
+            elif kind == "runbook":
                 label, action = detail
                 text = (f"Update available for the Runbook ({label})." if english else
                         f"Update für das Runbook verfügbar ({label}).")
@@ -1835,7 +1851,7 @@ class GuideWindow(CampaignViewMixin, HideoutViewMixin, LookupViewMixin, MarketVi
                 button = "Update" if english else "Aktualisieren"
             self.guide_update_text.configure(text=text)
             self.guide_update_button.configure(text=button)
-            self.guide_later_button.configure(text="Later" if english else "Später")
+            self.guide_later_button.configure(text=later)
             self.guide_update_bar.grid(row=self._hud_row(1), column=0, sticky="ew", pady=(0, 3))
         else:
             self.guide_update_key = None
@@ -1846,17 +1862,28 @@ class GuideWindow(CampaignViewMixin, HideoutViewMixin, LookupViewMixin, MarketVi
 
     def _take_guide_update(self):
         kind, key = self.guide_update_key or (None, None)
-        if kind == "runbook":
+        english = self.display_language == "en"
+        if kind == "checklist":
+            started = self.app.new_checklist_run()
+            self.sync_guide_update()
+            self.flash(("Fresh checklist started." if english else "Neue Checkliste begonnen.") if started else
+                       "Could not start a new checklist." if english else
+                       "Die neue Checkliste konnte nicht gestartet werden.")
+        elif kind == "runbook":
             self.app.take_runbook_update()
             self.sync_guide_update()
         elif key and self.app.take_website_guide(key):
             self.sync_guide_update()
-            self.flash("Build guide updated." if self.display_language == "en" else "Build-Guide aktualisiert.")
+            self.flash("Build guide updated." if english else "Build-Guide aktualisiert.")
 
     def _put_off_guide_update(self):
         kind, key = self.guide_update_key or (None, None)
         english = self.display_language == "en"
-        if kind == "runbook":
+        if kind == "checklist":
+            self.app.keep_checklist()
+            self.sync_guide_update()
+            self.flash("Your ticks stay." if english else "Deine Haken bleiben.")
+        elif kind == "runbook":
             self.app.put_off_runbook_update()
             self.sync_guide_update()
             self.flash("The update is offered again at the next start." if english else
@@ -2705,10 +2732,18 @@ class GuideWindow(CampaignViewMixin, HideoutViewMixin, LookupViewMixin, MarketVi
                     inline_art[found.start()] = ref
                     hidden[found.start()] = found.end()
         canvas.term_refs = {term_key(phrase): ident for phrase, ident in (term_refs or {}).items()}
-        colors = {} if glossary_colors else ITEM_COLORS.copy()
-        colors.update({term_key(term): shade for term, shade in (term_colors or {}).items()})
-        colors.update({term_key(phrase): shade for phrase, shade in (manual_colors or {}).items()})
-        accents = list(term_matches(value, colors))
+        colors = {term_key(term): shade for term, shade in (term_colors or {}).items()}
+        manual = {term_key(phrase): shade for phrase, shade in (manual_colors or {}).items()}
+        if glossary_colors:
+            accents = list(term_matches(value, {**colors, **manual}))
+        else:
+            # Same matches as one pattern over ITEM_COLORS, term_colors and manual_colors, but ITEM_COLORS and the
+            # route names of the language (route_term_colors) share one cached pattern: boss names and a row's own
+            # words get a small one. A merged pattern per guide row cost 11 ms in the VM (20.12.2026).
+            language = self.app.language
+            route = term_aliases(language)
+            shared = item_and_route_names(language) if route.keys() <= colors.keys() else ITEM_COLORS
+            accents = list(term_matches(value, shared, colors, manual))
         if glossary_colors:
             hover_terms = []
             for start, end, record in self.app.term_tips.term_entries(value, canvas.term_refs):
@@ -3922,7 +3957,7 @@ class GuideWindow(CampaignViewMixin, HideoutViewMixin, LookupViewMixin, MarketVi
             self.route_links.bind("<Configure>", self._refit_route)
             self.objective_return = None
             # Individual tools can replace Back for their own subpages while rendering.
-            self.lookup_back.configure(command=self._search_back)
+            set_command(self.lookup_back, self._search_back)
             self._clear_page_controls()
             if section == "welcome":
                 self._render_welcome_sample()
@@ -4722,6 +4757,8 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         # X11 window class for taskbars and .desktop matching (StartupWMClass).
         self.root = tk.Tk() if IS_WINDOWS else tk.Tk(className="Buildschmiede-Runbook")
         self.root.withdraw()
+        # Closed windows really go now; when a worker thread collects them, the Tk thread still frees their pictures.
+        defer_tk_finalizers(self.root)
         # Windows asks programs to close before an update or a logoff (the setup's Restart Manager sends
         # WM_QUERYENDSESSION), and Tk passes that on as WM_SAVE_YOURSELF. Without a handler the Runbook agreed and kept
         # running, so the setup hung until it was quit by hand (Fabi, 19.12.2026).
@@ -4754,8 +4791,11 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
             style.theme_use("clam")
         self.companion = load_companion(COMPANION_FILE)
         self.state = server.load_state()
-        self.anonymous_checks = set()
         self.checklist = self.confirmed_checklist(server.checklist_snapshot(self.state))
+        # A new character seen in Client.txt (server.LOCATION["new_character"]): its serial and the name of the one
+        # whose fresh checklist the HUD's update line offers.
+        self.new_character_seen = 0
+        self.new_character_offer = None
         self.mode = self.state["guideMode"]
         self.build_id = self.state["guideBuild"]
         self.respec_values = {}
@@ -4869,8 +4909,9 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
             old = (self.prefs.get("item_check_key_alt") is None and current
                    and hotkey_binding(current) == hotkey_binding(ITEM_CHECK_OLD_DEFAULT))
             changes = {}
-            if empty or old:
-                proposal = self.keys | {ITEM_CHECK_ACTION: HUD_HOTKEYS[ITEM_CHECK_ACTION][1]}
+            proposal = self.keys | {ITEM_CHECK_ACTION: HUD_HOTKEYS[ITEM_CHECK_ACTION][1]}
+            # Alt+E on the book's key would make it the Runbook key: only the player does that.
+            if (empty or old) and not shared_runbook_key(proposal):
                 try:
                     bindings = timer_bindings(proposal)
                 except ValueError:
@@ -5131,7 +5172,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         self.apply_experience(level)
         self.sync_state()
         if settings_open:
-            self.open_settings()
+            self.open_settings(page="start")
 
     def run_clip_job(self, action, complete):
         if self.clip_job:
@@ -5539,9 +5580,9 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
             english = self.language == "en"
             add = self.ask(
                 "Application menu" if english else "Anwendungsmenü",
-                "Add Runbook to your application menu? You can change this later under Options → General."
+                "Add Runbook to your application menu? You can change this later under Options → Startup & updates."
                 if english else
-                "Runbook ins Anwendungsmenü aufnehmen? Du kannst das später unter Optionen → Allgemein ändern.",
+                "Runbook ins Anwendungsmenü aufnehmen? Du kannst das später unter Optionen → Start & Updates ändern.",
                 parent=self._companion_dialog_parent(), accept="Add" if english else "Aufnehmen",
                 cancel="Not now" if english else "Nicht jetzt")
             self.save_preferences(appimage_menu_entry=add)
@@ -5629,7 +5670,9 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
             state, revision = self.website.status.get(key, ("bundled", ""))
             text = f"{label[en]}: {states[state][en]}"
             digest = revision.removeprefix("sha256:")[:12] if revision.startswith("sha256:") else revision
-            lines.append(text + (f" · {digest}" if digest else ""))
+            # Why the last download failed (WebsiteContent.problems), e.g. a rejected certificate (Sadred, 20.12.2026).
+            problem = getattr(self.website, "problems", {}).get(key)
+            lines.append(text + (f" · {digest}" if digest else "") + (f" · {problem[en]}" if problem else ""))
         return "\n".join(lines)
 
     def brand_mark(self, pixels):
@@ -6218,6 +6261,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
 
     def _follow_location(self):
         status = server.get_location_status()
+        self.offer_new_checklist(status)
         self._sync_hub_content(status)
         zone = status.get("zone", "")
         location = status.get("atlasLocation", {})
@@ -6261,10 +6305,9 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
             self.auto_campaign_boss = ""
 
     def confirmed_checklist(self, snapshot):
-        if not snapshot["character"] and snapshot["runId"] == "initial":
-            # The unnamed initial run is shared by unidentified characters across launches.
-            snapshot = {**snapshot, "checked": {key: True for key in snapshot["checked"]
-                                                if key in self.anonymous_checks or key.startswith("setup:")}}
+        # Every saved tick shows, also those of the unnamed run "initial" that every HUD plays (it names no
+        # character): until 2.1 the HUD hid that run's ticks from earlier starts, and each restart looked like a reset
+        # (tresto89, 20.12.2026). A new character gets a fresh run on request: offer_new_checklist and the Options.
         # Steps the account already unlocked count as done only in memory; the saved run keeps the real checks.
         return {**snapshot, "checked": with_account_unlocks(snapshot["checked"])} if self.second_character else snapshot
 
@@ -6278,12 +6321,18 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         except (OSError, ValueError):
             self.current.flash("Checkliste konnte nicht gespeichert werden.")
             return False
-        if not snapshot["character"] and snapshot["runId"] == "initial":
-            if checked:
-                self.anonymous_checks.add(ident)
-            else:
-                self.anonymous_checks.discard(ident)
         self.checklist = self.confirmed_checklist(snapshot)
+        return True
+
+    def new_checklist_run(self):
+        """Start a fresh checklist for the active character; the previous run stays in the file. False on failure."""
+        try:
+            self.checklist = self.confirmed_checklist(server.change_checklist(
+                {"action": "new", "character": self.checklist["character"], "runId": self.checklist["runId"]}))
+        except (OSError, ValueError):
+            return False
+        self.new_character_offer = None
+        self.current.refresh_guide()
         return True
 
     def start_checklist_run(self, dialog):
@@ -6293,15 +6342,24 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
                    "Eine neue Checkliste für den aktiven Charakter starten? Der bisherige Run bleibt gespeichert.")
         if not self.ask(title, message, parent=dialog, accept="Start new" if english else "Neu starten"):
             return
-        try:
-            self.checklist = self.confirmed_checklist(server.change_checklist(
-                {"action": "new", "character": self.checklist["character"], "runId": self.checklist["runId"]}))
-        except (OSError, ValueError):
+        if not self.new_checklist_run():
             self.inform(title, "Could not start a new checklist." if english else
                         "Die neue Checkliste konnte nicht gestartet werden.", parent=dialog)
+
+    def offer_new_checklist(self, status):
+        """A character that reached level 2 is new (server._announce_new_character): offer it a fresh checklist in
+        the HUD's update line while the saved run holds ticks. Nothing starts fresh on its own (Fabi, 20.12.2026)."""
+        announced = status.get("new_character")
+        if not announced or announced[0] == self.new_character_seen:
             return
-        self.anonymous_checks.clear()
-        self.current.refresh_guide()
+        self.new_character_seen = announced[0]
+        saved = server.checklist_snapshot(self.state)["checked"]
+        if any(not key.startswith("setup:") for key in saved):
+            self.new_character_offer = announced[1]
+
+    def keep_checklist(self):
+        """The answer "keep" to the offer of a fresh checklist."""
+        self.new_character_offer = None
 
     def toggle_mode(self):
         modes = tuple(MODE_LABELS)
@@ -6986,7 +7044,10 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
                 elif action == 13 and self.welcome is None:
                     self.current._open_market_item_check()
                 elif action == ITEM_COPY_ACTION and self.welcome is None:
-                    self.check_hovered_item()
+                    if shared_runbook_key(self.keys):
+                        self.runbook_key()
+                    else:
+                        self.check_hovered_item()
                 elif action == PRICE_CLOSE_ACTION:
                     self.close_price_window()
                 elif action == RUNESHAPE_ACTION and self.welcome is None:
@@ -7008,8 +7069,10 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         if not self.closed:
             self.hotkey_job = self.root.after(35, self.poll_hotkeys)
 
-    def check_hovered_item(self, on_item=None):
-        """Let the game copy the item under the mouse and open it in "Item prüfen" (or hand it to on_item)."""
+    def check_hovered_item(self, on_item=None, *, fresh_only=False):
+        """Let the game copy the item under the mouse and open it in "Item prüfen" (or hand it to on_item).
+        fresh_only: without a copy counter (X11) an unchanged clipboard counts as nothing copied, not as the same item
+        copied again."""
         if self.item_copy_job is not None:
             # Pressed again while waiting: the new press starts over, its copy must not wait in vain.
             self.root.after_cancel(self.item_copy_job)
@@ -7020,7 +7083,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         sequence = self.native.clipboard_sequence()
         previous = self._clipboard_text()
         self.native.allow_item_copy()
-        self._await_copied_item(sequence, previous, time.monotonic() + 1, on_item)
+        self._await_copied_item(sequence, previous, time.monotonic() + 1, on_item, fresh_only)
 
     def _clipboard_text(self):
         try:
@@ -7028,7 +7091,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         except tk.TclError:
             return ""
 
-    def _await_copied_item(self, sequence, previous, deadline, on_item=None):
+    def _await_copied_item(self, sequence, previous, deadline, on_item=None, fresh_only=False):
         self.item_copy_job = None
         copied = self._clipboard_text()
         now = time.monotonic()
@@ -7039,13 +7102,13 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
             fresh = self.native.clipboard_sequence() != sequence
         else:
             # Without a counter the same item copied twice only shows once the wait is over.
-            fresh = copied != previous or not waiting
+            fresh = copied != previous or not (waiting or fresh_only)
         opened = on_item or self.current._open_market_item_check
         if fresh and copied.strip():
             opened(copied)
         elif waiting:
             self.item_copy_job = self.root.after(
-                40, lambda: self._await_copied_item(sequence, previous, deadline, on_item))
+                40, lambda: self._await_copied_item(sequence, previous, deadline, on_item, fresh_only))
         else:
             # Nothing under the mouse: "Item prüfen" opens as before, ready for a pasted item.
             opened()
@@ -7067,13 +7130,24 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
 
             start(self)
 
-    def read_runeshape_book(self):
-        """Runenbuch-Preise: one reading of the open book per press, its prices beside it, or the overview."""
+    def _runeshape_reader(self):
         if self.runeshape is None:
             from poe2_runeshape_ui import RuneshapeReader
 
             self.runeshape = RuneshapeReader(self)
-        self.runeshape.press()
+        return self.runeshape
+
+    def read_runeshape_book(self):
+        """Runenbuch-Preise: one reading of the open book per press, its prices beside it, or the overview."""
+        self._runeshape_reader().press()
+
+    def runbook_key(self):
+        """The Runbook key in game: "Item prüfen" and "Runenbuch-Preise lesen" on one key. The item under the mouse
+        is copied while the book, the Well of Souls or the stash tab is read; an item wins
+        (poe2_runeshape_ui.RuneshapeReader.runbook_key). With the Runbook in front the key opens "Item prüfen".
+        Without a copy counter (X11) only a changed clipboard is an item: over the book the item copied last must not
+        open again in place of the overview."""
+        self._runeshape_reader().runbook_key(lambda on_item: self.check_hovered_item(on_item, fresh_only=True))
 
     def track_price_window(self, window):
         """A price window opened: while one is open, Escape closes the newest, also with the game in front, and B
@@ -7730,6 +7804,12 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
                 # Only the Windows backend reads a controller: elsewhere the key would be saved and do nothing.
                 raise ValueError(ui_text("Controller-Knöpfe gehen als Kürzel bisher nur unter Windows: {key}",
                                          self.language).format(key=pad))
+            if shared_runbook_key(keys) and not self._runbook_key_possible():
+                raise ValueError(
+                    "Item check and Runeshape book prices share a key only where the Runbook can copy items from the "
+                    "game. On Linux this needs the X11 extension XTEST." if self.language == "en" else
+                    "Item prüfen und Runenbuch-Preise teilen sich eine Taste nur, wenn das Runbook Items aus dem Spiel "
+                    "kopieren kann. Unter Linux braucht das die X11-Erweiterung XTEST.")
             bindings = self._active_bindings(parsed)
             if self.native:
                 self.native.configure_hotkeys(bindings, strict=True)
@@ -7808,6 +7888,9 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
             return
         if not self.visible and not self.price_check_only:
             self.toggle_visibility()
+        if getattr(self, "startup_finished_at", None) is None:
+            # The search catalogue is built in the background only after this (GuideWindow._warm_search_on_start).
+            self.startup_finished_at = time.monotonic()
         if IS_WINDOWS:
             self._open_taskbar_window()
             self._set_jump_list()
@@ -7962,6 +8045,8 @@ def main():
     http = None
     try:
         DATA_DIR.mkdir(parents=True, exist_ok=True)
+        # The prepared Lexicon catalogue for the next start (poe2_lexicon.catalogue).
+        poe2_lexicon.CATALOGUE_CACHE = DATA_DIR / "cache" / "lexicon-catalogue.marshal"
         set_app_id()
         _rotate_log(log)
         logging.basicConfig(filename=log, encoding="utf-8", format="%(asctime)s %(levelname)s %(message)s", level=logging.INFO)

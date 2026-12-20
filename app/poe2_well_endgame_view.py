@@ -185,15 +185,11 @@ class WellEndgameMixin:
     # The market -------------------------------------------------------------------------------------------------
 
     def _well_amount(self, parent, value, rate, surface, *, points=POINTS, icon=ICON):
-        """A price bold in the text colour with its currency's picture behind it (Fabi, 19.12.2026)."""
-        from poe2_build_art import build_icon
-        from poe2_hideout_view import currency_art
-
+        """A price bold in the text colour with its currency's picture behind it (Fabi, 19.12.2026), as the hideout's
+        market writes its prices."""
         number, unit = price_parts(value, rate, self.app.language)
-        image = build_icon(self.window, currency_art(unit), self.layout.px(icon))
-        label = tk.Label(parent, text=number + " ", image=image or "", compound="right", bg=surface,
-                         fg=self.theme.text, font=self.ui_font(points, "bold"), bd=0, padx=0, pady=0)
-        label.icon, label.well_price = image, (number, unit)
+        label = self.hideout_amount(parent, number, unit, surface, points=points, icon=icon)
+        label.well_price = (number, unit)
         return label
 
     def _well_disc(self, parent, art, size, surface):
@@ -232,8 +228,8 @@ class WellEndgameMixin:
         if snapshot is None:
             self._hideout_line(page, say("loading" if status == "loading" else "offline", language), tone="muted")
             return
-        # The omens as whole lines like the Heart, the price at the right of the name (provisional: Fabi chooses on
-        # L130 where the price stands).
+        # The omens as whole lines like the Heart, the price at the right in the name's line (Fabi's choice a in round
+        # 5 of the draft, 20.12.2026).
         for name in OMENS:
             if name not in values:
                 continue

@@ -456,6 +456,10 @@ LOOSE_MATCH = .9
 # missing ("… Spirit Reservation Efficiency of Skills", Fabi's well 18.12.2026): COVERED of its letters are found,
 # and the read line is still this much alike.
 COVERED, COVERED_MATCH = .95, .8
+# A misread changes a letter or two; it never puts a word into the middle of a wording. More letters than this between
+# two found pieces of the pool's wording make another modifier: "30% increased Evasion and Energy Shield" is not
+# "#% increased Energy Shield" (Fabi's body armour, 19.12.2026).
+MOST_INSERTED = 2
 
 
 def in_well_of_souls(location):
@@ -732,21 +736,26 @@ class WellChoices:
     def read_loosely(self, line):
         """(likeness, reading) of the pool's wording closest to a line the OCR misread a letter or two of, or that
         the game prints a little longer, with the numbers in the tier's ranges as read_line needs them; (0, None) if
-        none comes within LOOSE_MATCH (or holds COVERED of a wording within COVERED_MATCH)."""
+        none comes within LOOSE_MATCH (or holds COVERED of a wording within COVERED_MATCH). A wording of other lines
+        than the read one, or one the read line holds only with a word put in between (MOST_INSERTED), never fits."""
         parts = [_read_text(part) for part in line.split("\n") if part.strip()]
         numbers = tuple(_number(value) for part in parts for value in NUMBER_TEXT.findall(part))
         key = _loose(tuple(_stat_template(part) for part in parts))
         matcher, likeness, best = SequenceMatcher(None, autojunk=False), {}, (0, None)
         matcher.set_seq2(key)
         for _, slots, group, tier, wording in self._readable():
-            if not _holds(numbers, slots):
+            if not _holds(numbers, slots) or wording.count("|") != key.count("|"):
                 continue
             if wording not in likeness:
                 matcher.set_seq1(wording)
                 close = matcher.ratio() if matcher.quick_ratio() >= COVERED_MATCH else 0
+                blocks = [block for block in matcher.get_matching_blocks() if block.size] if close else ()
                 if LOOSE_MATCH > close >= COVERED_MATCH:
-                    found = sum(block.size for block in matcher.get_matching_blocks())
+                    found = sum(block.size for block in blocks)
                     close = close if found >= COVERED * len(wording) else 0
+                if close and any(after.b - before.b - before.size > MOST_INSERTED
+                                 for before, after in zip(blocks, blocks[1:])):
+                    close = 0
                 likeness[wording] = close if close >= COVERED_MATCH else 0
             if likeness[wording] and likeness[wording] > best[0]:
                 best = likeness[wording], (group, tier, numbers)

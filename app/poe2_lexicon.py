@@ -5,14 +5,21 @@ from copy import deepcopy
 from functools import lru_cache
 import gc
 import gzip
+import hashlib
 import json
+import logging
+import marshal
+import os
 from pathlib import Path
 import re
+import sys
+import threading
 from typing import NamedTuple
 from urllib.parse import quote, unquote, urlencode, urlsplit
 
 from poe2_ascendancies import ascendancy_terms
 from poe2_game_de import apply_game_de
+import poe2_shared_content
 import poe2_shared_game_data as shared
 from poe2_passive_de import apply_passive_de, keep_client_names, passive_records
 from poe2_preview import apply_preview, preview, preview_changes, preview_terms, reached
@@ -24,6 +31,9 @@ LEXICON_URL = "https://buildschmiede.de/lexikon/"
 DATA_DIR = Path(__file__).parent
 # Game fields of every currency, written by tools/import_currency_catalog.py.
 CURRENCY_CATALOG = DATA_DIR / "poe2_currency_catalog.json.gz"
+# The prepared catalogue on disk, so a start loads it in some 70 ms instead of building it in 400 (marshal; Runbook
+# speed check 19.12.2026). Only the Runbook itself turns it on (main), tests and tools build it fresh. None: off.
+CATALOGUE_CACHE = None
 GROUPS = {
     "terms": ("Begriffe", "Begriffe", "Terms"),
     "league": ("Liga-Mechaniken", "Liga-Mechaniken", "League mechanics"),
@@ -435,8 +445,48 @@ def merge_published_lexicon(remote):
     return merged
 
 
-@lru_cache(maxsize=1)
-def catalogue():
+def _catalogue_inputs():
+    """Fingerprint of everything catalogue() reads: the app's data and code, the shared data the website synced
+    and this Python. Any change to one of them builds the catalogue anew."""
+    digest = hashlib.sha256(f"catalogue 1|{sys.version}|{marshal.version}|{CURRENCY_CATALOG}".encode())
+    for folder in (DATA_DIR, DATA_DIR / "preview", DATA_DIR / "shared-data", poe2_shared_content.SHARED.directory,
+                   CURRENCY_CATALOG.parent):
+        digest.update(f"\0{folder}\0".encode())
+        try:
+            files = sorted((entry.name, entry.stat()) for entry in os.scandir(folder) if entry.is_file())
+        except OSError:
+            continue
+        for name, stat in files:
+            digest.update(f"{name}|{stat.st_size}|{stat.st_mtime_ns}\n".encode())
+    return digest.digest()
+
+
+def _cached_catalogue(key):
+    try:
+        raw = CATALOGUE_CACHE.read_bytes()
+        if raw[:len(key)] != key:
+            return None
+        data = marshal.loads(memoryview(raw)[len(key):])
+    except (OSError, EOFError, ValueError, TypeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _keep_catalogue(key, data):
+    temp = CATALOGUE_CACHE.with_name(f"{CATALOGUE_CACHE.name}.{os.getpid()}-{threading.get_ident()}.tmp")
+    try:
+        content = marshal.dumps(data)
+        CATALOGUE_CACHE.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            temp.write_bytes(key + content)
+            os.replace(temp, CATALOGUE_CACHE)
+        finally:
+            temp.unlink(missing_ok=True)
+    except (OSError, ValueError) as error:
+        logging.warning("Lexikon-Katalog nicht zwischengespeichert: %s", error)
+
+
+def _build_catalogue():
     with gzip.open(DATA_DIR / "poe2_lexicon_catalog.json.gz", "rt", encoding="utf-8") as source:
         data = json.load(source)
     with gzip.open(CURRENCY_CATALOG, "rt", encoding="utf-8") as source:
@@ -449,10 +499,30 @@ def catalogue():
     keep_client_names(data)
     apply_spectre(data)
     apply_preview(data)
+    return data
+
+
+@lru_cache(maxsize=1)
+def catalogue():
+    # Collect before loading, not after: the full collection then walks the small heap of the start (a few ms)
+    # instead of the catalogue's 350,000 new objects (80 ms at every start). Loading makes no reference cycles, so
+    # nothing collectable is left to freeze below, and collections while loading would only walk the new objects.
+    gc.collect()
+    collecting = gc.isenabled()
+    gc.disable()
+    try:
+        key = _catalogue_inputs() if CATALOGUE_CACHE else None
+        data = _cached_catalogue(key) if key else None
+        if data is None:
+            data = _build_catalogue()
+            if key:
+                _keep_catalogue(key, data)
+    finally:
+        if collecting:
+            gc.enable()
     # The catalogue adds some 350,000 objects that never change. Python's full collection walked them
     # all, 60 to 80 ms in the middle of a passive tree drag. Frozen objects are skipped from now on;
     # plain data dropped later is still freed by reference counting.
-    gc.collect()
     gc.freeze()
     return data
 

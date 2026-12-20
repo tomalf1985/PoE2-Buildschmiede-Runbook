@@ -21,7 +21,7 @@ from poe2_language import CATALOG, display_label
 from poe2_lexicon import NODE_KINDS, catalogue, display_stats, lexicon_prose, public_name
 from poe2_lexicon_explain import currencies, currency_names, node_copy, term_summary
 from poe2_overlay_lookup import catalogue_entries, faq_entry, make, published_terms
-from poe2_r18_features import PALETTE, TERM_CATALOG, term_key, term_labels, term_matches
+from poe2_r18_features import PALETTE, TERM_CATALOG, term_key, term_labels, term_matches, term_pattern
 from poe2_term_cards import gem_card, term_card
 from poe2_website_content import LANGUAGES, localized_text
 
@@ -293,10 +293,37 @@ def tooltip_terms(lexicon, language, *, include_ids=False):
     terms = dict(index)
     phrases = dict.fromkeys((*map(term_key, BLOCKED_PHRASES), *map(_bare, _area_names()),
                              *map(_bare, map_names))) if terms else ()
+    # One pattern for all phrases: term_matches looked it up by a tuple of every term, rebuilt and hashed per phrase
+    # (60 ms when the HUD first shows a page).
+    pattern = term_pattern(tuple(terms)) if terms else None
+    blocked = {}
     for key in phrases:
-        if key not in terms and any(term_matches(key, terms)):
-            index[key] = None
+        if key not in terms and any(term_key(match[0]) in terms for match in pattern.finditer(key)):
+            index[key] = blocked[key] = None
+    index = TooltipIndex(index)
+    index.parts = terms, blocked
     return index, exact
+
+
+class TooltipIndex(dict):
+    """The tooltip index; parts = (names, blocked phrases). tooltip_spans searches the names with the pattern
+    tooltip_terms compiled above and the phrases with a small one, instead of one more pattern over all of them
+    (24 ms when the HUD first shows a page, VM 20.12.2026). Any change to the index drops parts."""
+
+    __slots__ = ("parts",)
+
+
+def _drops_parts(name):
+    def change(self, *args, **kwargs):
+        self.parts = None
+        return getattr(dict, name)(self, *args, **kwargs)
+    change.__name__ = name
+    return change
+
+
+for _name in ("__setitem__", "__delitem__", "__ior__", "clear", "pop", "popitem", "setdefault", "update"):
+    setattr(TooltipIndex, _name, _drops_parts(_name))
+del _name
 
 
 def tooltip_index(lexicon, language):
@@ -329,7 +356,12 @@ def tooltip_art_ref(record, *, node_id=None):
 def tooltip_spans(text, index, exact):
     """(start, end) of every term in text that gets a tooltip."""
     spans = []
-    for start, end, article in term_matches(text, index):
+    parts = getattr(index, "parts", None)
+    if parts:
+        found = term_matches(text, *parts)
+    else:
+        found = term_matches(text, index)
+    for start, end, article in found:
         allowed = exact.get(term_key(text[start:end]))
         if article is not None and (allowed is None or text[start:end] in allowed):
             spans.append((start, end))
@@ -348,6 +380,7 @@ class TermTooltips:
     def __init__(self, app):
         self.app = app
         self.canvases = []
+        self.prune_at = 64
         self.window = None
         self.job = None
         self.pending = None
@@ -363,6 +396,12 @@ class TermTooltips:
 
     def register(self, canvas):
         if canvas not in self.canvases:
+            if len(self.canvases) >= self.prune_at:
+                # A canvas kept here keeps its whole page alive (master and children point at each other). Without
+                # a hover over the HUD the list only grew: every page and price window since the start stayed in
+                # memory (Dauertest 19.12.2026).
+                self.canvases = [known for known in self.canvases if known.winfo_exists()]
+                self.prune_at = max(64, 2 * len(self.canvases))
             self.canvases.append(canvas)
 
     # Data ----------------------------------------------------------------------------------

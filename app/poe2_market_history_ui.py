@@ -207,10 +207,13 @@ class MarketHistoryWindow:
         self.title.configure(text=label)
         self.artwork.image = build_icon(self.artwork, market_art(item), self.guide._icon_pixels(32))
         self.artwork.configure(image=self.artwork.image or "")
-        unit_name = UNIT_LABELS[unit][english]
         category_name = display_label(MARKET_TYPES[category], language)
-        self.subtitle.configure(text=" · ".join((category_name, league,
-                                                 f"{self.text('Preis in', 'Price in')} {unit_name}")))
+        # "… · Preis in [Exalted]": the currency as its sign, not its name (Fabi, 20.12.2026); the name without one.
+        self.subtitle_image = build_icon(self.subtitle, market_unit_art(unit), self.guide._icon_pixels(14))
+        unit_name = "" if self.subtitle_image else UNIT_LABELS[unit][english]
+        price_in = f"{self.text('Preis in', 'Price in')} {unit_name}"
+        self.subtitle.configure(text=" · ".join((category_name, league, price_in)),
+                                image=self.subtitle_image or "", compound="right" if self.subtitle_image else "none")
         self.unit_image = build_icon(self.price, market_unit_art(unit), self.guide._icon_pixels(18))
         for hours, button in self.range_buttons.items():
             button.configure(text=button.range_labels[english])

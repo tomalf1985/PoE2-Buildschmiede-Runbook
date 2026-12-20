@@ -6,6 +6,7 @@ from functools import lru_cache
 from hashlib import sha256
 from http.client import HTTPException
 import json
+import logging
 from pathlib import Path
 import random
 import re
@@ -19,6 +20,7 @@ from poe2_lexicon import FEATURED_TRADE_ITEMS
 from poe2_lexicon import catalogue, lexicon_item_available
 from poe2_overlay_lookup import CURRENCY_LEAGUES, item_league, item_scopes, make, search_text
 from poe2_website_content import ContentError, MAX_BYTES, fetch
+from poe2_website_connection import connection_problem
 from poe2_files import replace_file
 
 
@@ -283,6 +285,26 @@ class MarketState:
     # The website's price history of the snapshot's rows (poe2_market_history.MarketHistory), if any.
     history: object = None
     history_loading: bool = False
+    # Why the last request for these prices failed, in plain words (German, English): fetch_problem.
+    problem: tuple = ()
+
+
+MARKET_LOG = logging.getLogger("poe2.market")
+# The league list's place among the reasons of failed requests (MarketStore.problems).
+LEAGUE_LIST = ("Ligenliste", "alle Ligen")
+
+
+def fetch_problem(error):
+    """A failed request for market prices in a few plain words (German, English), for the HUD and the price check.
+    Sadred's Runbook (20.12.2026) only said "nicht verfügbar" while every request failed, and the log said nothing."""
+    if problem := connection_problem(error):
+        return problem
+    text = str(error)
+    if text == "Market data is unavailable":
+        return "die Website hat für diese Liga keine Preise", "the website has no prices for this league"
+    if text == "Market snapshot has no newer prices":
+        return "die Website hat keine neueren Preise", "the website has no newer prices"
+    return "Antwort ohne gültige Preise", "answer without valid prices"
 
 
 def _refresh_due(checked, snapshot, now):
@@ -621,6 +643,17 @@ def market_item_key(name, level=None):
     return category, search_text(name)
 
 
+# The markets whose items players trade only at the Currency Exchange: GGG's Trade search lists none of them. A price
+# check of a Divine Orb whose market price did not come searched it anyway and found "Keine Angebote" (Sadred,
+# 20.12.2026). Such an item never goes on to that search; without a market price the check says why.
+EXCHANGE_ONLY = frozenset({"Currency"})
+
+
+def exchange_only(key):
+    """Whether the item of `key` (market_item_key) trades only at the Currency Exchange, never as a Trade listing."""
+    return bool(key) and key[0] in EXCHANGE_ONLY
+
+
 def market_quote(snapshot, category, key):
     """The price of the item `key` in the snapshot, in the unit it reads best in (readable_unit): a Divine Orb in
     Chaos Orbs, a rune worth 0.12 Divine Orbs in Chaos Orbs, a scroll in Exalted Orbs. None while the snapshot lacks
@@ -713,6 +746,8 @@ class MarketStore:
         self.lock = Lock()
         self.states = {}
         self.checked = {}
+        # Why the last request of each (category, league) failed (fetch_problem); gone once one succeeds.
+        self.problems = {}
         self.pending = set()
         self.manual_checked = {}
         self.league_catalogue = None
@@ -855,6 +890,7 @@ class MarketStore:
     def _load_leagues(self, online, manual):
         path = self.directory / "leagues.json"
         checked, payload, catalogue, fallback = self._read(path, validate_leagues)
+        answered = checked  # when the website last answered, as the file keeps it (see _load)
         with self.lock:
             if self.league_catalogue is not None and (catalogue is None or (self.leagues_checked or 0) > checked):
                 catalogue, payload = self.league_catalogue, None
@@ -864,15 +900,20 @@ class MarketStore:
             now = time()
             if online and (manual or _leagues_refresh_due(checked, catalogue, now)):
                 checked = now
+                reached = False
                 try:
                     fresh = fetch("market-leagues", base=API_BASE)
+                    reached = True
                     catalogue = validate_leagues(fresh)
-                except (OSError, HTTPException, ValueError):
+                except (OSError, HTTPException, ValueError) as error:
                     fallback = True
+                    self._failed(LEAGUE_LIST, error)
                 else:
                     payload, fallback = fresh, False
+                    with self.lock:
+                        self.problems.pop(LEAGUE_LIST, None)
                 if payload is not None or catalogue is None:
-                    self._write(path, checked, payload, fallback)
+                    self._write(path, checked if reached else answered, payload, fallback)
         finally:
             with self.lock:
                 self.leagues_checked = checked
@@ -894,6 +935,11 @@ class MarketStore:
             if legacy_snapshot and (snapshot is None or legacy_snapshot.timestamp > snapshot.timestamp):
                 checked = max(checked, legacy_checked)
                 payload, snapshot, fallback = legacy_payload, legacy_snapshot, legacy_fallback
+        # When the website last answered for these prices, as the file keeps it. A request that got no answer
+        # (no connection, certificate, timeout, HTTP error) keeps this time in the file: a restart asks again at
+        # once, only this run waits (EMPTY_RETRY_SECONDS). 2.0 kept the failed time, so a restart waited 5–6
+        # minutes and kept showing "nicht verfügbar" (Sadred, 20.12.2026).
+        answered = checked
         with self.lock:
             previous = self.states.get(key)
             checked = max(checked, self.checked.get(key, 0))
@@ -908,23 +954,42 @@ class MarketStore:
             now = time()
             if online and (manual or _refresh_due(checked, snapshot, now)):
                 checked = now
+                reached = False
                 try:
                     params = {"type": category}
                     if league and not current:
                         params["league"] = league
                     fresh = fetch("market?" + urlencode(params), base=API_BASE)
+                    reached = True
                     validated = validate(fresh)
                     if snapshot and validated.league_id == snapshot.league_id:
                         if validated.timestamp < snapshot.timestamp or (snapshot.rows and not validated.rows):
                             raise ContentError("Market snapshot has no newer prices")
                     payload, snapshot, fallback = fresh, validated, False
-                except (OSError, HTTPException, ValueError):
+                    with self.lock:
+                        self.problems.pop(key, None)
+                except (OSError, HTTPException, ValueError) as error:
                     fallback = True
+                    self._failed(key, error)
                 if payload is not None or snapshot is None:
-                    self._write(path, checked, payload, fallback)
+                    self._write(path, checked if reached else answered, payload, fallback)
         finally:
             status = ("cached" if fallback else "ready") if snapshot is not None else "unavailable"
             with self.lock:
-                self.states[key] = MarketState(snapshot, status)
+                self.states[key] = MarketState(snapshot, status, problem=self.problems.get(key, ()))
                 self.checked[key] = checked
                 self.pending.discard(key)
+
+    def _failed(self, key, error):
+        """Notes why a request failed, and logs it (overlay_fehler.txt) when the reason is new for these prices."""
+        problem = fetch_problem(error)
+        with self.lock:
+            known = self.problems.get(key) == problem
+            self.problems[key] = problem
+        if not known:
+            category, league = key
+            # The ways to the website tried (poe2_website_connection.through_routes), e.g. "normal, nur IPv4".
+            routes = getattr(error, "website_routes", ())
+            MARKET_LOG.warning("Marktpreise %s (%s) nicht geladen: %s – %s: %s%s", category, league or "aktuelle Liga",
+                               problem[0], type(error).__name__, error,
+                               f" (versucht: {'; '.join(routes)})" if routes else "")

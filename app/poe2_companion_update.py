@@ -10,7 +10,10 @@ from pathlib import Path
 import re
 from tempfile import NamedTemporaryFile
 from time import monotonic, time
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPRedirectHandler, Request
+
+from poe2_overlay_version import BUILD_LABEL
+from poe2_website_connection import website_opener
 
 
 SCHEMA = "buildschmiede.companion-update.v1"
@@ -102,8 +105,9 @@ class _DirectDownloads(HTTPRedirectHandler):
 
 def _download(url, *, timeout, media_type):
     request = Request(url, headers={"Accept": media_type, "Accept-Encoding": "identity",
-                                    "User-Agent": "Buildschmiede-Runbook"})
-    return build_opener(_DirectDownloads()).open(request, timeout=timeout)
+                                    "User-Agent": f"Buildschmiede-Runbook/{BUILD_LABEL}"})
+    # buildschmiede.de over the way that reaches it (poe2_website_connection); GitHub as before.
+    return website_opener(_DirectDownloads()).open(request, timeout=timeout)
 
 
 def check_for_update(installed_build: int) -> UpdateRelease | None:

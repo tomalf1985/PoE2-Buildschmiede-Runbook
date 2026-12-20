@@ -10,7 +10,9 @@ import re
 from tempfile import NamedTemporaryFile
 from urllib.parse import urlsplit
 
+from poe2_overlay_version import BUILD_LABEL
 from poe2_website_content import API_BASE, ContentError, TIMEOUT, fetch
+from poe2_website_connection import website_response
 from poe2_files import replace_file
 
 
@@ -57,10 +59,10 @@ def _download(item, target):
     target.parent.mkdir(parents=True, exist_ok=True)
     temporary = None
     try:
-        with closing(connection_type(url.hostname, url.port, timeout=TIMEOUT)) as connection:
-            path = url.path + ("?" + url.query if url.query else "")
-            connection.request("GET", path, headers={"Accept": "video/mp4"})
-            response = connection.getresponse()
+        path = url.path + ("?" + url.query if url.query else "")
+        headers = {"Accept": "video/mp4", "User-Agent": f"Buildschmiede-Runbook/{BUILD_LABEL}"}
+        with website_response(connection_type, url.hostname, url.port, "GET", path, timeout=TIMEOUT,
+                              headers=headers, secure=url.scheme == "https") as response:
             if response.status != 200:
                 raise ContentError(f"HTTP {response.status}")
             remaining = item["bytes"]

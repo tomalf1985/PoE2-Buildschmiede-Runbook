@@ -25,14 +25,14 @@ from tkinter import font as tkfont
 from tkinter import ttk
 from types import SimpleNamespace
 
-from poe2_atlas_looks import STATUS_COLORS as STATUS_TONES, LookCanvas, disc, fit, measure
+from poe2_atlas_looks import LEVEL_COLORS, STATUS_COLORS as STATUS_TONES, LookCanvas, disc, fit, measure
 from poe2_build_import_interface_controls import Pill, RoundCard, ground_of
 from poe2_build_art import build_icon
 from poe2_build_items import item_card, rarity_color
 from poe2_hud_icons import hud_icon
 from poe2_item_actions import ATTRIBUTE_BASES, BASE_RARITIES, listing_age, trade_item, trade_league_name
 from poe2_item_actions_ui import TradeDialog
-from poe2_market import MARKET_UNITS, market_exchange_rates, market_unit_art
+from poe2_market import MARKET_UNITS, market_art, market_exchange_rates, market_unit_art
 from poe2_market_history import DETAIL_HOURS, HOUR, ROW_HOURS, format_history_price, history_series, series_stats
 from poe2_market_history_ui import draw_line, open_market_history, row_series
 from poe2_overlay_base import DANGER, MUTED, SUCCESS
@@ -47,6 +47,8 @@ from poe2_price_verdict import (BONE_PARTS, STRONG_ROLL, TOTAL_NAMES, TOTAL_SCOR
                                 desecrate_text, filter_score, loosen_choices, missing_drivers, price_reasons, slam_text,
                                 kombi_reason, rarity_reason, smart_selection, socket_reason,
                                 verdict_sentences)
+from poe2_stack_amounts import stack_amounts
+from poe2_tablets import chip_text, parse_tablet, sell_tip, text as tablet_text, tablet_chip
 from poe2_well_of_souls import veiled_sides
 
 DEFAULT_VIEW = "classic"
@@ -67,6 +69,14 @@ CHIP_COLORS = {"total": "#ece8e1", "Prefix": "#7fa6ea", "Suffix": "#b9a3f0", "im
                "desecrated": "#b8d77d", "fractured": "#e4c782", "crafted": "#b8daf2", "rune": "#b8daf2",
                "corrupted": "#e36a62", "other": "#b9b5ad", "base": "#d6dbe2", "unique": "#d38b52"}
 NUMBER_TEXT = re.compile(r"\d+(?:\.\d+)?")
+# A copied tablet's chips (Fabi's choice A, 20.12.2026): as large as in the design under the name, smaller in the quick
+# look; blue for a good tablet and green for a great one, the colours of "good" and of the top level of the Atlas
+# planner's ratings.
+TABLET_CHIP = {"points": 13, "tall": 34, "icon": 18}
+SMALL_TABLET_CHIP = {"points": 11, "tall": 27, "icon": 14}
+TABLET_COLORS = {"good": LEVEL_COLORS[2], "great": LEVEL_COLORS[3]}
+TIP_DELAY = 400  # ms over the i before its tooltip shows, as over a term in the HUD (poe2_term_tooltip.DELAY_MS)
+TIP_WIDTH = 340  # logical pixels a tooltip line wraps at, as in the HUD (poe2_term_tooltip.MAX_WIDTH)
 
 
 class _Fold:
@@ -113,7 +123,11 @@ class _Fold:
             return
         caption = self.caption() if callable(self.caption) else self.dialog.text(*self.caption)
         self.button.configure(text=f"{caption}  {'▾' if self.shown else '▸'}")
-        self.note.configure(text="" if self.shown else self.summary())
+        # A summary may end in a picture: (text, picture), such as the cheapest price and its currency.
+        summary = "" if self.shown else self.summary()
+        text, art = summary if isinstance(summary, tuple) else (summary, None)
+        self.note.configure(text=text, image=art or "", compound="right" if art else "none")
+        self.note.image = art
 
 
 class CompactView(TradeDialog):
@@ -131,6 +145,11 @@ class CompactView(TradeDialog):
         self.folds = []
         self.auto_job = None
         self.searched = False
+        # A copied tablet's chips (_draw_tablet): their row, what it shows, the i's tooltip and its timer.
+        self.tablet_row = self.tablet_shown = None
+        self.tip = self.tip_job = None
+        # True while a search is being started: its listings are cleared before its request is on its way.
+        self.search_starting = False
         super().__init__(*args, **options)
 
     # ---- layout pieces shared by the views
@@ -304,8 +323,8 @@ class CompactView(TradeDialog):
         art = build_icon(self.price_icon, market_unit_art(summary.currency), self._price_icon_px(icon))
         self.price_icon.configure(image=art or "")
         self.price_icon.image = art
-        note = [unit_label(summary.currency, self.language),
-                self.text(f"{summary.count} ähnliche Angebote" if summary.count != 1 else "1 ähnliches Angebot",
+        # The currency is the picture beside the price, not a word as well (Fabi, 20.12.2026).
+        note = [self.text(f"{summary.count} ähnliche Angebote" if summary.count != 1 else "1 ähnliches Angebot",
                           f"{summary.count} similar listings" if summary.count != 1 else "1 similar listing")]
         if summary.alike > 1:
             note.append(self.text(f"{summary.alike} davon für {amount}", f"{summary.alike} of them at {amount}"))
@@ -325,7 +344,21 @@ class CompactView(TradeDialog):
         if self.auto_job is not None:
             self.window.after_cancel(self.auto_job)
             self.auto_job = None
-        super()._search_offers(cursor, reason)
+        self.search_starting = True
+        try:
+            super()._search_offers(cursor, reason)
+        finally:
+            self.search_starting = False
+        if self.tablet_row is not None and self.request_job is None:
+            # The search did not start (no league, website content off): the tablet's chips go by what stands.
+            self._offers_changed()
+
+    def _offer_error(self, code, wait=None):
+        super()._offer_error(code, wait)
+        if self.tablet_row is not None:
+            # GGG answered with no listings (busy, limit, offline): the tablet's chips go by what stands, a full
+            # Delirium tablet by its base.
+            self._offers_changed()
 
     def _take_over(self, handover):
         taken = super()._take_over(handover)
@@ -350,7 +383,142 @@ class CompactView(TradeDialog):
         if event.widget is self.window and self.auto_job is not None:
             self.window.after_cancel(self.auto_job)
             self.auto_job = None
+        if event.widget is self.window and self.tip_job is not None:
+            try:
+                self.window.after_cancel(self.tip_job)
+            except tk.TclError:
+                pass
+            self.tip_job = None
         super()._on_destroy(event)
+
+    # ---- a copied tablet's worth
+
+    def _tablet_row(self, parent, place, *, small=False):
+        """The row of a copied tablet's chips in `parent`, None for any other item; `place(row)` shows it there.
+        Empty and unshown until the price check, or a Delirium tablet's base, has a word on it."""
+        self.tablet_row = self.tablet_shown = None
+        if getattr(self.listing, "category", "") != "map.tablet" or not self.raw:
+            return None
+        row = FlowRow(parent, bg=ground_of(parent), gap=self.px(8))
+        row.place_row, row.small = place, small
+        self.tablet_row, self.tablet_shown = row, None
+        return row
+
+    def _tablet_searching(self):
+        """True while a search for this check runs, starts or waits to start by itself."""
+        return (self.request_job is not None or self.auto_job is not None or self.open_search_waits
+                or self.search_starting)
+
+    def _draw_tablet(self, found, rates):
+        """The chips of a copied tablet by what the price check found for it (`found`, its Assessment or None),
+        Fabi's choice A of 20.12.2026: "Gutes Tablet" from about 10 Chaos Orbs, "Sehr gutes Tablet" from 1 Divine Orb
+        with "Lieber verkaufen" and its i beside it, the reason after a dot (poe2_tablets.tablet_chip). None while a
+        free affix is tried: that price is not this item's."""
+        row = self.tablet_row
+        if row is None or not row.winfo_exists():
+            return
+        tablet = parse_tablet(self.raw) if self.raw and getattr(self, "trial", None) is None else None
+        price = (found.low, found.summary.currency) if found is not None else None
+        chip = tablet_chip(tablet, price, rates, reliable=found is not None and found.level != "unsure",
+                           searching=self._tablet_searching())
+        if chip == self.tablet_shown:
+            return
+        self.tablet_shown = chip
+        self._hide_tip()
+        for child in row.winfo_children():
+            child.destroy()
+        if chip is None:
+            if row.winfo_manager() == "grid":
+                row.grid_remove()
+            elif row.winfo_manager():
+                row.pack_forget()
+            return
+        color, sizes = TABLET_COLORS[chip.tier], SMALL_TABLET_CHIP if row.small else TABLET_CHIP
+        ground = row.cget("bg")
+        label, reason = chip_text(chip, self.language)
+        _TabletChip(row, ground=ground, px=self.px, font=self._tablet_font, **sizes).show(label, color, reason=reason)
+        if chip.sell:
+            title = tablet_text("chip_sell", self.language)
+            tip = (title, sell_tip(chip, self.language))
+            advice = _TabletChip(row, ground=ground, px=self.px, font=self._tablet_font, **sizes)
+            advice.show(title, color, info=True, command=lambda: self._show_tip(advice, tip))
+            advice.bind("<Enter>", lambda _event: self._tip_later(advice, tip), add="+")
+            advice.bind("<Leave>", lambda _event: self._hide_tip(), add="+")
+        if not row.winfo_manager():
+            row.place_row(row)
+        row.reflow()
+
+    def _tablet_font(self, points, *style):
+        return (self.family, points, *style)
+
+    def _tip_later(self, widget, tip):
+        self._hide_tip()
+        self.tip_job = self.window.after(TIP_DELAY, lambda: self._show_tip(widget, tip))
+
+    def _show_tip(self, widget, tip):
+        """A tooltip as the HUD draws its own (poe2_term_tooltip) and the item filter's i does: a thin edge, the title
+        in the accent colour, the text below, under the widget and inside the screen. It lets clicks through and
+        leaves the keyboard with the game."""
+        if self.tip_job is not None:
+            self.window.after_cancel(self.tip_job)
+            self.tip_job = None
+        if not widget.winfo_exists():
+            return
+        px, theme = self.px, self.theme
+        window = self.tip
+        if window is None or not window.winfo_exists():
+            window = self.tip = tk.Toplevel(self.window)
+            window.withdraw()
+            window.overrideredirect(True)
+            window.attributes("-topmost", True)
+            window.frame = tk.Frame(window, padx=px(10), pady=px(7))
+            window.frame.pack(fill="both", expand=True)
+            window.title_label = tk.Label(window.frame, anchor="w", justify="left", bd=0)
+            window.title_label.pack(anchor="w")
+            window.body_label = tk.Label(window.frame, anchor="w", justify="left", bd=0)
+            window.body_label.pack(anchor="w", pady=(px(3), 0))
+        title, body = tip
+        control = getattr(theme, "control", None) or self.panel
+        window.configure(bg=getattr(theme, "edge", None) or self.edge, padx=1, pady=1)
+        window.frame.configure(bg=control)
+        window.title_label.configure(text=title, bg=control, fg=getattr(theme, "accent", None) or self.colors.text,
+                                     font=(self.heading_family, 10, "bold"), wraplength=px(TIP_WIDTH))
+        window.body_label.configure(text=body, bg=control, fg=getattr(theme, "text", None) or self.colors.text,
+                                    font=(self.family, 10), wraplength=px(TIP_WIDTH))
+        # A name alone (the currencies of "Preis in") needs no line below it.
+        if body:
+            window.body_label.pack(anchor="w", pady=(px(3), 0))
+        else:
+            window.body_label.pack_forget()
+        window.update_idletasks()
+        width, height = window.winfo_reqwidth(), window.winfo_reqheight()
+        x, y = widget.winfo_rootx(), widget.winfo_rooty() + widget.winfo_height() + px(6)
+        native = getattr(self.app, "native", None)
+        area = native.work_area(point=(x, y)) if native is not None else None
+        left, top, right, bottom = area or (0, 0, window.winfo_screenwidth(), window.winfo_screenheight())
+        if x + width > right:
+            x = max(left, widget.winfo_rootx() + widget.winfo_width() - width)
+        if y + height > bottom:
+            y = max(top, widget.winfo_rooty() - px(6) - height)
+        window.geometry(f"+{x}+{y}")
+        window.deiconify()
+        window.lift()
+        if native is not None and hasattr(native, "set_click_mode"):
+            try:
+                window.update_idletasks()
+                native.set_click_mode(window, True, no_activate=True)
+            except (OSError, tk.TclError):
+                pass
+
+    def _hide_tip(self):
+        if self.tip_job is not None:
+            try:
+                self.window.after_cancel(self.tip_job)
+            except tk.TclError:
+                pass
+            self.tip_job = None
+        if self.tip is not None and self.tip.winfo_exists():
+            self.tip.withdraw()
 
     def _elsewhere(self, raw, listing):
         from poe2_item_actions_ui import market_item, open_trade_dialog
@@ -508,18 +676,104 @@ class PriceFirstView(CompactView):
                                                  "Each bar is a listing; taller means more expensive."))
 
 
+class _QuietChip(LookCanvas):
+    """A calm chip of numbers and currency pictures side by side (Fabi, 20.12.2026: no colour, it only sums up): the
+    field's colour with a fine edge. parts: ("t", text, colour, points, bold) | ("i", picture) | ("g", gap in px)."""
+
+    def __init__(self, parent, *, ground, px, font, tall, fill, edge, pad=11):
+        super().__init__(parent, ground=ground, px=px, font=font, height=px(tall))
+        self.tall, self.fill, self.edge, self.pad = tall, fill, edge, pad
+        self.parts = ()
+        self.inline_links = False
+
+    def _width(self, part):
+        if part[0] == "t":
+            return measure(self, self.font(part[3], *(("bold",) if part[4] else ())), part[1])
+        if part[0] == "i":
+            return part[1].width() if part[1] else 0
+        return self.px(part[1])
+
+    def show(self, parts):
+        self.parts = tuple(parts)
+        self.configure(width=self.px(self.pad) * 2 + sum(self._width(part) for part in self.parts))
+        self.draw()
+        return self
+
+    def render(self, width):
+        height = self.px(self.tall)
+        self.paint.box(0, 0, width, height, height // 2, self.fill, self.edge)
+        x = self.px(self.pad)
+        for part in self.parts:
+            if part[0] == "t":
+                self.create_text(x, height / 2, text=part[1], anchor="w", fill=part[2], tags=("chip_text",),
+                                 font=self.font(part[3], *(("bold",) if part[4] else ())))
+            elif part[0] == "i" and part[1]:
+                self.paint.image(part[1], x, height / 2, anchor="w", tags=("chip_image",))
+            x += self._width(part)
+        return height
+
+
+class _AmountSwitch(LookCanvas):
+    """×1 · ×10 beside the market price (Fabi's choice C, 20.12.2026): a calm pill, the chosen amount on the field's
+    colour in bold white, the others in a softer tone. on_pick(count) chooses."""
+
+    def __init__(self, parent, *, ground, px, font, tall, fill, chosen_fill, edge, text, muted, points, on_pick):
+        super().__init__(parent, ground=ground, px=px, font=font, height=px(tall))
+        self.tall, self.fill, self.chosen_fill, self.edge = tall, fill, chosen_fill, edge
+        self.text_color, self.muted, self.points, self.on_pick = text, muted, points, on_pick
+        self.amounts, self.chosen, self.cells = (), 1, ()
+
+    def show(self, amounts, chosen):
+        self.amounts, self.chosen = tuple(amounts), chosen
+        self.cells = tuple(measure(self, self.font(self.points, "bold"), self.label(count)) + self.px(24)
+                           for count in self.amounts)
+        self.configure(width=sum(self.cells) + self.px(4))
+        self.draw()
+        return self
+
+    @staticmethod
+    def label(count):
+        return f"×{count:,}".replace(",", ".")
+
+    def render(self, width):
+        height = self.px(self.tall)
+        self.paint.box(0, 0, width, height, height // 2, self.fill, self.edge)
+        x = self.px(2)
+        for count, cell in zip(self.amounts, self.cells):
+            tag, chosen = f"amount_{count}", count == self.chosen
+            if chosen:
+                self.paint.box(x, self.px(2), x + cell, height - self.px(2), (height - self.px(4)) // 2,
+                               self.chosen_fill, self.edge, over=self.fill, tags=(tag,))
+            else:
+                self.create_rectangle(x, 0, x + cell, height, outline="", fill="", tags=(tag,))
+            self.create_text(x + cell / 2, height / 2, text=self.label(count), tags=(tag, "amount_label"),
+                             fill=self.text_color if chosen else self.muted,
+                             font=self.font(self.points, "bold" if chosen else "normal"))
+            self.click(tag, lambda count=count: self.on_pick(count))
+            x += cell
+        return height
+
+
 class MarketView(PriceFirstView):
     """An item the market prices know (currency, runes, essences, omens …), whatever view the options name: its price
     large at the top in a currency of choice, "Auto" picking the one it reads best in (Fabi, 17.12.2026). The other
     views' modifiers and filters have nothing to do for such an item. Once its market price is there, the window shows
     only that, the currency choice and the price history (Fabi, 18.12.2026): no listings, no search, no other item. An
-    item the market has no price for searches the Trade as in "Price first"."""
+    item the market has no price for searches the Trade as in "Price first".
+
+    The price line (Fabi's choice C, 20.12.2026): the price of the amount chosen in the switch beside it, ×1 and the
+    stacks that make sense for the item (poe2_stack_amounts); the currency only as its picture, and for an item worth
+    less than one orb a chip "310 [Exalted] = 1 [Divine]" below."""
     VIEW = "market"
     MARKET_SOURCE = False
     # The currency chosen by hand, for the rest of the session or until "Auto" again; None: Auto.
     unit = None
+    # The amount chosen, for the rest of the session; an item without it shows ×1.
+    amount = 1
     UNIT_NAMES = {"": ("Auto", "Auto"), "Divine Orb": ("Göttlich", "Divine"), "Exalted Orb": ("Erhaben", "Exalted"),
                   "Chaos Orb": ("Chaos", "Chaos"), "Orb of Annulment": ("Annullierung", "Annulment")}
+    # The calm chips: numbers a little larger than the words beside them, pictures as large as the digits.
+    CHIP_NUMBER, CHIP_WORD, CHIP_TALL, CHIP_ICON, UNIT_ICON = 14, 13, 36, 24, 24
     # The price history in a card of its own below the price (Fabi, 18.12.2026, draft 1): its change as a chip,
     # 48 hours or the two weeks the website keeps, low and high at the axis, each price under the pointer; a click
     # opens the HUD's history window. While the website's history loads it is asked again.
@@ -550,24 +804,98 @@ class MarketView(PriceFirstView):
         super()._compose()
         px = self.px
         line = self.price_big.master
+        theme = self.theme
+        self.chip_colors = SimpleNamespace(
+            field=getattr(theme, "field_color", None) or mix_color(self.panel, self.colors.text, .06),
+            edge=getattr(theme, "edge", None) or self.edge, quiet=getattr(theme, "control", None) or self.panel,
+            soft=mix_color(self.colors.text, self.colors.muted, .45))
+        chips = self.chip_colors
+        self.amount_switch = _AmountSwitch(
+            line, ground=line.cget("bg"), px=px, font=self._chip_font, tall=self.CHIP_TALL - 2, fill=chips.quiet,
+            chosen_fill=chips.field, edge=chips.edge, text=self.colors.text, muted=chips.soft, points=self.CHIP_WORD,
+            on_pick=self._pick_amount)
+        self.rate_row = tk.Frame(line.master, bg=line.cget("bg"))
+        self.rate_chip = None
         row = self.unit_row = tk.Frame(line.nametowidget(line.winfo_parent()), bg=self.panel)
         self._label(row, self.text("Preis in", "Price in"), color=self.colors.muted, points=9).pack(
             side="left", padx=(0, px(8)))
         self.unit_choices = {}
         units = ("", *MARKET_UNITS)
         for position, unit in enumerate(units):
-            art = build_icon(row, market_unit_art(unit), px(18)) if unit else None
             segment = "start" if position == 0 else "end" if position == len(units) - 1 else "middle"
-            # Currency names are game terms: English in Hybrid, as the HUD's market prices name them.
+            # Currency names are game terms: English in Hybrid, as the HUD's market prices name them. A currency shows
+            # only its picture, a little larger, and names itself as a tooltip (Fabi, 20.12.2026); "Auto" stays a word.
             german, english = self.UNIT_NAMES[unit]
-            button = ttk.Button(row, text=german if self.language == "de" else english, image=art or "",
-                                compound="left" if art else "text", command=lambda unit=unit: self._pick_unit(unit),
+            name = german if self.language == "de" else english
+            art = build_icon(row, market_unit_art(unit), px(self.UNIT_ICON)) if unit else None
+            button = ttk.Button(row, text="" if art else name, image=art or "",
+                                compound="image" if art else "text", command=lambda unit=unit: self._pick_unit(unit),
                                 cursor="hand2", takefocus=False, style=self._unit_style(False, segment),
-                                padding=(px(8), px(3)))
-            button.image, button.segment = art, segment
+                                padding=(px(7), px(1)) if art else (px(8), px(3)))
+            button.image, button.segment, button.name = art, segment, name
             button.pack(side="left", fill="y")
+            if art:
+                button.tip = (name, "")
+                button.bind("<Enter>", lambda _event, button=button: self._tip_later(button, button.tip), add="+")
+                button.bind("<Leave>", lambda _event: self._hide_tip(), add="+")
             self.unit_choices[unit] = button
         self._history_card()
+
+    def _chip_font(self, points, *style):
+        return (self.family, points, *style)
+
+    def _amounts(self):
+        """The amounts the switch offers for the item of the market price: (1,) offers none."""
+        if self.market_quote is None:
+            return (1,)
+        quote = self.market_quote[0]
+        return stack_amounts(quote.row.name, quote.category)
+
+    def _show_amount(self, shown):
+        """The switch beside the price and the rate's chip below it, or neither."""
+        switch, rate = getattr(self, "amount_switch", None), getattr(self, "rate_row", None)
+        if switch is None or not switch.winfo_exists():
+            return
+        quote = self.market_quote[0] if shown and self.market_quote is not None else None
+        amounts = self._amounts() if quote is not None else (1,)
+        count = MarketView.amount if MarketView.amount in amounts else 1
+        if quote is not None:
+            self.price_big.configure(text=price_text(quote.value * count, self.language))
+        if len(amounts) > 1:
+            switch.show(amounts, count)
+            if not switch.winfo_manager():
+                switch.pack(side="left", before=self.price_note, padx=(0, self.px(8)))
+        elif switch.winfo_manager():
+            switch.pack_forget()
+        for child in rate.winfo_children():
+            child.destroy()
+        self.rate_chip = None
+        if quote is not None and 0 < quote.value < 1:
+            # Worth less than one orb: how many of it one orb buys, "310 [Exalted] = 1 [Divine]", reads better than
+            # 0,003 (it stood as "310 Stück je Göttliche" in the note before); "2,5" rather than a rounded 2.
+            px, chips = self.px, self.chip_colors
+            icon = px(self.CHIP_ICON)
+            parts = (("t", price_text(1 / quote.value, self.language), self.colors.text, self.CHIP_NUMBER, True),
+                     ("g", 6), ("i", build_icon(rate, market_art(quote.row), icon)), ("g", 8),
+                     ("t", "=", chips.soft, self.CHIP_WORD, False), ("g", 8),
+                     ("t", "1", self.colors.text, self.CHIP_NUMBER, True), ("g", 6),
+                     ("i", build_icon(rate, market_unit_art(quote.unit), icon)))
+            self.rate_chip = _QuietChip(rate, ground=rate.cget("bg"), px=px, font=self._chip_font,
+                                        tall=self.CHIP_TALL, fill=chips.field, edge=chips.edge).show(parts)
+            self.rate_chip.pack(side="left")
+            if not rate.winfo_manager():
+                rate.pack(fill="x", pady=(px(8), 0), after=self.price_big.master)
+        elif rate.winfo_manager():
+            rate.pack_forget()
+
+    def _pick_amount(self, count):
+        MarketView.amount = count
+        self._show_amount(True)
+        self._fit_to_content()
+
+    def _market_note(self, *, short=False):
+        """Only an old price's age and "zuletzt gehandelt": the amount stands in the switch, the rate in its chip."""
+        return " · ".join(self._market_parts())
 
     def _compact_footer(self):
         """Without the number of chosen modifiers and the crafter: a currency item has neither."""
@@ -633,12 +961,15 @@ class MarketView(PriceFirstView):
 
     def _show_price(self, summary, *, icon=22):
         super()._show_price(summary, icon=icon)
+        self._show_amount(summary is None and self.market_quote is not None)
         row = getattr(self, "unit_row", None)
         if row is None or not row.winfo_exists():
             return
         if summary is None and self.market_quote is not None:
             if not row.winfo_manager():
-                row.pack(fill="x", pady=(self.px(10), 0), after=self.price_big.master)
+                # Below the price and the rate's chip.
+                rate = self.rate_row
+                row.pack(fill="x", pady=(self.px(10), 0), after=rate if rate.winfo_manager() else self.price_big.master)
             self._mark_units()
         elif row.winfo_manager():
             row.pack_forget()
@@ -804,19 +1135,28 @@ class MarketView(PriceFirstView):
         radius = max(3, px(5))
         chart.create_oval(x - radius, y - radius, x + radius, y + radius, fill=self.history_color, outline=self.panel,
                           width=max(1, px(2)), tags="hover")
-        unit = unit_label(self.market_quote[0].unit, self.language) if self.market_quote is not None else ""
-        text = f"{format_history_price(value)} {unit} · {self._ago(moment, self.history_series[-1][0])}"
-        caption = chart.create_text(0, 0, text=text, fill=self.colors.text, anchor="nw",
-                                    font=(self.family, 9, "bold"), tags=("hover", "hover_value"))
-        x0, y0, x1, y1 = chart.bbox(caption)
-        wide, tall = x1 - x0, y1 - y0
+        # "2,53 [Chaos] · jetzt": the currency as its picture, not its name (Fabi, 20.12.2026).
+        font = tkfont.Font(font=(self.family, 9, "bold"))
+        price, ago = format_history_price(value), f"· {self._ago(moment, self.history_series[-1][0])}"
+        unit = self.market_quote[0].unit if self.market_quote is not None else ""
+        art = self.history_unit_art = build_icon(chart, market_unit_art(unit), px(15)) if unit else None
+        gap = px(4)
+        wide = font.measure(price) + gap + (art.width() + gap if art else 0) + font.measure(ago)
+        tall = max(font.metrics("linespace"), art.height() if art else 0)
         place_x = min(max(left, x - wide / 2), right - wide)
         place_y = y - tall - px(12) if y - tall - px(12) >= 0 else y + px(12)
-        chart.coords(caption, place_x, place_y)
         pad = px(5)
-        box = chart.create_rectangle(place_x - pad, place_y - pad // 2, place_x + wide + pad, place_y + tall + pad // 2,
-                                     fill=mix_color(self.panel, "#000000", .35), outline="", tags="hover")
-        chart.tag_lower(box, caption)
+        chart.create_rectangle(place_x - pad, place_y - pad // 2, place_x + wide + pad, place_y + tall + pad // 2,
+                               fill=mix_color(self.panel, "#000000", .35), outline="", tags="hover")
+        middle = place_y + tall / 2
+        chart.create_text(place_x, middle, text=price, fill=self.colors.text, anchor="w", font=font,
+                          tags=("hover", "hover_value"))
+        cursor = place_x + font.measure(price) + gap
+        if art:
+            chart.create_image(cursor, middle, image=art, anchor="w", tags=("hover", "hover_unit"))
+            cursor += art.width() + gap
+        chart.create_text(cursor, middle, text=ago, fill=self.colors.text, anchor="w", font=font,
+                          tags=("hover", "hover_age"))
 
     def _open_history(self, history):
         """The HUD's detail window of the price history, as a click on the graph in its price list opens it."""
@@ -1117,6 +1457,65 @@ class _Badge(LookCanvas):
         return height
 
 
+class _TabletChip(LookCanvas):
+    """A copied tablet's worth as a chip (Fabi's choice A, 20.12.2026): a tinted pill like the badge "Mittel", only
+    larger, the diamond that marks sought-after modifiers in the Map Device, the tier bold in its colour and the reason
+    after a dot in a lighter tint. With `info` it is the second chip: "Lieber verkaufen" with a small i, its tooltip
+    names what to do instead."""
+
+    def __init__(self, parent, *, ground, px, font, points=13, tall=34, icon=18):
+        self.points, self.tall, self.icon = points, tall, icon
+        super().__init__(parent, ground=ground, px=px, font=font, height=px(tall))
+        self.value = None
+        self.command = None
+        self.inline_links = False
+
+    def show(self, text, color, *, reason="", info=False, command=None):
+        self.value = (text, color, reason, info) if text else None
+        self.command = command
+        width = 1
+        if text:
+            px = self.px
+            width = measure(self, self.font(self.points, "bold"), text)
+            if reason:
+                width += measure(self, self.font(self.points), f" · {reason}")
+            # Before the text the diamond, or room; after it the i with its room, or room.
+            width += px(13) if info else px(self.icon + 15)
+            width += px(self.points + 22) if info else px(15)
+        self.configure(width=width)
+        self.draw()
+
+    def render(self, width):
+        if not self.value:
+            return 1
+        text, color, reason, info = self.value
+        px, height = self.px, self.px(self.tall)
+        tags = ("chip",) if self.command else ()
+        fill = mix_color(self.ground, color, .06 if info else .16)
+        self.paint.box(0, 0, width, height, height // 2, fill, mix_color(self.ground, color, .45 if info else .5),
+                       tags=tags)
+        if info:
+            x = px(13)
+        else:
+            self.paint.image(hud_icon(self, "gem", px(self.icon), color), px(8 + self.icon / 2), height / 2, tags=tags)
+            x = px(self.icon + 15)
+        bold = self.font(self.points, "bold")
+        self.create_text(x, height / 2, text=text, anchor="w", fill=color, font=bold, tags=tags)
+        if reason:
+            self.create_text(x + measure(self, bold, text), height / 2, text=f" · {reason}", anchor="w",
+                             fill=mix_color(color, "#ffffff", .45), font=self.font(self.points), tags=tags)
+        if info:
+            size = px(self.points + 4)
+            middle = width - px(10) - size / 2
+            self.paint.disc(middle, height / 2, size, fill, mix_color(fill, color, .8), max(1, px(1.2)), over=fill,
+                            tags=tags)
+            self.create_text(middle, height / 2, text="i", fill=color, font=self.font(max(7, self.points - 3), "bold"),
+                             tags=tags)
+        if self.command:
+            self.click("chip", self.command)
+        return height
+
+
 class VerdictView(CompactView):
     """What the item sells for, in a few sentences: Verdict picks its own search (poe2_price_verdict), reads the
     listings without lures, says how sure the range is and how to loosen a search that finds too few. A free affix
@@ -1132,8 +1531,6 @@ class VerdictView(CompactView):
     # a large rune (Fabi, 18.12.2026).
     ITEM_ICON, ITEM_POINTS = 90, 18
     PRICE_POINTS, PRICE_ICON = 30, 42
-    # The currency's name beside the price, white and large enough to read with it (Fabi, 18.12.2026).
-    UNIT_POINTS = 17
     SOCKET_ICON, TRAIT_POINTS = 32, 11
     SOCKET_RIM, SOCKET_ART = .05, .92
     FOLD_POINTS, FOLD_NOTE_POINTS, FOOTER_POINTS = 11, 11, 11
@@ -1212,6 +1609,12 @@ class VerdictView(CompactView):
         self.folds = []
         item = self._card(self.form)
         self._item_header(item.body, tolerance=False, icon=self.ITEM_ICON, points=self.ITEM_POINTS)
+        # A tablet's chips stand right under its name, first after it and before the price (Fabi's choice A,
+        # 20.12.2026): a tablet has no quality or sockets, their line is free.
+        upper = self.title_label.master
+        strip = getattr(self, "traits_strip", None)
+        line = 2 if strip is not None and strip.winfo_exists() and strip.master is upper else 1
+        self._tablet_row(upper, lambda row: row.grid(row=line, column=1, sticky="ew", pady=(self.px(8), 0)))
         self._compose_sale(item.body)
         if self.trial is None:
             self.upgrades = affix_upgrades(self.listing, self.raw) if self.raw else ()
@@ -1245,14 +1648,8 @@ class VerdictView(CompactView):
         if summary is None and self.market_quote is None:
             # The status stands once, in the verdict's sentence below (Fabi, 18.12.2026: it stood twice).
             self.price_note.configure(text="")
-        # The currency's name in its own large label; the note keeps the rest (poe.ninja, its age …).
-        unit = (unit_label(summary.currency, self.language) if summary is not None else
-                unit_label(self.market_quote[0].unit, self.language) if self.market_quote is not None else "")
-        note = self.price_note.cget("text")
-        if unit and note.startswith(unit):
-            self.price_note.configure(text=note[len(unit):].lstrip(" ·"))
-        if (label := getattr(self, "price_unit", None)) is not None and label.winfo_exists():
-            label.configure(text=unit)
+        # The currency is the large picture beside the price; its name no longer stands beside it as well (Fabi,
+        # 20.12.2026: "1,5–1,6 [Divine]" instead of "1,5–1,6 [Divine] Divine").
         self._show_start()
 
     def _awaits_search(self):
@@ -1271,7 +1668,6 @@ class VerdictView(CompactView):
         if waiting and not button.winfo_manager():
             self.price_big.pack_forget()
             self.price_icon.pack_forget()
-            self.price_unit.pack_forget()
             button.pack(side="left", before=self.price_note, pady=(self.px(4), self.px(4)))
             # The button says it all: no empty line of the verdict's sentence below it.
             text.pack_forget()
@@ -1279,7 +1675,6 @@ class VerdictView(CompactView):
             button.pack_forget()
             self.price_big.pack(side="left", before=self.price_note)
             self.price_icon.pack(side="left", after=self.price_big, padx=(self.px(5), self.px(8)))
-            self.price_unit.pack(side="left", after=self.price_icon, padx=(0, self.px(8)))
             text.pack(fill="x", pady=(self.px(6), 0), after=self.price_big.master)
             if not self.offers:
                 text.configure(text=self.message.cget("text"))
@@ -1360,8 +1755,6 @@ class VerdictView(CompactView):
         self.badge.pack(side="right")
         line = self._price_line(box.body, points=self.PRICE_POINTS, note=self.BODY)
         line.pack(fill="x", pady=(px(4), 0))
-        self.price_unit = self._label(line, "", points=self.UNIT_POINTS)
-        self.price_unit.pack(side="left", before=self.price_note, padx=(0, px(8)))
         # Before the first search the price's place holds the button that starts it, in the Buildschmiede blue of
         # the main buttons; "Neu suchen" below is for searching again (Fabi, 18.12.2026).
         tone = "trade-search" if "trade-search" in self.looks.palette.tones else "primary"
@@ -1432,8 +1825,10 @@ class VerdictView(CompactView):
         summary = self._summary()
         if summary is None:
             return ""
-        cheapest = f"{price_text(summary.amount, self.language)} {unit_label(summary.currency, self.language)}"
-        return self.text(f"günstigstes {cheapest}", f"cheapest {cheapest}")
+        # "günstigstes 1,5 [Divine]": the currency as its picture behind the number (Fabi, 20.12.2026).
+        cheapest = price_text(summary.amount, self.language)
+        art = build_icon(self.window, market_unit_art(summary.currency), self.px(18))
+        return self.text(f"günstigstes {cheapest} ", f"cheapest {cheapest} "), art
 
     def _reveal_mods(self):
         if not self.refine.shown:
@@ -1621,7 +2016,7 @@ class VerdictView(CompactView):
             self._show_price(found.summary, icon=self.PRICE_ICON)
             low, high = price_text(found.low, self.language), price_text(found.high, self.language)
             self.price_big.configure(text=f"{low}–{high}" if found.high > found.low * 1.01 else low)
-            # The currency stands in price_unit; beside it only what differs from the default search.
+            # The currency is the picture beside the price; the note only says what differs from the default search.
             self.price_note.configure(text=self._corruption_note())
             # The sentences tell the listings as they are; only the badge says how far they compare.
             self.verdict_text.configure(text=" ".join(filter(None, (verdict_sentences(said, self.language),
@@ -1631,6 +2026,7 @@ class VerdictView(CompactView):
         self._draw_reasons(found is not None)
         self._draw_notice()
         self._draw_craft()
+        self._draw_tablet(found, rates)
         for fold in self.folds:
             fold.refresh()
         if self.offers:
@@ -1953,7 +2349,10 @@ class VerdictView(CompactView):
         self._label(body, caption, color=color, points=self.SMALL, bold=True).pack(fill="x")
         paragraphs = text.split("\n")
         for index, paragraph in enumerate(paragraphs):
-            label = self._label(body, paragraph, color=colors.text, points=self.BODY)
+            # In the term look of the verdict's sentence: a price such as "1,5–2 Divine" as its number with the
+            # currency's picture instead of its name (Fabi, 20.12.2026).
+            label = prose_label(body, self.app, self.language, text=paragraph, bg=ground, fg=colors.text,
+                                font=(self.family, self.BODY))
             label.pack(fill="x", pady=(px(3) if index == 0 else px(6), px(8) if index == len(paragraphs) - 1 else 0))
             self._wrap(label)
         Pill(body, button[0], button[1], looks=self.looks, tone=button[2], size=self.SMALL, padx=10, pady=3,
@@ -2110,6 +2509,9 @@ class QuickView(_SmallWindow):
         card = self._card(self.form, pady=(0, 0))
         self.chip_row = FlowRow(card.body, bg=self.panel, gap=px(5))
         self.chip_row.pack(fill="x")
+        # A tablet's chips, smaller, above its modifiers (Fabi's choice A, 20.12.2026).
+        self._tablet_row(card.body, lambda row: row.pack(fill="x", pady=(0, px(8)), before=self.chip_row),
+                         small=True)
         self.filter_parts.append(self.chip_row)
         self._price_line(card.body, points=20).pack(fill="x", pady=(px(10), px(2)))
         self._offer_panel(card.body, title="", prices=False)
@@ -2132,6 +2534,10 @@ class QuickView(_SmallWindow):
 
     def _offers_changed(self):
         self._show_price(self._summary(), icon=20)
+        if self.tablet_row is not None:
+            # The tablet's chips follow the Verdict's reading of the listings: without lures, reliable from a few.
+            rates = self.offer_rates or self._exchange_rates(trade_league_name(self.league.get()))
+            self._draw_tablet(assess([(offer.amount, offer.currency) for offer, _, _ in self.offers], rates), rates)
 
 
 class SidebarView(_SmallWindow):
@@ -2141,7 +2547,8 @@ class SidebarView(_SmallWindow):
     SHOWN_OFFERS = 3
     # The strip stays beside the game while the player plays on.
     CLOSE_ON_LEAVE = False
-    # The checks of this session, newest first: (time, name, rarity colour, price text, item text, base).
+    # The checks of this session, newest first: (time, name, rarity colour, (price text, currency or None), item
+    # text, base). The currency shows as its picture behind the price (Fabi, 20.12.2026).
     # A subclass may keep its own list, such as the tutorial's example.
     history = []
 
@@ -2186,11 +2593,11 @@ class SidebarView(_SmallWindow):
         if not self.listing or not self.raw:
             return
         summary = self._summary()
-        price = (f"{self.text('ab', 'from')} {price_text(summary.amount, self.language)} "
-                 f"{unit_label(summary.currency, self.language)}") if summary else self.text("kein Angebot", "no listing")
+        price = ((f"{self.text('ab', 'from')} {price_text(summary.amount, self.language)}", summary.currency)
+                 if summary else (self.text("kein Angebot", "no listing"), None))
         if not summary and self.market_quote is not None:
             quote = self.market_quote[0]
-            price = f"{price_text(quote.value, self.language)} {unit_label(quote.unit, self.language)}"
+            price = price_text(quote.value, self.language), quote.unit
         base = self._item_title()
         entry = (time.time(), self.card.title or base if self.card else base, self._title_color(), price, self.raw, base)
         history = [old for old in self.history if old[4] != self.raw]
@@ -2219,7 +2626,12 @@ class SidebarView(_SmallWindow):
             line = age if base == title else f"{base} · {age}"
             self._label(row, line, color=self.colors.muted, points=8).grid(row=1, column=0, sticky="w",
                                                                            padx=(px(4), 0))
-            self._label(row, price, points=9).grid(row=0, column=1, rowspan=2, sticky="e", padx=(0, px(4)))
+            text, unit = price
+            amount = self._label(row, text, points=9)
+            if unit and (art := build_icon(row, market_unit_art(unit), px(16))):
+                amount.configure(text=f"{text} ", image=art, compound="right")
+                amount.image = art
+            amount.grid(row=0, column=1, rowspan=2, sticky="e", padx=(0, px(4)))
             for widget in (row, *row.winfo_children()):
                 widget.configure(cursor="hand2")
                 widget.bind("<Button-1>", lambda _, raw=raw: self.load_item_text(raw))
@@ -2305,14 +2717,14 @@ class ToastView(_SmallWindow):
         """The notice names only the price; the full view lists the offers."""
 
     def _show_price(self, summary, *, icon=22):
-        """One line has room for the unit and the number of listings: "ab 1 ⬤ Erhabene · 8 Angebote"."""
+        """One line, the currency only as its picture: "ab 1 ⬤ · 8 Angebote" (Fabi, 20.12.2026)."""
         super()._show_price(summary, icon=icon)
         if summary is not None:
             count = self.text(f"{summary.count} Angebote" if summary.count != 1 else "1 Angebot",
                               f"{summary.count} listings" if summary.count != 1 else "1 listing")
-            self.price_note.configure(text=f"{unit_label(summary.currency, self.language)} · {count}")
+            self.price_note.configure(text=f"· {count}")
         elif self.market_quote is not None:
-            self.price_note.configure(text=self._market_note(short=True))
+            self.price_note.configure(text=f"· {self._market_note(short=True)}")
 
     def _market_shown(self):
         # The market price is the result: the notice counts down as after a search.

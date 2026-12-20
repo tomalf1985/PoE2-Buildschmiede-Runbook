@@ -22,6 +22,7 @@ from urllib.parse import urlsplit
 from poe2_files import replace_file
 from poe2_overlay_version import BUILD_LABEL, VERSION
 from poe2_website_content import TIMEOUT, ContentError, NotModified, api_base, fetch
+from poe2_website_connection import website_response
 
 
 TIPS_FILE = Path(__file__).parent / "shared-data" / "map-tips.v1.json"
@@ -365,9 +366,9 @@ def _post(path, payload, base=None):
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     headers = {"Accept": "application/json", "Content-Type": "application/json",
                "User-Agent": f"Buildschmiede-Runbook/{BUILD_LABEL}"}
-    with closing(connection_type(url.hostname, url.port, timeout=TIMEOUT)) as connection:
-        connection.request("POST", url.path + ("?" + url.query if url.query else ""), body=body, headers=headers)
-        response = connection.getresponse()
+    with website_response(connection_type, url.hostname, url.port, "POST",
+                          url.path + ("?" + url.query if url.query else ""), timeout=TIMEOUT, headers=headers,
+                          body=body, secure=url.scheme == "https") as response:
         answer = response.read(4096)
     return response.status, answer
 

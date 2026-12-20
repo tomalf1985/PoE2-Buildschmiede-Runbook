@@ -228,15 +228,17 @@ class CompanionPanel:
 
         def set_fold(folded):
             if caret is None:
-                header.configure(text=("▸ " if folded else "▾ ") + title, command=toggle)
+                header.configure(text=("▸ " if folded else "▾ ") + title)
             else:
-                header.configure(text=title, command=toggle)
+                header.configure(text=title)
                 caret.show_fold(folded)
             if folded:
                 body.pack_forget()
             else:
                 body.pack(**placement)
 
+        # Once: each configure(command=…) leaves Tk one more command until the card goes.
+        header.configure(command=toggle)
         set_fold(self.card_folds.get(identity, closed))
         return body
 

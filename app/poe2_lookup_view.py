@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import time
 import tkinter as tk
 import webbrowser
 from dataclasses import replace as dataclass_replace
@@ -39,10 +40,11 @@ from poe2_overlay_base import (
     ATLAS_SLOT_ART, BUILD_CLASS_ATTRIBUTES, BUILD_IMPORT_ACCENT, DANGER, GUIDE_BLUE, HUD_ICON_ART, HUD_TABS,
     LOOKUP_MENU_AREAS,
     LOOKUP_SEARCH_FILTERS, LOOKUP_VISUALS, PAGE_TAB_LIMIT, PILL_RADIUS, SEARCH_GAP, PageTab, SEARCH_BAR_SECTIONS,
-    SETTINGS_TABS,
+    SEARCH_WARMUP_DELAY_MS, SEARCH_WARMUP_START_LIMIT_MS, SETTINGS_TABS,
     SUCCESS, SearchOrigin, area_clues, campaign_index, campaign_layout_id, zone_key,
 )
-from poe2_overlay_controls import AttributeGradientButton, FlowRow, GuideSearchEntry, patch_badge, round_corners
+from poe2_overlay_controls import (AttributeGradientButton, FlowRow, GuideSearchEntry, patch_badge, round_corners,
+                                   set_command)
 from poe2_overlay_lookup import (
     AFFIX_TIPS, CATEGORIES, FAQ_TOPICS, GAME_SETTINGS_GUIDE, GEM_ATTRIBUTE_BADGES, PAGE_SIZE, QUERY_LIMIT,
     SHORTCUT_TOPICS, construct_catalog, editorial_entries, find_entries, game_settings_guide, lookup_alternate_title,
@@ -203,8 +205,9 @@ class LookupViewMixin:
             self.lookup_hide.grid_remove()
         else:
             self.lookup_hide.grid()
-        self.lookup_back.configure(command=self._search_back, state="normal" if show_back else "disabled",
-                                   cursor="hand2" if show_back else "arrow", takefocus=show_back)
+        set_command(self.lookup_back, self._search_back)
+        self.lookup_back.configure(state="normal" if show_back else "disabled", cursor="hand2" if show_back else "arrow",
+                                   takefocus=show_back)
         self._style_search_entry(self.lookup_input)
         self.lookup_input.configure(font=self.ui_font(10))
         self.lookup_input.grid_configure(ipady=px(7 if self.desktop_mode else 3))
@@ -473,8 +476,22 @@ class LookupViewMixin:
         self._set_lookup_query(self.lookup_draft.get())
         return "break"
 
-    def _warm_search_on_start(self):
+    def _warm_search_on_start(self, waited=0):
+        """Build the search catalogue in the background SEARCH_WARMUP_DELAY_MS after the start has shown the HUD.
+
+        The build holds the interpreter lock most of the time. Started 2 s after this window was made, it ran while
+        Windows drew the first page, and the HUD stood 640 ms later (2.4 instead of 1.8 s, 20.12.2026). Without a
+        finished start (SEARCH_WARMUP_START_LIMIT_MS later, or no finish_startup at all) it builds anyway.
+        """
         self.search_warmup_job = None
+        finished = getattr(self.app, "startup_finished_at", None)
+        if finished is None:
+            wait = SEARCH_WARMUP_DELAY_MS if waited < SEARCH_WARMUP_START_LIMIT_MS else 0
+        else:
+            wait = SEARCH_WARMUP_DELAY_MS - int(1000 * (time.monotonic() - finished))
+        if wait > 0:
+            self.search_warmup_job = self.window.after(wait, self._warm_search_on_start, waited + wait)
+            return
         self._warm_search()
 
     def _warm_search(self):
@@ -1008,9 +1025,15 @@ class LookupViewMixin:
         settings = ("Optionen", "Optionen", "Settings")
         yield menu(("settings",), settings, "Einstellungen", "Preferences")
         for page, (de, en) in SETTINGS_TABS.items():
-            aliases = {"hud": ("Spielansicht & Bedienung", "HUD & Bedienung", "HUD & Controls"), "design": ("Appearance", "Design"),
-                       "hotkeys": ("Hotkeys", "Keybinds"),
-                       "price": ("Preischeck", "Item prüfen", "Item check")}.get(page, ())
+            # The page names before the options were rebuilt (20.12.2026) still find their new pages.
+            aliases = {"aussehen": ("Design", "Spielansicht", "In-game view", "Spielansicht & Bedienung",
+                                    "HUD & Bedienung", "HUD & Controls"),
+                       "tasten": ("Tastenkürzel", "Shortcuts", "Hotkeys", "Keybinds"),
+                       "handeln": ("Preis-Check", "Price check", "Preischeck", "Item prüfen", "Item check"),
+                       # "Leveln" held the five campaign pages until 20.12.2026; the name finds the first.
+                       "kampagne": ("Spiel", "Gameplay", "Leveln", "Levelling"),
+                       "streamen": ("Website & Clips", "Website", "OBS"),
+                       "start": ("Allgemein", "General")}.get(page, ())
             yield menu(("settings", page), (de, de, en), *aliases,
                        f"Einstellungen {de}", f"Preferences {en}", parent=settings)
 
@@ -1434,7 +1457,7 @@ class LookupViewMixin:
                 self._lookup_grid(body, tiles(language), shortcuts=category, build_actions=category == "builds")
 
     def _render_favorites(self, parent, language, state, index):
-        """The starred menus and entries, in the order they were starred (opt-in, Options › HUD & controls)."""
+        """The starred menus and entries, in the order they were starred (opt-in, Options › Aussehen › Bedienelemente)."""
         # A round card like the sections below it (Fabi, 18.12.2026), no rule across the page.
         heading, body = self.section_card(parent, "star")
         heading.configure(text="Favorites" if language == "en" else "Favoriten", cursor="arrow", takefocus=False)

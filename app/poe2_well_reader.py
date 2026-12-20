@@ -1,9 +1,9 @@
 """The Well of Souls, read from the screen (prototype, Fabi 18.12.2026).
 
-After "Reveal" the game's Well of Souls window shows three modifiers. While the game's log puts the player in the
-Well of Souls, the Runeshape book's hotkey (Alt+R) reads the game picture once instead of the book: the lines that fit
-the pool of the item in the Well of Souls helper become its three offers, each with its tier, and the helper names the
-one worth most.
+After "Reveal" the game's Well of Souls window shows three modifiers, each in a box of its own. While the game's log
+puts the player in the Well of Souls, the Runeshape book's hotkey (Alt+R) reads the game picture once instead of the
+book: the lines of each box (`well_lines`) are one modifier, the three that fit the pool of the item in the Well of
+Souls helper become its offers, each with its tier, and the helper names the one worth most.
 
 Alt+R needs no item checked first (Fabi, 18.12.2026: "einfach nur Alt+R drücken"): without a helper on screen the
 offers name the item's class (`guess_items`), and the helper opens for a made-up item of that class with the offers,
@@ -36,8 +36,16 @@ READ_POLL = 50
 # GAME_PANEL); lines whose middle stands further right belong to something else (the inventory, a tooltip).
 PANEL_SHARE = .75
 # A modifier stands on at most this many lines of the well's narrow window: a long wording wraps, a hybrid's two
-# lines may each wrap (Fabi, 18.12.2026: of three offers only one was read).
+# lines may each wrap (Fabi, 18.12.2026: of three offers only one was read). Read without the lines' places.
 MOST_LINES = 4
+# A modifier has at most this many lines of its own: "+# to Evasion Rating", "+# to maximum Energy Shield" and "#%
+# increased Evasion and Energy Shield" are one modifier of body armours.
+MOST_BREAKS = 2
+# The lines of one offer stand closer than this share of a line's height, the offers' boxes much further apart
+# (Fabi's body armour, 19.12.2026: about 0.4 within an offer, 2.6 between two).
+BOX_GAP = .75
+# A box of more lines holds no modifier: a paragraph of another window over the game.
+BOX_LINES = 6
 # A made-up item of each class reads the offers when no item was checked: at this item level every tier the well
 # shows is reachable.
 GUESS_LEVEL = 82
@@ -59,10 +67,21 @@ def _text(app, german, english):
     return german
 
 
+class WellBoxes(list):
+    """The boxes of the game's Well of Souls window as well_lines found them, top to bottom: each box's lines joined
+    by line breaks. A box holds one modifier: a wording that wraps, or a hybrid's lines one below the other (Fabi,
+    19.12.2026: the second line of "30% increased Evasion and Energy Shield / +28 to maximum Life" was read as an
+    offer of its own, and the offers' last one was lost)."""
+
+
 def well_lines(lines, view=None):
-    """The lines of an OCR reading ((text, x, y, width, height) on screen) inside the game's Well of Souls window when
-    the game's place (hwnd, x, y, width, height) is known, top to bottom. Lines without a value stay: a long modifier
-    wraps, and its value may stand on either line."""
+    """The boxes of an OCR reading ((text, x, y, width, height) on screen) inside the game's Well of Souls window when
+    the game's place (hwnd, x, y, width, height) is known, top to bottom (WellBoxes). Lines without a value stay: a
+    long modifier wraps, and its value may stand on either line.
+
+    Pieces of one row are one line. A line belongs to the box above when it follows that box's last line closer than
+    BOX_GAP of their height and the two stand one above the other: the offers' lines are centred, the window's other
+    text (title, button, a paragraph of the Runbook's own window over the game) stands apart."""
     found = []
     for text, x, y, width, height in lines:
         text = " ".join(str(text).split())
@@ -70,47 +89,121 @@ def well_lines(lines, view=None):
             continue
         if view is not None and x + width / 2 > view[1] + view[4] * PANEL_SHARE:
             continue
-        found.append((y, x, text))
-    return [text for _, _, text in sorted(found)]
+        found.append([text, x, y, width, max(height, 1)])
+    rows = []
+    for line in sorted(found, key=lambda line: (line[2], line[1])):
+        row = next((row for row in reversed(rows[-4:]) if _same_row(row, line)), None)
+        if row is None:
+            rows.append(line)
+            continue
+        left, right = min(row[1], line[1]), max(row[1] + row[3], line[1] + line[3])
+        top, bottom = min(row[2], line[2]), max(row[2] + row[4], line[2] + line[4])
+        row[0] = f"{row[0]} {line[0]}" if row[1] <= line[1] else f"{line[0]} {row[0]}"
+        row[1:] = [left, top, right - left, bottom - top]
+    boxes = []
+    for row in sorted(rows, key=lambda row: (row[2], row[1])):
+        box = next((box for box in reversed(boxes) if _below(box[-1], row)), None)
+        if box is None:
+            boxes.append([row])
+        else:
+            box.append(row)
+    return WellBoxes("\n".join(row[0] for row in box) for box in boxes)
+
+
+def _same_row(row, line):
+    """Whether two pieces stand side by side on one row of text."""
+    _, x, y, width, height = row
+    _, other_x, other_y, other_width, other_height = line
+    overlap = min(y + height, other_y + other_height) - max(y, other_y)
+    gap = max(other_x - (x + width), x - (other_x + other_width))
+    return overlap >= min(height, other_height) / 2 and gap < 2 * max(height, other_height)
+
+
+def _below(upper, lower):
+    """Whether `lower` is the next line of `upper`'s box: close below it, the middle of one within the other."""
+    _, x, y, width, height = upper
+    _, other_x, other_y, other_width, other_height = lower
+    gap = other_y - (y + height)
+    if not -min(height, other_height) / 2 < gap < BOX_GAP * (height + other_height) / 2:
+        return False
+    return x <= other_x + other_width / 2 <= x + width or other_x <= x + width / 2 <= other_x + other_width
 
 
 def read_well(well, lines):
-    """(modifier id, tier, numbers) of up to three offers among `lines` (well_lines) for the pool of `well`
-    (WellChoices): from each line on the wording that uses most lines, a wrapped one joined by a space, a hybrid's
-    second line by a line break. The exact wording first; else the closest one when the OCR misread a letter or two.
-    Each modifier once, in the order the window shows them."""
-    readings, index = [], 0
+    """(modifier id, tier, numbers) of up to three offers among `lines` for the pool of `well` (WellChoices). The exact
+    wording first; else the closest one when the OCR misread a letter or two. Each modifier once, in the order the
+    window shows them.
+
+    The boxes of well_lines are one modifier each, read with all their lines: a wrapped wording joined by a space, a
+    hybrid's lines by line breaks. Plain lines without their places: from each line on the wording that uses most
+    lines."""
+    return [reading for reading, _ in _readings(well, lines)]
+
+
+def _readings(well, lines):
+    """[(reading, exact)] of read_well: `exact` where the pool holds the wording as read."""
+    readings = []
+    if isinstance(lines, WellBoxes):
+        for box in lines:
+            if len(readings) >= SHOWN:
+                break
+            found, exact = _read_box(well, box)
+            if found and all(found[0] != known[0] for known, _ in readings):
+                readings.append((found, exact))
+        return readings
+    index = 0
     while index < len(lines) and len(readings) < SHOWN:
-        found, used = _read_at(well, lines, index)
-        if found and all(found[0] != known[0] for known in readings):
-            readings.append(found)
+        found, used, exact = _read_at(well, lines, index)
+        if found and all(found[0] != known[0] for known, _ in readings):
+            readings.append((found, exact))
         index += used if found else 1
     return readings
 
 
+def _joined(parts):
+    """The wordings of lines that hold one modifier: the lines joined by spaces (a wording that wraps) or line breaks
+    (a hybrid's lines), at most MOST_BREAKS of them. A wording may have no value at all ("Grenade Skills Fire an
+    additional Projectile", Fabi's well 18.12.2026)."""
+    for joins in product((" ", "\n"), repeat=len(parts) - 1):
+        if joins.count("\n") <= MOST_BREAKS:
+            yield parts[0] + "".join(join + line for join, line in zip(joins, parts[1:]))
+
+
 def _wordings(lines, index):
-    """(text, lines used) of the wordings starting at `index`, those of most lines first: the lines joined by spaces,
-    at most one of them by a line break (a hybrid). A wording may have no value at all ("Grenade Skills Fire an
-    additional Projectile", Fabi's well 18.12.2026); the pool's exact wording keeps the window's other lines out."""
+    """(text, lines used) of the wordings starting at `index`, those of most lines first. The pool's exact wording
+    keeps the window's other lines out."""
     for count in range(min(MOST_LINES, len(lines) - index), 0, -1):
-        chunk = lines[index:index + count]
-        for joins in product((" ", "\n"), repeat=count - 1):
-            if joins.count("\n") > 1:
-                continue
-            yield chunk[0] + "".join(join + line for join, line in zip(joins, chunk[1:])), count
+        for text in _joined(lines[index:index + count]):
+            yield text, count
 
 
 def _read_at(well, lines, index):
-    """(reading, lines used) of the offer starting at `index`, or (None, 1)."""
+    """(reading, lines used, exact) of the offer starting at `index`, or (None, 1, False)."""
     for text, count in _wordings(lines, index):
         if found := well.read_line(text):
-            return found, count
+            return found, count, True
     likeness, found, used = 0, None, 1
     for text, count in _wordings(lines, index):
         close, reading = well.read_loosely(text)
         if close > likeness:
             likeness, found, used = close, reading, count
-    return found, used
+    return found, used, False
+
+
+def _read_box(well, box):
+    """(reading, exact) of a box's modifier with all the box's lines, or (None, False)."""
+    parts = box.split("\n")
+    if len(parts) > BOX_LINES:
+        return None, False
+    for text in _joined(parts):
+        if found := well.read_line(text):
+            return found, True
+    likeness, found = 0, None
+    for text in _joined(parts):
+        close, reading = well.read_loosely(text)
+        if close > likeness:
+            likeness, found = close, reading
+    return found, False
 
 
 def guess_raw(kind, base, side):
@@ -218,19 +311,26 @@ def warm_guesses():
 def guess_items(lines):
     """The item classes whose pool reads most of the offers in `lines` (well_lines), the likeliest first by the
     chance of the offers read: [(kind, raw of a made-up item, readings)]. Fabi's Trarthan Cannon (18.12.2026) is a
-    crossbow by its offers alone; three resistances fit many classes."""
+    crossbow by its offers alone; three resistances fit many classes.
+
+    Of the bases of one class the one whose pool holds most offers as read wins: "30% increased Evasion and Energy
+    Shield" makes an evasion and energy shield body armour, not one of energy shield whose pool holds a wording a
+    little like it (Fabi, 19.12.2026)."""
     found, most = {}, 1
     for kind, choices, raw in _all_guesses():
-        readings = read_well(choices, lines)
-        if len(readings) < most:
+        read = _readings(choices, lines)
+        if len(read) < most:
             continue
-        if len(readings) > most:
-            found, most = {}, len(readings)
+        if len(read) > most:
+            found, most = {}, len(read)
+        readings = [reading for reading, _ in read]
         chances = {entry["group"]: entry["chance"] for entry in choices.outlook}
-        likeness = prod(chances.get(reading[0]) or UNKNOWN_CHANCE for reading in readings)
-        if kind not in found or likeness > found[kind][0]:
-            found[kind] = (likeness, raw, readings)
-    return [(kind, raw, readings) for kind, (_, raw, readings) in sorted(found.items(), key=lambda item: -item[1][0])]
+        rank = (sum(exact for _, exact in read),
+                prod(chances.get(reading[0]) or UNKNOWN_CHANCE for reading in readings))
+        if kind not in found or rank > found[kind][0]:
+            found[kind] = (rank, raw, readings)
+    return [(kind, raw, readings) for kind, (_, raw, readings) in sorted(found.items(), key=lambda item: (
+        -item[1][0][0], -item[1][0][1]))]
 
 
 def item_choices(raw):
@@ -391,8 +491,9 @@ class WellReader:
         known, side = {offer.group for offer in helper.well.offers}, helper.well.side
         readings = self._step_readings(helper, shown)
         # What the OCR saw and what it became, for the next look at a line that was not read (prototype).
-        logging.info("Brunnen gelesen: %d von %d Mods %s; Zeilen im Brunnen-Fenster: %s", len(readings), SHOWN,
-                     [reading[:2] for reading in readings], " | ".join(shown)[:2000])
+        boxes = " | ".join(box.replace("\n", " / ") for box in shown)
+        logging.info("Brunnen gelesen: %d von %d Mods %s; Kästen im Brunnen-Fenster: %s", len(readings), SHOWN,
+                     [reading[:2] for reading in readings], boxes[:2000])
         if not readings:
             self._flash("Brunnen: keine der möglichen Mods auf dem Bild erkannt – erst „Enthüllen“ drücken.",
                         "Well of Souls: none of the possible modifiers found on screen – press \"Reveal\" first.")
@@ -493,3 +594,4 @@ class WellReader:
         if self.poll_job is not None:
             self.app.root.after_cancel(self.poll_job)
             self.poll_job = None
+        self.reading = False  # else the next press would wait for a reading nobody looks at

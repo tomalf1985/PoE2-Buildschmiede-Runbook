@@ -71,12 +71,15 @@ class BookLine:
 
 @dataclass(frozen=True)
 class BookReward:
-    """A reward row of the book. kind: "item" (market price), "skill" or "support" (Trade search), "verisium"."""
+    """A reward row of the book. kind: "item" (market price), "skill" or "support" (Trade search), "verisium", or
+    "other": a row of the book the Runbook cannot price, such as "Unique Jewellery" (which item it gives is not
+    known), named by its text. counted: the row writes its count, "1x Regal Orb" as well as "3x Exalted Orb"."""
     kind: str
     name: str
     level: int | None = None
     count: int = 1
     line: BookLine | None = None
+    counted: bool = False
 
     @property
     def gem(self):
@@ -89,6 +92,8 @@ class BookReward:
         return market_item_key(self.name, self.level) if self.kind == "item" else None
 
     def label(self, language):
+        if self.kind == "other":
+            return self.name
         name = _german_names().get(self.name, self.name) if language == "de" else self.name
         if self.kind == "item" and self.level is not None:
             name = f"{name} ({'Stufe' if language == 'de' else 'Level'} {self.level})"
@@ -182,9 +187,9 @@ def read_reward(line):
     if VERISIUM.casefold() in words and PILE_WORDS & set(words) and len(words) <= 4:
         return BookReward("verisium", VERISIUM, line=line)
     count = 1
-    if match := _COUNT.match(text):
-        count = _number(match[1]) or 1
-        text = text[match.end():]
+    if counted := _COUNT.match(text):
+        count = _number(counted[1]) or 1
+        text = text[counted.end():]
     level = None
     if match := _LEVEL.search(text):
         level = _number(match[1])
@@ -192,7 +197,7 @@ def read_reward(line):
     name = _closest(search_text(text), _item_index())
     if not name:
         return None
-    return BookReward("item", name, level, max(1, count), line=line)
+    return BookReward("item", name, level, max(1, count), line=line, counted=counted is not None)
 
 
 # The book counts as closed when this share of its picture changed by more than BOOK_PIXEL_CHANGE grey steps: a tooltip
@@ -262,17 +267,213 @@ def book_grid(rewards):
     return BookGrid(median(box[0] + box[2] for box in boxes), origin, pitch)
 
 
+# The price column beside the book, variant C of the draft (Fabi, 20.12.2026): one column at the book's edge, each row
+# at the height of its row in the game, the best row green. Its sizes are shares of the distance between two rows of a
+# full book, measured on Fabi's picture (rows COLUMN_PITCH px apart): a row of the column 64 px high (the chips before
+# 40), the price 35 px, its currency's picture 52 px (twice the 26 before).
+COLUMN_PITCH = 83
+COLUMN_SIZES = {
+    "row": 64, "price": 35, "unit": 52, "small": 21, "head": 48, "title": 23, "close": 20,
+    # The panel: its rows `inset` from its edge, their content `pad` from theirs, `space` between count, price and
+    # note; `gap` under the title, `foot` under the last row; the lines between rows end `line` from the edge.
+    "inset": 6, "pad": 12, "space": 8, "gap": 5, "foot": 8, "radius": 16, "cell_radius": 12, "line": 16,
+    # The least width: the draft's 214 px.
+    "width": 214,
+}
+# Without a grid (a single row read) the rows' distance from the height of the OCR's line (Fabi's book: 95 of 38).
+PITCH_PER_LINE = 2.5
+PITCH_RANGE = (30, 240)
+# The least sizes on a small screen, in pixels.
+COLUMN_LEAST = {"price": 12, "small": 10, "title": 11, "close": 10, "unit": 16, "row": 22}
+# Letters that reach below the line: a line with one of them is about DESCENDER_SHARE as high as one without (Fabi's
+# 4K book: "Verisium Pile" 30 px, "Skill Level 20: Powered by Verisium" 36 px). The share errs low: the column
+# rather comes out a little smaller than larger than at a full book.
+DESCENDERS = frozenset("gjpqy(),;")
+DESCENDER_SHARE = 1.2
+
+
+def book_pitch(rewards, grid=None):
+    """The distance between two of the book's rows on screen: the grid's (the rows' own without one), else from the
+    height of the lines read."""
+    grid = grid or book_grid(rewards)
+    if grid is not None:
+        pitch = grid.pitch
+    else:
+        heights = [reward.line.box[3] for reward in rewards if reward.line is not None and reward.line.box[3] > 0]
+        pitch = PITCH_PER_LINE * median(heights) if heights else COLUMN_PITCH
+    return min(PITCH_RANGE[1], max(PITCH_RANGE[0], pitch))
+
+
+def writing_pitch(rewards):
+    """The distance of a full book's rows at the size of the book's writing, None without a line read: PITCH_PER_LINE
+    times the highest line, a line without descenders counted DESCENDER_SHARE higher."""
+    heights = [box[3] * (1 if DESCENDERS & set(reward.line.text) else DESCENDER_SHARE) for reward in rewards
+               if reward.line is not None and (box := reward.line.box)[3] > 0]
+    return PITCH_PER_LINE * max(heights) if heights else None
+
+
+def size_pitch(rewards, grid=None):
+    """The row distance the column takes its sizes from: the book's (book_pitch), at most that of a full book at the
+    size of its writing (writing_pitch). Fabi, 20.12.2026: two rows with their combination's pictures above them
+    stand 162 px apart, where a full book's stand 95, and the column's title, prices and pictures grew with them. Its
+    rows keep the book's own distance."""
+    pitch = book_pitch(rewards, grid)
+    writing = writing_pitch(rewards)
+    if writing is not None:
+        pitch = min(pitch, max(PITCH_RANGE[0], writing))
+    return pitch
+
+
+def column_sizes(pitch):
+    """The column's sizes in pixels at the row distance `pitch` (size_pitch), as COLUMN_SIZES at COLUMN_PITCH."""
+    return SimpleNamespace(**{name: max(COLUMN_LEAST.get(name, 1), round(pitch * value / COLUMN_PITCH))
+                              for name, value in COLUMN_SIZES.items()})
+
+
+def column_lines(centres, pitch):
+    """Heights of the lines between the column's rows: halfway between two neighbours, and where the OCR missed rows
+    between them half a row from each, so no line runs through a row."""
+    rows = sorted(set(round(centre, 1) for centre in centres))
+    lines = []
+    for above, below in zip(rows, rows[1:]):
+        if below - above <= 1.5 * pitch:
+            lines.append((above + below) / 2)
+        else:
+            lines += [above + pitch / 2, below - pitch / 2]
+    return lines
+
+
+def row_worth(reward, quote, gem_state=None):
+    """What a row gives, in Divine Orbs: a stack all its pieces, a gem its Trade price. None for Verisium (a pile of
+    unknown size) and rows without a price."""
+    if reward.kind == "item" and quote is not None:
+        return quote.priced_in("Divine Orb").value * reward.count
+    if reward.gem and gem_state and gem_state[0] == "ok":
+        return gem_state[2].priced_in("Divine Orb").value
+    return None
+
+
+def best_row(rewards, quotes, gem_states):
+    """The index of the most valuable row (green in the column), None without a price."""
+    worth = {index: value for index, reward in enumerate(rewards)
+             if (value := row_worth(reward, quotes.get(index), gem_states.get(index))) is not None}
+    return max(worth, key=worth.get) if worth else None
+
+
+# The column names every price in one currency (Fabi, 20.12.2026: a row with several pictures of currency confused):
+# one picture repeats down the column and the rows compare at a glance. A row that would read PANEL_UNIT_MAX or more
+# in it ("300" Exalted Orbs for a gem worth a Divine Orb) reads in its own currency instead.
+PANEL_UNIT_MAX = 100
+
+
+def row_quote(reward, quote, gem_state=None):
+    """The price of one piece of a row: its market price, a gem's Trade price; None without one."""
+    if reward.gem:
+        return gem_state[2] if gem_state and gem_state[0] == "ok" else None
+    return quote
+
+
+def piece_values(reward, quote):
+    """{currency: value} of one piece of the row in each currency of QUOTE_UNITS its price has a rate for. The item
+    itself is worth one of its own, which the market leaves out (an Exalted Orb, one Exalted Orb)."""
+    if quote is None:
+        return {}
+    values = {unit: value for unit, value in quote.values if unit in QUOTE_UNITS} or {quote.unit: quote.value}
+    if reward.kind == "item" and reward.name in QUOTE_UNITS:
+        values[reward.name] = 1.0
+    return values
+
+
+def column_unit(rewards, quotes, gem_states):
+    """The column's currency: the one most of its rows read best in, a piece each (readable_unit); a tie goes to the
+    best row's, else to the more valuable currency. None without a price."""
+    units = {}
+    for index, reward in enumerate(rewards):
+        values = piece_values(reward, row_quote(reward, quotes.get(index), gem_states.get(index)))
+        if values:
+            units[index] = readable_unit(values)
+    if not units:
+        return None
+    counts = {unit: list(units.values()).count(unit) for unit in set(units.values())}
+    most = max(counts.values())
+    tied = sorted((unit for unit in counts if counts[unit] == most),
+                  key=lambda unit: QUOTE_UNITS.index(unit) if unit in QUOTE_UNITS else len(QUOTE_UNITS))
+    best = units.get(best_row(rewards, quotes, gem_states))
+    return best if best in tied else tied[0]
+
+
+def column_price(reward, quote, unit):
+    """(value, currency) of one piece of the row in the column's currency `unit`, or in its own where it has no rate
+    for it or would read PANEL_UNIT_MAX or more in it; None without a price."""
+    values = piece_values(reward, quote)
+    if not values:
+        return None
+    if unit in values and values[unit] < PANEL_UNIT_MAX:
+        return values[unit], unit
+    own = readable_unit(values)
+    return values[own], own
+
+
 def read_book(lines):
-    """The reward rows among the lines the OCR read on screen, top to bottom. A line counts as a row of the book only
-    beside the others: the book sets its rows flush right, so a stray match elsewhere on screen stays out."""
-    rewards = [reward for line in lines if (reward := read_reward(line))]
+    """The rows of the book among the lines the OCR read on screen, top to bottom: each reward it recognises, and the
+    rows beside them it cannot price (other_rows). A line counts as a row of the book only beside the others: the book
+    sets its rows flush right, so a stray match elsewhere on screen stays out."""
+    rewards, rest = [], []
+    for line in lines:
+        if reward := read_reward(line):
+            rewards.append(reward)
+        else:
+            rest.append(line)
     boxed = [reward for reward in rewards if reward.line.box[2] > 0]
     if len(boxed) >= 2:
         right = median(box[0] + box[2] for box in (reward.line.box for reward in boxed))
         height = median(reward.line.box[3] for reward in boxed) or 1
         rewards = [reward for reward in rewards if not reward.line.box[2]
                    or abs(reward.line.box[0] + reward.line.box[2] - right) <= 2 * height]
-    return sorted(rewards, key=lambda reward: reward.line.box[1])
+    return sorted((*rewards, *other_rows(rewards, rest)), key=lambda reward: reward.line.box[1])
+
+
+# A line the Runbook cannot price is a row of the book where it stands like one (Fabi, 20.12.2026: every row of the
+# book gets its row in the column, "Unique Jewellery" a dash): at most OTHER_EDGE of a row's writing off the rows'
+# right edge, OTHER_HEIGHT times as high, at most OTHER_SLOT of a row off its place on their grid, and in an unbroken
+# run of rows with the rewards read.
+OTHER_EDGE = 1.0
+OTHER_HEIGHT = (.6, 1.6)
+OTHER_SLOT = .25
+
+
+def other_rows(rewards, lines):
+    """The rows of the book among `lines` (no reward) beside the rewards read, as rows of kind "other"."""
+    boxes = [reward.line.box for reward in rewards if reward.line is not None and min(reward.line.box[2:]) > 0]
+    if not boxes:
+        return []
+    right = median(box[0] + box[2] for box in boxes)
+    height = median(box[3] for box in boxes)
+    grid = book_grid(rewards) or BookGrid(right, boxes[0][1] + boxes[0][3] / 2, PITCH_PER_LINE * height)
+
+    def row(centre):
+        return round((centre - grid.origin) / grid.pitch)
+
+    taken = {row(box[1] + box[3] / 2) for box in boxes}
+    found = {}
+    for line in lines:
+        x, y, width, tall = line.box
+        centre = y + tall / 2
+        if (width <= 0 or not OTHER_HEIGHT[0] * height <= tall <= OTHER_HEIGHT[1] * height
+                or abs(x + width - right) > OTHER_EDGE * height
+                or abs(centre - grid.origin - row(centre) * grid.pitch) > OTHER_SLOT * grid.pitch
+                or row(centre) in taken or len(search_text(line.text).replace(" ", "")) < 3):
+            continue
+        found.setdefault(row(centre), line)
+    # Between the rewards each row belongs to the book; above and below only an unbroken run of them.
+    first, last = min(taken), max(taken)
+    keep = [index for index in found if first < index < last]
+    for start, step in ((first - 1, -1), (last + 1, 1)):
+        index = start
+        while index in found:
+            keep.append(index)
+            index += step
+    return [BookReward("other", found[index].text.strip(), line=found[index]) for index in sorted(keep)]
 
 
 def gem_item_text(reward):

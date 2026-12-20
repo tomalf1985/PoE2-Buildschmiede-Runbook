@@ -9,6 +9,9 @@ step behind "Details" (one click straight to the top, like a Divine Orb) and, fo
 click writes the filter; undo takes it back. Without an item (or from the pop-up) the window opens with two big tabs:
 what the filter shows, kind by kind, and the player's changes with before → after, on/off and undo.
 
+After Fabi's test in game (20.12.2026): the pop-up moves by its head, "more" and "less prominent" show the label they
+lead to, and the stack tile says what it does, with an i that explains it.
+
 Why no HUD part: the filter is decided a few times an evening and needs no place on screen between those moments;
 the pop-up is the quick path in game, the window the overview at the desk (decision in itemfilter.fertig).
 """
@@ -213,7 +216,22 @@ TEXT = {
     "from_stack": ("ab {n} Stück", "ab {n} Stück", "from {n}"),
     "all_steps": ("Details", "Details", "Details"),
     "all_steps_hint": ("alle Stufen, direkt wählen", "alle Stufen, direkt wählen", "every step, pick one"),
-    "stack_like": ("Ab Menge wie {top}", "Ab Menge wie {top}", "From a stack like {top}"),
+    # The stack tile in words that need no question (Fabi, 20.12.2026: "ab Menge wie Divine Orbs, verstehe ich nicht
+    # genau, was das bedeutet").
+    "stack_big": ("Große Stapel hervorheben", "Große Stacks hervorheben", "Highlight big stacks"),
+    "stack_big_hint": ("ab einer Stückzahl deiner Wahl so auffällig wie {top}",
+                       "ab einer Stack-Größe deiner Wahl so auffällig wie {top}",
+                       "from a stack size you pick, as prominent as {top}"),
+    "stack_big_now": ("jetzt: ab {n} Stück so auffällig wie {top}", "jetzt: ab {n} Stück so auffällig wie {top}",
+                      "now: from {n} on, as prominent as {top}"),
+    "stack_big_tip": ("Ab der Stückzahl, die du im nächsten Schritt wählst, zeigt das Spiel einen Stapel {base} wie "
+                      "{top}: gleiche Farben, gleicher Ton, gleiche Lichtsäule. Kleinere Stapel bleiben, wie sie "
+                      "sind. Ausgeblendet wird nichts.",
+                      "Ab der Stack-Größe, die du im nächsten Schritt wählst, zeigt das Spiel einen Stack {base} wie "
+                      "{top}: gleiche Farben, gleicher Sound, gleicher Beam. Kleinere Stacks bleiben, wie sie sind. "
+                      "Ausgeblendet wird nichts.",
+                      "From the stack size you pick next, the game shows a stack of {base} like {top}: same "
+                      "colours, same sound, same beam. Smaller stacks stay as they are. Nothing is hidden."),
     "stack_like_hint": ("Farbe, Ton und Lichtsäule von {top}", "Farbe, Sound und Beam von {top}",
                         "colour, sound and beam of {top}"),
     "ladder_title": ("Wie auffällig soll es sein?", "Wie auffällig soll es sein?", "How prominent should it be?"),
@@ -675,6 +693,21 @@ SHAPES = {"Star": "★", "Kite": "◆", "Pentagon": "⬟", "Circle": "●", "Dia
           "Triangle": "▲", "Cross": "✚", "Moon": "☾", "Raindrop": "●", "UpsideDownHouse": "⬟"}
 GAME_SCENE = "#151515"  # the dark ground in game behind the labels
 GONE = "#6d7178"
+TIP_DELAY = 400  # ms over the i before its tooltip shows, as over a term in the HUD (poe2_term_tooltip.DELAY_MS)
+TIP_WIDTH = 340  # logical pixels a tooltip line wraps at, as in the HUD (poe2_term_tooltip.MAX_WIDTH)
+PREVIEW_SCALE = .2  # points per filter font size of the preview beside "more" and "less prominent"
+
+
+def _label_points(look, scale):
+    """The points a label of the game shows its name in, from the filter's font size (32 without one)."""
+    values = look.get("SetFontSize", ("32",))
+    size = int(values[0]) if values and values[0].isdigit() else 32
+    return max(7, round(size * scale))
+
+
+def _has_icon(look):
+    icon = look.get("MinimapIcon")
+    return bool(icon and len(icon) >= 3 and icon[0] != "-1")
 
 
 class FilterPopup(_Looks):
@@ -693,6 +726,9 @@ class FilterPopup(_Looks):
         self.setup_looks(window, guide.theme, family, max(1.0, guide.layout.px(100) / 100))
         window.configure(bg=self.colors.shell)
         self.body = None
+        self.drag = None  # (pointer x, pointer y, window x, window y) while the head is dragged
+        self.tip = self.tip_job = None  # the i's tooltip and its timer
+        self.previews = {}  # +1/-1: the look "more" / "less prominent" lead to, None for hidden
         self.notice = Notice(window, self.looks)
         self.sources = owner.sources()
         self.source = owner.source(self.sources)
@@ -882,6 +918,8 @@ class FilterPopup(_Looks):
         """Build the content in a new frame and swap it in at once. Its widgets are made before they show, which
         is several times faster than in the visible pop-up, and no half-drawn state flickers."""
         px = self.px
+        self.hide_tip()  # its i goes with the old content
+        self.previews = {}
         body = tk.Frame(self.window, bg=self.colors.shell)
         content = tk.Frame(body, bg=self.colors.shell)
         content.pack(fill="both", expand=True, padx=px(16), pady=(px(12), px(14)))
@@ -922,9 +960,10 @@ class FilterPopup(_Looks):
             widget.pack(**pack)
         return widget
 
-    def game_label(self, parent, look, text, *, small=False, gone=False):
+    def game_label(self, parent, look, text, *, small=False, gone=False, marks=None, scale=None):
         """The label as the game draws it: colours, frame and size from the filter, with its sound, beam and
-        minimap icon beside it."""
+        minimap icon beside it. A small label leaves them out; marks=True gives it beam and minimap icon (the
+        preview beside "more" and "less prominent"). scale: points per filter font size."""
         px = self.px
         box = tk.Frame(parent, bg=GAME_SCENE)
         inner = tk.Frame(box, bg=GAME_SCENE)
@@ -933,33 +972,31 @@ class FilterPopup(_Looks):
             tk.Label(inner, text=text, bg=GAME_SCENE, fg=GONE, font=self.font(9 if small else 10, "overstrike"),
                      bd=0, padx=px(4), pady=px(1)).pack(side="left")
             return box
-        size_values = look.get("SetFontSize", ("32",))
-        size = int(size_values[0]) if size_values and size_values[0].isdigit() else 32
-        points = max(7, round(size * (.22 if small else .3)))
+        points = _label_points(look, scale or (.22 if small else .3))
         fg = _over(parse_color(look.get("SetTextColor", ())) or (200, 200, 200, 255))
         bg = _over(parse_color(look.get("SetBackgroundColor", ())) or (0, 0, 0, 240))
         edge = _over(parse_color(look.get("SetBorderColor", ()))) if look.get("SetBorderColor") else bg
         tk.Label(inner, text=text, bg=bg, fg=fg, font=self.font(points, "bold"), bd=0, padx=px(6), pady=px(1),
                  highlightthickness=max(1, px(1.5)), highlightbackground=edge,
                  highlightcolor=edge).pack(side="left")
-        if small:
+        if not (marks if marks is not None else not small):
             return box
-        marks = []
+        signs = []
         effect = look.get("PlayEffect")
         if effect:
-            marks.append(("┃", BEAMS.get(effect[0], "#cccccc")))
+            signs.append(("┃", BEAMS.get(effect[0], "#cccccc")))
         icon = look.get("MinimapIcon")
-        if icon and len(icon) >= 3 and icon[0] != "-1":
-            marks.append((SHAPES.get(icon[2], "●"), BEAMS.get(icon[1], "#cccccc")))
+        if _has_icon(look):
+            signs.append((SHAPES.get(icon[2], "●"), BEAMS.get(icon[1], "#cccccc")))
         sound = look.get("PlayAlertSound") or look.get("PlayAlertSoundPositional")
-        if sound:
-            marks.append((f"♪{sound[0]}", self.colors.muted))
-        if marks:
+        if sound and not small:
+            signs.append((f"♪{sound[0]}", self.colors.muted))
+        if signs:
             side = tk.Frame(inner, bg=GAME_SCENE)
-            side.pack(side="left", padx=(px(6), 0))
-            for sign, color in marks:
+            side.pack(side="left", padx=(px(4 if small else 6), 0))
+            for sign, color in signs:
                 tk.Label(side, text=sign, bg=GAME_SCENE, fg=color, font=self.font(9, "bold"), bd=0).pack(
-                    side="left", padx=(0, px(3)))
+                    side="left", padx=(0, px(2 if small else 3)))
         return box
 
     def _draw_head(self, parent):
@@ -986,6 +1023,10 @@ class FilterPopup(_Looks):
         text = (f"{self.item.stack_size}x " if self._stackable() and self.item.stack_size > 1 else "") + \
             short_name(self.base_name(), 22)
         self.game_label(right, verdict_look(verdict), text, gone=not shown).pack(anchor="e")
+        # The head moves the pop-up (Fabi, 20.12.2026: "Das Pop-up kann man auch nicht verschieben"), and so does the
+        # margin around the content; the cross still closes.
+        self.drag_by(*(widget for widget in _family(row) if widget is not close))
+        self.drag_by(parent, cursor="")
         what, where = explain(verdict.block if verdict else None, self.language)
         line = tk.Frame(parent, bg=self.colors.shell)
         line.pack(fill="x", pady=(px(6), 0))
@@ -1016,16 +1057,20 @@ class FilterPopup(_Looks):
             for block in verdict.maybe)
 
     def tile(self, parent, ref, title, detail, action, *, glyph=None, sign=None, color=None, chosen=False,
-             enabled=True):
+             enabled=True, info=None, width=None):
+        """A big tile that acts at once. info: (title, text) of an i in its corner; the i does not press the tile.
+        width: logical pixels its words wrap at, by default those of a tile in two columns."""
         px = self.px
         fill = self.colors.tones["selected"][0] if chosen else self.colors.card
         card = self.card(parent, fill=fill, padx=12, pady=9)
         body = card.body
         icon = self.disc(body, ref, 38, glyph=glyph, sign=sign, color=color if enabled else self.colors.muted,
                          side="left", padx=(0, px(10)))
+        if info is not None:
+            self.info_dot(body, *info).pack(side="right", anchor="n", padx=(px(4), 0))
         words = tk.Frame(body, bg=fill)
         words.pack(side="left", fill="x", expand=True)
-        width = (POPUP_WIDTH - 40) // 2 - 80
+        width = (width or (POPUP_WIDTH - 40) // 2 - 80) - (22 if info is not None else 0)
         self.label(words, title, points=11, weight="bold", fill="x", wrap=width,
                    color=None if enabled else self.colors.muted)
         if detail:
@@ -1061,10 +1106,10 @@ class FilterPopup(_Looks):
                               self.tile(frame, ref, title, detail, lambda: self.pick(choice.key), glyph=glyph,
                                         chosen=self.made == choice.key))
             if self.stacks and self._scope() is not None:
-                top = self.top_name()
+                title, detail, info = self.stack_words()
                 makers.append(lambda frame: self.tile(
-                    frame, item_art(TOP_LIKE), self.t("stack_like", top=top), self.t("stack_like_hint", top=top),
-                    lambda: self.show_view("amount"), chosen=self._like_rule() is not None))
+                    frame, item_art(TOP_LIKE), title, detail, lambda: self.show_view("amount"),
+                    chosen=self._like_rule() is not None, info=info))
             self.grid(parent, makers)
         if self._scope() is None or len(self.steps) < 2:
             return
@@ -1072,15 +1117,12 @@ class FilterPopup(_Looks):
         row = tk.Frame(parent, bg=self.colors.shell)
         row.pack(fill="x")
         row.columnconfigure((0, 1, 2), weight=1, uniform="how")
-        up, down = self._neighbour(1), self._neighbour(-1)
         cards = (
-            self.tile(row, None, self.t("more_prominent"), self.t("like_step", step=self.step_words(up))
-                      if up is not None else self.t("at_top"), lambda: self.move(1), sign="▲", color=SAND,
-                      enabled=up is not None),
-            self.tile(row, None, self.t("less_prominent"), self.t("like_step", step=self.step_words(down))
-                      if down is not None else "", lambda: self.move(-1), sign="▼", enabled=down is not None),
+            self.step_tile(row, 1),
+            self.step_tile(row, -1),
+            # In three columns its line wraps instead of running out of the tile ("alle Stufen, direkt" cut off).
             self.tile(row, None, self.t("all_steps"), self.t("all_steps_hint"), lambda: self.show_view("ladder"),
-                      sign="⋯"),
+                      sign="⋯", width=(POPUP_WIDTH - 40) // 3 - 75),
         )
         for column, card in enumerate(cards):
             card.grid(row=0, column=column, sticky="nsew", padx=(0 if column == 0 else self.px(4),
@@ -1103,6 +1145,204 @@ class FilterPopup(_Looks):
         if 0 <= target < len(self.steps):
             return target
         return None
+
+    def step_tile(self, parent, delta):
+        """"More" (+1) or "less prominent" (-1) with the label as the game draws it on the step it leads to: colours,
+        frame, size, beam and minimap icon (Fabi, 20.12.2026: "da sollte aber direkt das entsprechende Icon daneben
+        sein, wie es dann aussehen würde"). The bottom of the ladder shows the label struck out."""
+        px, colors = self.px, self.colors
+        target = self._neighbour(delta)
+        up, enabled = delta > 0, target is not None
+        fill = colors.card
+        card = self.card(parent, fill=fill, padx=10, pady=9)
+        body = card.body
+        head = tk.Frame(body, bg=fill)
+        head.pack(fill="x")
+        self.disc(head, None, 26, sign="▲" if up else "▼", color=(SAND if up else None) if enabled else colors.muted,
+                  side="left", padx=(0, px(8)))
+        self.label(head, self.t("more_prominent" if up else "less_prominent"), points=11, weight="bold",
+                   color=None if enabled else colors.muted, side="left")
+        if not enabled:
+            if up:
+                self.label(body, self.t("at_top"), color=colors.muted, points=9, fill="x", pady=(px(4), 0))
+            return card
+        step = self.steps[target]
+        self.label(body, self.t("like_step", step=self.step_words(target)), color=colors.muted, points=9, fill="x",
+                   pady=(px(3), 0), wrap=(POPUP_WIDTH - 40) // 3 - 30)
+        look = look_of([step.block]) if step.block is not None else None
+        self.previews[delta] = look
+        self.game_label(body, look or {}, self.preview_name(look), small=True, gone=look is None, marks=True,
+                        scale=PREVIEW_SCALE).pack(anchor="w", pady=(px(5), 0))
+        for widget in _family(card):
+            widget.bind("<Button-1>", lambda _event: self.move(delta), add="+")
+            widget.configure(cursor="hand2")
+        return card
+
+    def preview_name(self, look):
+        """The base's name on a preview: whole where it fits the tile, else its last word ("Erhabene Sphäre" may
+        become "Sphäre"). look None: the struck-out label of a hidden item."""
+        name = short_name(self.base_name(), 22)
+        if look is None:
+            font, marks = tkfont.Font(root=self.window, family=self.family, size=9, overstrike=True), 0
+        else:
+            font = tkfont.Font(root=self.window, family=self.family, size=_label_points(look, PREVIEW_SCALE),
+                               weight="bold")
+            marks = bool(look.get("PlayEffect")) + _has_icon(look)
+        # A tile of three in a row, less its padding, the label's frame and the beam and minimap icon beside it.
+        room = self.px((POPUP_WIDTH - 48) // 3 - 20 - 31 - 12 * marks)
+        return name if font.measure(name) <= room else name.split()[-1]
+
+    def stack_words(self):
+        """Title, line and i of the tile for "from N like Divine", in words that need no question (Fabi, 20.12.2026:
+        "was der genau macht, ab Menge wie Divine Orbs, verstehe ich nicht genau"). The line names the amount once
+        one is chosen."""
+        top, current = self.top_name(), self._like_rule()
+        title = self.t("stack_big")
+        detail = (self.t("stack_big_now", n=current.min_stack, top=top) if current is not None
+                  else self.t("stack_big_hint", top=top))
+        return title, detail, (title, self.t("stack_big_tip", base=self.base_name(), top=top))
+
+    # ---------------------------------------------------------------------------------------- the i and its tooltip
+
+    def info_dot(self, parent, title, body):
+        """A small i: over it, or pressed, a tooltip explains in the look of the HUD's tooltips."""
+        px, colors = self.px, self.colors
+        size = px(18)
+        dot = tk.Canvas(parent, width=size, height=size, bg=parent.cget("bg"), highlightthickness=0, bd=0,
+                        cursor="question_arrow")
+        ring = dot.create_oval(1, 1, size - 2, size - 2, outline=colors.muted, width=max(1, px(1.2)))
+        mark = dot.create_text(size / 2, size / 2, text="i", fill=colors.muted, font=self.font(9, "bold"))
+
+        def light(on):
+            color = colors.text if on else colors.muted
+            dot.itemconfigure(ring, outline=color)
+            dot.itemconfigure(mark, fill=color)
+
+        def enter(_event):
+            light(True)
+            self.hide_tip()
+            self.tip_job = self.window.after(TIP_DELAY, lambda: self.show_tip(dot))
+
+        def leave(_event):
+            light(False)
+            self.hide_tip()
+
+        dot.bind("<Enter>", enter)
+        dot.bind("<Leave>", leave)
+        dot.bind("<Button-1>", lambda _event: self.show_tip(dot))
+        dot.tip = (title, body)
+        return dot
+
+    def show_tip(self, dot):
+        """The tooltip of an i as the HUD draws its own (poe2_term_tooltip): a thin edge, the title in the accent
+        colour, the text below, beside the i and inside the screen. It lets clicks through and leaves the keyboard
+        with the game."""
+        if self.tip_job is not None:
+            self.window.after_cancel(self.tip_job)
+            self.tip_job = None
+        if not dot.winfo_exists():
+            return
+        px, theme = self.px, self.guide.theme
+        tip = self.tip
+        if tip is None or not tip.winfo_exists():
+            tip = self.tip = tk.Toplevel(self.window)
+            tip.withdraw()
+            tip.overrideredirect(True)
+            tip.attributes("-topmost", True)
+            tip.frame = tk.Frame(tip, padx=px(10), pady=px(7))
+            tip.frame.pack(fill="both", expand=True)
+            tip.title_label = tk.Label(tip.frame, anchor="w", justify="left", bd=0)
+            tip.title_label.pack(anchor="w")
+            tip.body_label = tk.Label(tip.frame, anchor="w", justify="left", bd=0)
+            tip.body_label.pack(anchor="w", pady=(px(3), 0))
+        title, body = dot.tip
+        control = getattr(theme, "control", self.colors.card)
+        tip.configure(bg=getattr(theme, "edge", self.colors.muted), padx=1, pady=1)
+        tip.frame.configure(bg=control)
+        heading = self.family
+        if callable(getattr(self.app, "theme_font", None)):
+            try:
+                heading = self.app.theme_font(heading=True) or heading
+            except (AttributeError, KeyError, TypeError):
+                logging.debug("Itemfilter: Überschrift-Schrift fehlt.", exc_info=True)
+        tip.title_label.configure(text=title, bg=control, fg=theme.accent, font=(heading, 10, "bold"),
+                                  wraplength=px(TIP_WIDTH))
+        tip.body_label.configure(text=body, bg=control, fg=theme.text, font=self.font(10), wraplength=px(TIP_WIDTH))
+        tip.update_idletasks()
+        width, height = tip.winfo_reqwidth(), tip.winfo_reqheight()
+        x, y = dot.winfo_rootx(), dot.winfo_rooty() + dot.winfo_height() + px(6)
+        left, top, right, bottom = self._area((x, y))
+        if x + width > right:
+            x = max(left, dot.winfo_rootx() + dot.winfo_width() - width)
+        if y + height > bottom:
+            y = max(top, dot.winfo_rooty() - px(6) - height)
+        tip.geometry(f"+{x}+{y}")
+        tip.deiconify()
+        tip.lift()
+        native = getattr(self.app, "native", None)
+        if native is not None and hasattr(native, "set_click_mode"):
+            try:
+                tip.update_idletasks()
+                native.set_click_mode(tip, True, no_activate=True)
+            except (OSError, tk.TclError):
+                logging.debug("Itemfilter: Tooltip ohne Klickdurchlässigkeit.", exc_info=True)
+
+    def hide_tip(self):
+        if self.tip_job is not None:
+            try:
+                self.window.after_cancel(self.tip_job)
+            except tk.TclError:
+                pass
+            self.tip_job = None
+        if self.tip is not None and self.tip.winfo_exists():
+            self.tip.withdraw()
+
+    # ---------------------------------------------------------------------------------------- moving
+
+    def drag_by(self, *widgets, cursor="fleur"):
+        """Pressing one of these widgets and moving the mouse moves the pop-up; it stays on the monitor."""
+        for widget in widgets:
+            widget.bind("<ButtonPress-1>", self._drag_start, add="+")
+            widget.bind("<B1-Motion>", self._drag_move, add="+")
+            widget.bind("<ButtonRelease-1>", self._drag_end, add="+")
+            if cursor:
+                widget.configure(cursor=cursor)
+
+    def _drag_start(self, event):
+        self.hide_tip()
+        self.drag = (event.x_root, event.y_root, *self.origin())
+
+    def _drag_move(self, event):
+        if self.drag is None:
+            return
+        start_x, start_y, x, y = self.drag
+        left, top, right, bottom = self._area((event.x_root, event.y_root))
+        width, height = self.window.winfo_width(), self.window.winfo_height()
+        x = max(left, min(x + event.x_root - start_x, right - width))
+        y = max(top, min(y + event.y_root - start_y, bottom - height))
+        self.window.geometry(f"+{x}+{y}")
+
+    def _drag_end(self, _event):
+        self.drag = None
+
+    def origin(self):
+        """(x, y) of the pop-up's top left corner, as last placed."""
+        found = re.search(r"\+(-?\d+)\+(-?\d+)$", self.window.geometry())
+        if found:
+            return int(found.group(1)), int(found.group(2))
+        return self.window.winfo_rootx(), self.window.winfo_rooty()
+
+    def _area(self, point):
+        """(left, top, right, bottom) of the work area of the monitor at a point."""
+        native = getattr(self.app, "native", None)
+        if native is not None and hasattr(native, "work_area"):
+            try:
+                area = native.work_area(point=point)
+            except (OSError, tk.TclError):
+                area = None
+            if area:
+                return area
+        return 0, 0, self.window.winfo_screenwidth(), self.window.winfo_screenheight()
 
     def top_name(self):
         info = base_info(TOP_LIKE)
@@ -1246,13 +1486,7 @@ class FilterPopup(_Looks):
         window.update_idletasks()
         x, y = window.winfo_pointerxy()
         native = getattr(self.app, "native", None)
-        area = None
-        if native is not None and hasattr(native, "work_area"):
-            try:
-                area = native.work_area(point=(x, y))
-            except (OSError, tk.TclError):
-                area = None
-        left, top, right, bottom = area or (0, 0, window.winfo_screenwidth(), window.winfo_screenheight())
+        left, top, right, bottom = self._area((x, y))
         height = min(self.body.winfo_reqheight(), bottom - top - px(40))
         place_x = x + px(24) if x + px(24) + width <= right else x - px(24) - width
         place_y = min(max(top, y - px(60)), bottom - height - px(8))
@@ -1272,11 +1506,15 @@ class FilterPopup(_Looks):
                 track(window)
 
     def redraw(self):
+        """The new content where the pop-up stands, also where the player moved it; grown, it stays on the monitor."""
         self.draw()
-        self.window.update_idletasks()
-        geometry = self.window.geometry().split("+")
-        height = min(self.body.winfo_reqheight(), self.window.winfo_screenheight() - self.px(40))
-        self.window.geometry(f"{self.px(POPUP_WIDTH)}x{height}+{geometry[1]}+{geometry[2]}")
+        window, px = self.window, self.px
+        window.update_idletasks()
+        x, y = self.origin()
+        left, top, right, bottom = self._area((x, y))
+        height = min(self.body.winfo_reqheight(), bottom - top - px(40))
+        y = max(top, min(y, bottom - height - px(8)))
+        window.geometry(f"{px(POPUP_WIDTH)}x{height}+{x}+{y}")
 
     # ---------------------------------------------------------------------------------------- actions
 
@@ -1473,7 +1711,16 @@ class FilterPopup(_Looks):
     def close(self):
         if self.window.winfo_exists():
             self.notice.hide()  # its timer would call into the closed window
+            self.hide_tip()
             self.window.destroy()
+
+
+def _family(widget):
+    """The widget and everything in it."""
+    found = [widget]
+    for child in widget.winfo_children():
+        found += _family(child)
+    return found
 
 
 def _over(color, scene=GAME_SCENE):

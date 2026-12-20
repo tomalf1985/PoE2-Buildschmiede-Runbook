@@ -13,7 +13,7 @@ from poe2_item_craft import (affix_caps, augment_choices, craft_choices, craftab
                             item_quality, midpoint_roll, put_affix, remove_affix, set_augment, set_item_level,
                             set_item_quality, socket_slots)
 from poe2_lexicon import base_items, catalogue
-from poe2_overlay_controls import AutoHideScrollbar
+from poe2_overlay_controls import AutoHideScrollbar, watch
 from poe2_overlay_lookup import search_text
 from poe2_overlay_theme_art import theme_family
 
@@ -144,7 +144,7 @@ class BaseCatalogue(_BuildImportDialog):
         self.slot.bind("<<ComboboxSelected>>", self.change_slot)
         self.group.bind("<<ComboboxSelected>>", self.filter)
         self.kind.bind("<<ComboboxSelected>>", self.filter)
-        self.query.trace_add("write", self.filter)
+        watch(self.window, self.query, self.filter)
         self.bases.bind("<<ListboxSelect>>", self.select)
         self.bases.bind("<Double-1>", lambda _: self.accept())
         self.bases.bind("<Return>", lambda _: self.accept())
@@ -315,7 +315,7 @@ class CraftEditor(_BuildImportDialog):
         ttk.Label(find, text=text("Modifikator suchen", "Find modifier")).pack(side="left", padx=(0, 6))
         self.entry = ttk.Entry(find, textvariable=self.search)
         self.entry.pack(side="left", fill="x", expand=True)
-        self.search.trace_add("write", self.filter)
+        watch(self.window, self.search, self.filter)
         self.family_frame, self.families = _list(self.body, 5, horizontal=True)
         self.family_frame.pack(fill="both", expand=True)
         self.families.bind("<<ListboxSelect>>", self.select_family)
@@ -554,7 +554,7 @@ class RuneEditor(_BuildImportDialog):
         self.query = tk.StringVar()
         entry = ttk.Entry(fields, textvariable=self.query)
         entry.grid(row=1, column=1, sticky="ew")
-        self.query.trace_add("write", self.filter)
+        watch(self.window, self.query, self.filter)
         frame, self.choices = _list(self.body, 8)
         frame.pack(fill="both", expand=True)
         self.choices.bind("<<ListboxSelect>>", self.select)
@@ -582,7 +582,7 @@ class RuneEditor(_BuildImportDialog):
         slots = socket_slots(self.gear)
         first = next((i for i, (name, _) in enumerate(slots) if not name), 0)
         self.refresh(first)
-        self.window.bind("<Destroy>", self.restore_parent)
+        self.window.bind("<Destroy>", self.restore_parent, add="+")
         self.show(entry)
 
     def local_name(self, name):

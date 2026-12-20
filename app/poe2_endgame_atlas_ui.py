@@ -43,7 +43,7 @@ ATLAS_SHORT_TABS = {"progression": ("Fortschritt", "Fortschritt", "Progression")
                     "device": ("Apparat", "Device", "Device")}
 # The tier path names where each Waystone stage leads.
 STAGE_GOALS = {
-    "early": ("Festung der Wegbereiter", "Precursor Fortress", "Precursor Fortress"),
+    "early": ("Wegbereiter-Festung", "Precursor Fortress", "Precursor Fortress"),
     "mid": ("Brennender Monolith", "Burning Monolith", "Burning Monolith"),
     "late": ("Turm des Ursprungs", "Origin Tower", "Origin Tower"),
 }
@@ -247,6 +247,137 @@ TABLET_RULES = (
      "Each empty slot, including a locked one, adds to random league content."),
 )
 
+# Where to go first in the Atlas, proposal B of the draft "Wohin zuerst im Atlas?" (Fabi, 20.12.2026: "schön
+# minimalistisch"): under the tier bar a path of round pictures, a switch Softcore Trade / SSF and below it only the
+# step of now. Texts as (de, hybrid, en): de takes the German client names, hybrid the English ones.
+PATH_STEPS = ("tower", "master", "fortress", "leagues")
+# SSF may play the league mechanic of an item it needs before the first Atlas Master point.
+PATH_ORDER = {"trade": PATH_STEPS, "ssf": ("tower", "leagues", "master", "fortress")}
+PATH_MODE_PREFERENCE = "atlas_path_mode"
+# The league mechanics become the step of now once this Fortress boss fell: "ash" (Arbiter of Ash, T6–T10) as in the
+# draft, or "divinity" (Arbiter of Divinity, T11–T15). Still open in the draft; one word to change.
+LEAGUES_AFTER = "ash"
+# Fabi's picture of the Precursor Fortress (20.12.2026), a round tower in the forest, in the topic pack.
+FORTRESS_ART = "topics/precursor-fortress.webp"
+# The first tower shows the Waystone of Doryani's first step, the Atlas Masters Hilda, the league mechanics Breach.
+PATH_ART = {"tower": WAYSTONE_ART, "master": MASTER_QUEST_ART["atlas-hilda"], "fortress": FORTRESS_ART,
+            "leagues": QUEST_ART["breach"]}
+PATH_GLYPHS = {"tower": "atlas_progression", "master": "atlas_master_hunt", "fortress": "boss",
+               "leagues": "atlas_quests"}
+# Big enough to read on Fabi's 4K screen (the HUD scales it with px).
+PATH_ICON_SIZE = 42
+PATH_HEADING = ("Wohin zuerst?", "Wohin zuerst?", "Where to first?")
+PATH_MODES = {"trade": ("Softcore-Trade", "Softcore Trade", "Softcore Trade"), "ssf": ("SSF", "SSF", "SSF")}
+# What the line under the path calls the step it shows.
+PATH_STATES = {"now": ("Jetzt", "Jetzt", "Now"), "done": ("Erledigt", "Erledigt", "Done"),
+               "open": ("Nebenbei", "Nebenbei", "Alongside"), "later": ("Danach", "Danach", "Later")}
+PATH_TEXT = {
+    "tower": {
+        "short": ("Erster Turm", "Erster Tower", "First Tower"),
+        "title": ("Doryanis Wegstein und erster Wegbereiter-Turm", "Doryanis Waystone und erster Precursor Tower",
+                  "Doryani’s Waystone and the first Precursor Tower"),
+        "note": ("Das machst du immer zuerst. Die Schritte stehen unter „Nächste Atlasaufgabe“.",
+                 "Das machst du immer zuerst. Die Schritte stehen unter „Nächste Atlasaufgabe“.",
+                 "Always first. The steps are under “Next Atlas quest”."),
+    },
+    "master": {
+        "short": ("Atlasmeister", "Atlas Master", "Atlas Master"),
+        "title": ("Ersten Atlasmeister-Punkt holen", "Ersten Punkt bei einem Atlas Master holen",
+                  "Earn your first Atlas Master point"),
+        # Not verified that Hilda is usually closest (draft question 3): so only "usually", and any master works.
+        "note": ("Meist Hilda, aber jeder Meister geht.", "Meist Hilda, aber jeder Atlas Master geht.",
+                 "Usually Hilda, but any Atlas Master works."),
+    },
+    "fortress": {
+        "short": ("Festung", "Fortress", "Fortress"),
+        "title": ("Wegbereiter-Festung und ihre Bosse", "Precursor Fortress und ihre Bosse",
+                  "The Precursor Fortress and its bosses"),
+        "note": ("Karten in der Festung geben Atlaspunkte.", "Maps in der Fortress geben Atlas Points.",
+                 "Maps in the Fortress give Atlas points."),
+    },
+    "leagues": {
+        "short": ("Liga-Mechaniken", "Liga-Mechaniken", "League mechanics"),
+        "title": ("Liga-Mechaniken nach Interesse", "Liga-Mechaniken nach Interesse", "League mechanics you like"),
+        "note": ("Du musst nicht alle freischalten. Mach nur die Quests, die dich interessieren.",
+                 "Du musst nicht alle freischalten. Mach nur die Quests, die dich interessieren.",
+                 "You don’t need all of them. Only do the quests you care about."),
+    },
+}
+# The league step in SSF while it comes before the Atlas Master.
+PATH_SSF_LEAGUE = {
+    "short": ("Liga für dein Item", "Liga für dein Item", "League for your item"),
+    "title": ("Liga für dein Item", "Liga für dein Item", "League for your item"),
+    "note": ("Brauchst du ein bestimmtes Item, kannst du zuerst die passende Liga-Mechanik spielen.",
+             "Brauchst du ein bestimmtes Item, kannst du zuerst die passende Liga-Mechanik spielen.",
+             "Need a specific item? You can play the matching league mechanic first."),
+}
+# Chips under the step: the Atlas Masters (Hilda first), the Fortress bosses with their tier and the league
+# mechanics; each opens its questline, a finished one shows a check.
+PATH_MASTERS = ("atlas-hilda", "atlas-doryani", "atlas-jado")
+PATH_BOSSES = (("atlas-precursors.ash", "T6–T10"), ("atlas-precursors.divinity", "T11–T15"))
+PATH_LEAGUES = {
+    "atlas-delirium": ("Delirium", "Delirium", "Delirium"),
+    "atlas-ritual": ("Ritual", "Ritual", "Ritual"),
+    "atlas-breach": ("Riss", "Breach", "Breach"),
+    "atlas-abyss": ("Abgrund", "Abyss", "Abyss"),
+    "atlas-expedition": ("Expedition", "Expedition", "Expedition"),
+    "atlas-temple": ("Tempel", "Temple", "Temple"),
+}
+# The tier's resistance and loot filter targets as a folded tip (Fabi, 20.12.2026: "ein Tipp, den man dann ausblenden
+# kann, wenn man einmal gelesen hat ... was eben dann Platz spart für die Questreihen"). "Verstanden" hides it for good
+# in the profile's hidden_tips, as the crossed-out eye hides the Well helper (poe2_well_endgame_view); one tip per tier,
+# whose targets differ. The options' "Ausgeblendete Tipps wieder zeigen" and the page's "Tipp zeigen" bring it back.
+TARGET_TIP = "atlas.targets.{stage}"
+TARGET_TIP_TITLE = ("Tipp · Widerstände und Beutefilter", "Tipp · Resists und Loot Filter",
+                    "Tip · Resistances and loot filter")
+TIP_UNDERSTOOD = ("Verstanden", "Verstanden", "Got it")
+TIP_SHOW = ("Tipp zeigen", "Tipp zeigen", "Show tip")
+
+
+def atlas_path(stage_index, mode="trade", progress=None):
+    """The path for a tier (0–2) and Softcore Trade or SSF: (order of the steps, state of each step, step of now).
+
+    progress says what the checklist knows as done: tower, master, ash and divinity; a higher tier counts the earlier
+    steps as done. A state is now, done, open (goes on alongside) or later.
+    """
+    progress = progress or {}
+    order = PATH_ORDER.get(mode, PATH_STEPS)
+    divinity = bool(progress.get("divinity"))
+    ash = bool(progress.get("ash")) or divinity or stage_index >= 2
+    # The Arbiter of Ash waits behind the first tower.
+    tower = bool(progress.get("tower")) or ash or stage_index >= 1
+    master = bool(progress.get("master")) or stage_index >= 1
+    through = divinity if LEAGUES_AFTER == "divinity" else ash
+    if not tower:
+        now = "tower"
+    elif not master:
+        now = "leagues" if mode == "ssf" else "master"
+    elif not through:
+        now = "fortress"
+    else:
+        now = "leagues"
+    done = {"tower": tower, "master": master, "fortress": divinity, "leagues": False}
+    states = {}
+    for step in order:
+        if step == now:
+            states[step] = "now"
+        elif done[step]:
+            states[step] = "done"
+        elif (step == "fortress" and ash) or (step == "leagues" and mode == "ssf" and tower):
+            states[step] = "open"
+        else:
+            states[step] = "later"
+    return order, states, now
+
+
+def path_text(step, field, language, mode="trade", states=None):
+    """A text of a path step: short (under its picture), title or note. SSF names the league step after the item it
+    needs while that step comes before the Atlas Master."""
+    texts = PATH_TEXT[step]
+    if step == "leagues" and mode == "ssf" and (states or {}).get("master") != "done":
+        texts = PATH_SSF_LEAGUE
+    return display_label(texts[field], language)
+
 
 def atlas_text(data, value, language):
     return data.get("localized_text", {}).get(language, {}).get(value, value)
@@ -325,6 +456,19 @@ class EndgamePanel(tk.Frame):
         # (Fabi, 18.12.2026: the page looked bloated).
         self.progression_quest_open = False
         self.progression_quest_card = None
+        # Where to go first (proposal B): the step a click on the path shows, as (tier, step), and whether the tier's
+        # targets tip is open; both start anew with the HUD, folded. The HUD hands in its preferences as (get, save)
+        # for the Trade/SSF choice and the hidden tips; the panel alone keeps them in memory.
+        self.path_shown = None
+        self.path_now = None
+        self.path_buttons = []
+        self.path_mode_buttons = {}
+        self.target_tip_open = False
+        self.target_tip_card = None
+        self.tip_show_button = None
+        self.tip_understood_button = None
+        self.preferences = None
+        self.local_preferences = {}
         self.guide_sections = {}
         self.guide_section_index = ""
         self.quest_index = 0
@@ -1137,8 +1281,12 @@ class EndgamePanel(tk.Frame):
         return atlas_text(self.data or {}, value, self.get_language())
 
     def _task(self, value, prefix=""):
+        return self._task_on(self.tab, value, prefix)
+
+    def _task_on(self, tab, value, prefix=""):
+        """The check id of a line on an Atlas tab, also from another tab (the path reads the quests' checks)."""
         key = self.data.get("checklist_keys", {}).get(value, value)
-        return hud_check_id("atlas", self.tab, prefix + key)
+        return hud_check_id("atlas", tab, prefix + key)
 
     def _task_button(self, parent, task, color):
         done = self.checklist["checked"].get(task, False)
@@ -1799,9 +1947,9 @@ class EndgamePanel(tk.Frame):
             label = "Area boss guide" if english else "Boss-Guide für dieses Gebiet"
             self._button(self.controls, label, lambda: self._set("tab", "boss"))
 
+        self._atlas_path(language)
         self._progression_quest(stage, language)
-        if checkpoints := stage["checkpoints"]:
-            self._metric_cards([self._metric_tile(name, value, language) for name, value in checkpoints.items()])
+        self._target_tip(stage, progression, language)
         tones = {key: self.palette.get(tone, self.tab_colors.get(tone, "#c6a9ec"))
                  for key, _, _, tone in PROGRESSION_TOPICS}
         # Getting started and the experienced view share one switch below the targets.
@@ -1930,6 +2078,301 @@ class EndgamePanel(tk.Frame):
                 self.text.window_create("end", window=self._pill(switch), align="center", padx=self.px(4))
             self.text.insert("end", "\n")
 
+    # Where to go first: proposal B (Fabi, 20.12.2026) -------------------------------------------------------------
+
+    def _preference(self, key, default=None):
+        if self.preferences:
+            return self.preferences[0](key, default)
+        return self.local_preferences.get(key, default)
+
+    def _save_preferences(self, **changes):
+        if self.preferences:
+            self.preferences[1](**changes)
+        else:
+            self.local_preferences.update(changes)
+
+    def path_mode(self):
+        mode = self._preference(PATH_MODE_PREFERENCE, "trade")
+        return mode if mode in PATH_ORDER else "trade"
+
+    def set_path_mode(self, mode):
+        if mode not in PATH_ORDER or mode == self.path_mode():
+            return
+        self._save_preferences(**{PATH_MODE_PREFERENCE: mode})
+        self.path_shown = None
+        self.render(top_index=self.text.index("@0,0"))
+
+    def _checked(self, task):
+        return bool(self.on_check and self.checklist is not None and self.checklist["checked"].get(task))
+
+    def _quest_step_done(self, ident):
+        return self._checked(self._task_on("quests", ident))
+
+    def _questline_done(self, ident):
+        quest = next((quest for quest in self._questlines() if quest["id"] == ident), None)
+        return bool(quest and quest["steps"]) and all(self._quest_step_done(step["id"]) for step in quest["steps"])
+
+    def path_progress(self):
+        """What the checklist knows as done for the path: a tier's milestones or the matching quest steps."""
+        stages = self.data["progression"]["stages"]
+
+        def tier_done(index):
+            milestones = stages[index]["milestones"] if index < len(stages) else ()
+            return bool(milestones) and all(self._checked(self._task_on("progression", line, f"{number}. "))
+                                            for number, line in enumerate(milestones, start=1))
+
+        return {"tower": tier_done(0) or self._quest_step_done("atlas-precursors.tower"),
+                "master": any(self._questline_done(ident) for ident in PATH_MASTERS),
+                "ash": tier_done(1) or self._quest_step_done("atlas-precursors.ash"),
+                "divinity": tier_done(2) or self._quest_step_done("atlas-precursors.divinity")}
+
+    def _show_path_step(self, step):
+        """A click on a picture shows that step below the path; the step of now, or the shown one again, goes back."""
+        top = self.text.index("@0,0")
+        shown = self.path_shown[1] if self.path_shown and self.path_shown[0] == self.stage_index else self.path_now
+        self.path_shown = None if step in (shown, self.path_now) else (self.stage_index, step)
+        self.render(top_index=top)
+
+    def _atlas_path(self, language):
+        """Proposal B: "Where to first?" with the switch Softcore Trade / SSF, the path as round pictures and below it
+        only the step of now (or the one clicked)."""
+        tone = self.tab_colors.get("progression", self.palette["info"])
+        mode = self.path_mode()
+        progress = self.path_progress()
+        order, states, now = atlas_path(self.stage_index, mode, progress)
+        self.path_now = now
+        shown = now
+        if self.path_shown and self.path_shown[0] == self.stage_index and self.path_shown[1] in states:
+            shown = self.path_shown[1]
+        self._path_header(language, mode, tone)
+        self.path_buttons = self._path_icons(order, states, shown, language, mode)
+        self._path_step(shown, states, language, mode, progress, tone)
+
+    def _path_header(self, language, mode, tone):
+        p, px = self.palette, self.px
+        outer = tk.Frame(self.text, bg=self.text["bg"])
+        outer.detail_inset, outer.detail_right = self.detail_inset, self.detail_right
+        row = tk.Frame(outer, bg=self.text["bg"])
+        row.grid(row=0, column=0, sticky="ew")
+        row.columnconfigure(0, weight=1)
+        title = tk.Label(row, text=display_label(PATH_HEADING, language), anchor="w", bg=self.text["bg"],
+                         fg=p["text"], font=self.make_font(self.ui_font, 11, "bold"), padx=0, pady=0)
+        title.grid(row=0, column=0, sticky="w")
+        # The switch as two small chips at the right: chosen in the theme's blue, never sand.
+        bar = self._round_bar(row)
+        bar.grid(row=0, column=1, sticky="e")
+        self.path_mode_buttons = {}
+        for column, key in enumerate(PATH_ORDER):
+            selected = key == mode
+            surface, button = self._card_button(bar, display_label(PATH_MODES[key], language), tone, selected,
+                                                lambda key=key: self.set_path_mode(key), centered=True)
+            button.configure(width=0, padx=px(9), font=self.make_font(self.ui_font, 9, "bold" if selected else "normal"),
+                             fg=p["text"] if selected else p["muted"])
+            surface.grid(row=0, column=column, sticky="nsew",
+                         padx=self._bar_gap(column, len(PATH_ORDER), self.tile_gap, bar.pad), pady=bar.pad)
+            self.path_mode_buttons[key] = button
+        self.card_grids.append((outer, 1, ()))
+        self._embed_line(outer)
+
+    def _path_icons(self, order, states, shown, language, mode):
+        """The steps as round pictures with their name below and a small arrow between them, like the goals of the
+        Atlas planner: the step of now on the theme's blue, done ones with a green check, later ones dimmed."""
+        p, px = self.palette, self.px
+        outer = tk.Frame(self.text, bg=self.text["bg"])
+        outer.detail_inset, outer.detail_right = self.detail_inset, self.detail_right
+        frame = tk.Frame(outer, bg=self.text["bg"])
+        frame.grid(row=0, column=0, sticky="ew")
+        count = len(order)
+        for column in range(2 * count - 1):
+            if column % 2:
+                frame.columnconfigure(column, weight=0)
+            else:
+                frame.columnconfigure(column, weight=1, uniform="atlas-path")
+        font, bold = self.make_font(self.ui_font, 9), self.make_font(self.ui_font, 9, "bold")
+        ground = mix_color(p["control"], "#000000", .35)
+        size = px(PATH_ICON_SIZE)
+        buttons = []
+        for position, step in enumerate(order):
+            state = states[step]
+            ink = p["muted"] if state == "later" else p["text"]
+            icon = disc_icon(frame, size, art=PATH_ART[step], glyph=PATH_GLYPHS[step], color=ink,
+                             ground=p["active"] if state == "now" else ground, shade=.55 if state == "later" else 1.0,
+                             badge=p["success"] if state == "done" else None)
+            label = path_text(step, "short", language, mode, states)
+            strong = step == shown
+            button = tk.Button(frame, text=label, image=icon, compound="top", width=1,
+                               command=lambda step=step: self._show_path_step(step),
+                               font=bold if strong else font, fg=p["text"] if strong else ink,
+                               activeforeground=p["text"], bg=self.text["bg"], activebackground=self.text["bg"],
+                               justify="center", anchor="n", bd=0, padx=px(2), pady=px(3), cursor="hand2",
+                               highlightthickness=0, relief="flat", overrelief="flat")
+            button.icon = icon
+            button.path_step, button.path_state = step, state
+            button.goal_label, button.goal_font = label, bold if strong else font
+            button.grid(row=0, column=2 * position, sticky="nsew")
+            buttons.append(button)
+            if position + 1 < count:
+                arrow = tk.Label(frame, text="›", bg=self.text["bg"], fg=p["muted"],
+                                 font=self.make_font(self.ui_font, 13, "bold"), padx=0, pady=0)
+                arrow.grid(row=0, column=2 * position + 1, sticky="n", pady=(max(0, size // 2 - px(10)), 0))
+
+        def wrap(event):
+            limit = max(px(30), (event.width - px(14) * (count - 1)) // count - px(6))
+            for button in buttons:
+                caption = "\n".join(wrap_lines(self, button.goal_font, button.goal_label, limit))
+                if button["text"] != caption:
+                    button.configure(text=caption)
+
+        frame.bind("<Configure>", wrap)
+        self.card_grids.append((outer, 1, ()))
+        self._embed_line(outer)
+        return buttons
+
+    def _path_step(self, step, states, language, mode, progress, tone):
+        """The shown step: its state and title, one short line and its chips."""
+        state = states[step]
+        with self._detail_block(tone):
+            self._line(path_text(step, "title", language, mode, states),
+                       label=display_label(PATH_STATES[state], language), checkable=False)
+            self._line(path_text(step, "note", language, mode, states), "muted", checkable=False)
+            if step == "master":
+                self._path_chips([(name, MASTER_QUEST_ART.get(ident), "atlas_master_hunt", ident,
+                                   self._questline_done(ident))
+                                  for ident, name in ((ident, ident.removeprefix("atlas-").title())
+                                                      for ident in PATH_MASTERS)])
+            elif step == "fortress":
+                self._path_chips(self._boss_chips(language, progress))
+            elif step == "leagues":
+                self._path_chips(self._league_chips(language))
+                if states.get("fortress") == "open":
+                    # The Fortress goes on alongside up to its last boss.
+                    chips = [chip for chip in self._boss_chips(language, progress) if not chip[4]]
+                    if chips:
+                        self.text.insert("end", display_label(PATH_STATES["open"], language) + "  ", "muted")
+                        self._path_chips(chips)
+
+    def _boss_chips(self, language, progress):
+        done = {"atlas-precursors.ash": progress.get("ash") or progress.get("divinity") or self.stage_index >= 2,
+                "atlas-precursors.divinity": progress.get("divinity")}
+        return [(f"{self._quest_step_title(ident, language)} · {tier}", None, "boss", ident, bool(done[ident]))
+                for ident, tier in PATH_BOSSES]
+
+    def _league_chips(self, language):
+        chips = []
+        for quest in self._questlines():
+            names = PATH_LEAGUES.get(quest["id"])
+            if names:
+                _, art, glyph = self._quest_visual(quest)
+                chips.append((display_label(names, language), art, glyph, quest["id"],
+                              self._questline_done(quest["id"])))
+        return chips
+
+    def _path_chips(self, chips):
+        """Small chips in one wrapping line: (name, art, glyph, quest or step id, done). A click opens the quest."""
+        if not chips:
+            return
+        p, px = self.palette, self.px
+        fill = self.card_fill(mix_color(p["control"], p["text"], .08))
+        for name, art, glyph, anchor, done in chips:
+            chip = self._button(self.text, name, lambda anchor=anchor: self._open_progression_quest(anchor),
+                                fill=fill, edge=fill)
+            if done:
+                icon = round_check(chip, px(16), True, p["success"])
+            else:
+                icon = disc_icon(chip, px(20), art=art, glyph=glyph, color=p["text"],
+                                 ground=mix_color(p["control"], "#000000", .35))
+            chip.configure(image=icon, compound="left", font=self.make_font(self.ui_font, 9), padx=px(6),
+                           pady=px(2))
+            chip.icon = icon
+            chip.path_anchor, chip.path_done = anchor, done
+            self.text.window_create("end", window=self._pill(chip), align="center", padx=px(2))
+        self.text.insert("end", "\n")
+
+    def tip_hidden(self, tip):
+        hidden = self._preference("hidden_tips")
+        return isinstance(hidden, list) and tip in hidden
+
+    def _hidden_tips(self):
+        hidden = self._preference("hidden_tips")
+        return [item for item in hidden if isinstance(item, str)] if isinstance(hidden, list) else []
+
+    def hide_tip(self, tip):
+        hidden = self._hidden_tips()
+        if tip not in hidden:
+            self._save_preferences(hidden_tips=[*hidden, tip])
+        self.target_tip_open = False
+        self.render(top_index=self.text.index("@0,0"))
+
+    def show_tip(self, tip):
+        hidden = self._hidden_tips()
+        if tip in hidden:
+            self._save_preferences(hidden_tips=[item for item in hidden if item != tip])
+        self.target_tip_open = True
+        self.render(top_index=self.text.index("@0,0"))
+
+    def _toggle_target_tip(self):
+        top = self.text.index("@0,0")
+        self.target_tip_open = not self.target_tip_open
+        self.render(top_index=top)
+
+    def _target_tip(self, stage, progression, language):
+        """The tier's resistance and loot filter targets: one folded line with an i; open, the target tiles, the note
+        and "Verstanden", which hides the tip; then only a small "Tipp zeigen" at the foot brings it back."""
+        checkpoints = stage.get("checkpoints")
+        if not checkpoints:
+            return
+        p, px = self.palette, self.px
+        tip = TARGET_TIP.format(stage=stage["id"])
+        if self.tip_hidden(tip):
+            button = self._button(self.controls, display_label(TIP_SHOW, language), lambda: self.show_tip(tip))
+            icon = hud_icon(button, "eye", px(13), p["muted"])
+            button.configure(image=icon, compound="left", fg=p["muted"], font=self.make_font(self.ui_font, 9))
+            button.icon = icon
+            self.tip_show_button = button
+            return
+        opened = self.target_tip_open
+        self.target_tip_card = self._tip_row(display_label(TARGET_TIP_TITLE, language) + ("  ▾" if opened else "  ▸"),
+                                             opened, self._toggle_target_tip)
+        if not opened:
+            return
+        self._attach_next()
+        with self._detail_block(self.tab_colors.get("progression", p["info"])):
+            self._metric_cards([self._metric_tile(name, value, language) for name, value in checkpoints.items()])
+            note = progression.get("compact_notes", {}).get("note", {}).get(language) or self._text(progression["note"])
+            self._line(note, "muted", checkable=False)
+            understood = self._button(self.text, display_label(TIP_UNDERSTOOD, language), lambda: self.hide_tip(tip))
+            self.text.window_create("end", window=self._pill(understood), align="center", padx=px(2))
+            self.text.insert("end", "\n")
+            self.tip_understood_button = understood
+
+    def _tip_row(self, label, opened, command):
+        """A quiet line: an i in a small ring and the tip's name, muted until it is open."""
+        p, px = self.palette, self.px
+        outer = tk.Frame(self.text, bg=self.text["bg"])
+        outer.detail_inset, outer.detail_right = self.detail_inset, self.detail_right
+        row = tk.Frame(outer, bg=self.text["bg"])
+        row.grid(row=0, column=0, sticky="ew")
+        row.columnconfigure(1, weight=1)
+        ring = disc(row, px(18), self.card_fill(p["control"]), p["muted"], max(1, px(1.2)))
+        badge = tk.Label(row, image=ring, text="i", compound="center", bg=self.text["bg"], fg=p["text"],
+                         font=self.make_font(self.ui_font, 8, "bold"), bd=0, padx=0, pady=0, cursor="hand2")
+        badge.ring = ring
+        badge.grid(row=0, column=0, padx=(px(6), 0))
+        button = tk.Button(row, text=label, command=command, width=1, anchor="w", justify="left",
+                           font=self.make_font(self.ui_font, 9, "bold" if opened else "normal"),
+                           fg=p["text"] if opened else p["muted"], activeforeground=p["text"],
+                           bg=self.text["bg"], activebackground=self.text["bg"], bd=0, relief="flat",
+                           overrelief="flat", highlightthickness=0, padx=px(6), pady=px(2), cursor="hand2")
+        button.grid(row=0, column=1, sticky="ew")
+        # A click on the i opens the tip too; invoke() makes it a click target of the HUD in the game.
+        badge.invoke = button.invoke
+        badge.bind("<ButtonRelease-1>", lambda _event: button.invoke())
+        button.row_indent = px(30)
+        button.tip_badge = badge
+        self.card_grids.append((outer, 1, (button,)))
+        self._embed_line(outer)
+        return button
+
     def _toggle_progression_quest(self):
         top = self.text.index("@0,0")
         self.progression_quest_open = not self.progression_quest_open
@@ -1962,9 +2405,6 @@ class EndgamePanel(tk.Frame):
             self._guide_section(scope, "slots", title, tone,
                                 lambda: self._progression_tablet_slots(progression, language))
             self._website_section_cards("atlas-details", scope, tone)
-            title = "Resistance and loot filter" if english else "Widerstände und Beutefilter"
-            self._guide_section(scope, "gearing-targets", title, tone,
-                                lambda: self._progression_note(progression, "note", language))
             if progression.get("farming"):
                 self._button(self.controls, "Bases & iLvl" if english else "Basen & iLvl",
                              self._toggle_farming)
@@ -2577,6 +3017,10 @@ class EndgamePanel(tk.Frame):
         self.quest_categories.clear()
         self.quest_choices.clear()
         self.card_grids.clear()
+        # The last target tiles would otherwise keep their whole destroyed page until the next ones.
+        self.metric_frame, self.metric_tips = None, []
+        self.path_buttons, self.path_mode_buttons = [], {}
+        self.target_tip_card = self.tip_show_button = self.tip_understood_button = None
         self.detail_backgrounds.clear()
         self.detail_surfaces.clear()
         self.detail_inset = self.detail_right = self.detail_depth = 0

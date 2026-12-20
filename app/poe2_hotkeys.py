@@ -38,6 +38,10 @@ ITEM_FILTER_ACTION = 30
 ITEM_FILTER_COPY_ACTION = 31
 # Keys that let the game copy the item under the mouse first, and what follows the copy.
 ITEM_COPY_ACTIONS = {ITEM_CHECK_ACTION: ITEM_COPY_ACTION, ITEM_FILTER_ACTION: ITEM_FILTER_COPY_ACTION}
+# The Runbook key (Fabi, 20.12.2026): "Item prüfen" and "Runenbuch-Preise lesen" may share one key, no other two
+# actions. Only "Item prüfen" goes to the native layer then; in game its copy and the book's reading start together
+# (poe2_runeshape_ui.RuneshapeReader.runbook_key), and an item under the mouse wins.
+RUNBOOK_KEY_ACTIONS = (ITEM_CHECK_ACTION, RUNESHAPE_ACTION)
 HUD_HOTKEYS = {1: ("HUD anzeigen / verbergen", "F8"), 2: ("HUD bearbeiten", "F9"),
                3: ("Overlay beenden", "F10"), 4: ("Bedienung zurückholen", "Strg+Umschalt+F9"),
                5: ("Start / Pause / Weiter", ""), 6: ("Timer zurücksetzen", ""),
@@ -393,6 +397,13 @@ def hotkey_binding(text):
         return None
 
 
+def shared_runbook_key(keys):
+    """Whether "Item prüfen" and "Runenbuch-Preise lesen" share one key, the Runbook key. Compares the keys as
+    parsed: Strg+R and Ctrl+R are one key. `keys`: {action: key text}."""
+    item, book = (hotkey_binding(str(keys.get(action) or "")) for action in RUNBOOK_KEY_ACTIONS)
+    return item is not None and item == book
+
+
 def saved_hotkeys(saved):
     """{action: key} of a profile's saved keys ({"1": "F8", ...}), defaults for the rest. A shortcut added after the
     profile saved its keys gets its default only if no other action uses that key: the clash would otherwise reset
@@ -410,38 +421,47 @@ def saved_hotkeys(saved):
             timer_bindings(keys)
         except ValueError:
             keys[action] = ""
+        else:
+            if action in RUNBOOK_KEY_ACTIONS and shared_runbook_key(keys):
+                keys[action] = ""  # a default never makes the Runbook key, the player does
     return keys
 
 
+def _parsed_binding(text, translate=str):
+    """(modifiers, key) of one key text; ValueError with the field's message where it is not a key."""
+    mask = pad_mask(text)
+    if mask is not None:
+        if not mask:
+            raise ValueError(translate("Unbekannter Controller-Knopf: {key}. Nutze z. B. Pad LB+A.").format(key=text))
+        return 0, PAD_KEY | mask
+    prefix, name = _parts(text)
+    if any(piece.upper() not in MODIFIERS for piece in prefix):
+        raise ValueError(translate("Unbekannte Kombination: {key}").format(key=text))
+    flags = 0
+    for piece in prefix:
+        flags |= MODIFIERS[piece.upper()]
+    key = _key_code(name)
+    if key is None:
+        raise ValueError(translate("Ungültige Taste {key}. Nutze z. B. 9, F6 oder Strg+Alt+R.").format(key=text))
+    return flags, key
+
+
 def timer_bindings(values, translate=str):
+    """{action: (modifiers, key)} for the native layer. Each key once; only the Runbook key (RUNBOOK_KEY_ACTIONS on
+    one key) stands for two actions, and goes on as "Item prüfen" alone."""
     bindings = {}
-    used = set()
+    used = {}
     for action in HUD_HOTKEYS:
         text = values.get(action, "").strip()
         if not text:
             continue
-        mask = pad_mask(text)
-        if mask is not None:
-            if not mask:
-                raise ValueError(translate("Unbekannter Controller-Knopf: {key}. Nutze z. B. Pad LB+A.").format(key=text))
-            binding = 0, PAD_KEY | mask
-            if binding in used:
-                raise ValueError(translate("{key} ist im Guide bereits belegt.").format(key=text))
-            used.add(binding)
-            bindings[action] = binding
-            continue
-        prefix, name = _parts(text)
-        if any(piece.upper() not in MODIFIERS for piece in prefix):
-            raise ValueError(translate("Unbekannte Kombination: {key}").format(key=text))
-        flags = 0
-        for piece in prefix:
-            flags |= MODIFIERS[piece.upper()]
-        key = _key_code(name)
-        if key is None:
-            raise ValueError(translate("Ungültige Taste {key}. Nutze z. B. 9, F6 oder Strg+Alt+R.").format(key=text))
-        binding = flags, key
+        binding = _parsed_binding(text, translate)
         if binding in used:
-            raise ValueError(translate("{key} ist im Guide bereits belegt.").format(key=text))
-        used.add(binding)
+            if {used[binding], action} != set(RUNBOOK_KEY_ACTIONS):
+                raise ValueError(translate("{key} ist im Guide bereits belegt.").format(key=text))
+            bindings.pop(RUNESHAPE_ACTION, None)
+            bindings[ITEM_CHECK_ACTION] = binding
+            continue
+        used[binding] = action
         bindings[action] = binding
     return bindings

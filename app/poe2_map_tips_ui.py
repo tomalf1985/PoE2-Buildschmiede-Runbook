@@ -24,9 +24,9 @@ from poe2_map_tips import (ASKED_RATINGS, DROP_REPORTS, LOW_REPORTS, MANY_LABELS
                            RATING_LABELS, RATING_STEPS, RATINGS, REGION_LABELS, REPORT_LABELS, REPORT_PHRASES,
                            SUPPLY_LABELS, WAYSTONE_TIERS, clean_note, label, level_tier, report_kinds, tier_level,
                            tier_reading, tip_worth)
-from poe2_market import format_price, market_category_for
+from poe2_market import format_price, market_category_for, market_unit_art
 from poe2_overlay_base import INFO, MUTED, SUCCESS
-from poe2_overlay_controls import FlowRow, PATCH_STATUS
+from poe2_overlay_controls import FlowRow, PATCH_STATUS, watch
 from poe2_overlay_theme_art import mix_color
 from poe2_round_art import (RoundPill, arrow_disc, art_lead, as_font, disc_icon, fit_pill, photo_banner,
                             photo_disc, photo_size, pill_button, pill_image, pill_with_art)
@@ -386,17 +386,23 @@ def round_pill(view, parent, text, action, color, *, primary=False, points=9, pa
     return button
 
 
-def _chip(view, parent, text, color, action=None, *, edge=False, art=None):
+def _chip(view, parent, text, color, action=None, *, edge=False, art=None, art_after=None):
     """The lexicon's chip (ItemSheet), round in Design C: a label with its capsule as picture, tinted from the card.
-    edge rings it in its colour, for the own pick of the player's Atlas tree; art puts a small picture at its start."""
+    edge rings it in its colour, for the own pick of the player's Atlas tree; art puts a small picture at its start,
+    or after the words art_after that the chip starts with (a price's sign behind its number)."""
     px = view.layout.px
     fill = parent.cget("bg")
     font = view.ui_font(8, "bold")
     ring = None  # no line around a chip (Fabi, 18.12.2026: the thin frames do not render cleanly)
     spot = None
     if art:
-        lead, size, left = art_lead(as_font(parent, font), px(8), px(2))
-        text, spot = lead + text, (size, left)
+        measured = as_font(parent, font)
+        lead, size, left = art_lead(measured, px(8), px(2))
+        if art_after is None:
+            text, spot = lead + text, (size, left)
+        else:
+            room = " " * max(1, -(-(size + max(3, size // 5)) // max(1, measured.measure(" "))))
+            text, spot = art_after + room + text, (size, px(8) + measured.measure(art_after))
     chip = tk.Label(parent, text=text, compound="center", padx=0, pady=0, font=font, bd=0, bg=fill,
                     fg=color, highlightthickness=0)
     chip.lit = False
@@ -567,7 +573,9 @@ def _tip_row(view, parent, tip, language, *, title=None, action=None, worth=None
         row.badge = _chip(view, badges, f'Community · {tip["count"]} {players}', INFO)
     if worth and worth[0] >= PRICE_SHOWN:
         item = worth[1].get(language) or worth[1]["en"]
-        row.price = _chip(view, badges, f"≈ {format_price(worth[0], language)} Divine · {item}", SUCCESS)
+        # "≈ 1,4 [Divine] · item": the currency as its sign behind the number (Fabi, 20.12.2026).
+        row.price = _chip(view, badges, f"· {item}", SUCCESS, art=market_unit_art("Divine Orb"),
+                          art_after=f"≈ {format_price(worth[0], language)} ")
     row.tip, row.body = tip, body
     return row
 
@@ -1390,7 +1398,7 @@ def render_map_report(view, sheet, map_id, ask=()):
         if len(text) > NOTE_LIMIT:
             note.set(text[:NOTE_LIMIT])
         sync()
-    note.trace_add("write", limit)
+    watch(entry, note, limit)
 
     def ready():
         return bool(count() or clean_note(note.get())) and not card.sending and not done

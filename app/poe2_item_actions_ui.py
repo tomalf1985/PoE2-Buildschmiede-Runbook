@@ -32,12 +32,13 @@ from poe2_item_actions import (AFFIX_LIMITS, BASE_LEVEL_CLASSES, BASE_RARITIES, 
                                market_level_bounds, market_runes, market_sockets, market_trade_url,
                                item_levels, market_price_lookup, trade_item, trade_league_name, trade_leagues,
                                trade_limit_state, trade_search_rules, warm_trade_tables, TradeOfferPage)
-from poe2_market import market_art, market_exchange_rates, market_item_key, market_quote, market_unit_art
+from poe2_market import exchange_only, market_art, market_exchange_rates, market_item_key, market_quote, market_unit_art
 from poe2_price_summary import price_text, unit_label
 from poe2_overlay_controls import AutoHideScrollbar, FlowRow
 from poe2_overlay_theme_art import mix_color, theme_family
 from poe2_well_of_souls import (in_well_of_souls, tier_color, tier_summary, tier_table, veiled_side, veiled_sides,
                                 well_pool)
+from poe2_website_content import TIMEOUT as WEBSITE_TIMEOUT
 from plattform import place_window, window_origin
 
 SAMPLES = tuple((step + .5) / 4 for step in range(4))
@@ -634,7 +635,9 @@ class TradeDialog:
     TIERS = {"implicit": ("Impl.", "Impl."), "corrupted": ("Verd.", "Corr."), "sanctified": ("Heil.", "Sanct."),
              "pseudo": ("Σ", "Σ")}
     # How long a market price may take to load, and how often the check looks, in ms; then the Trade search runs.
-    MARKET_WAIT = 6000
+    # The wait outlasts one request to the website (its TIMEOUT): 6 s gave up on a slower answer that was still
+    # allowed to come (Sadred, 20.12.2026).
+    MARKET_WAIT = (WEBSITE_TIMEOUT + 2) * 1000
     MARKET_POLL = 150
     # A view whose content stands only once its first answer is there (the market view: price and history) keeps
     # its window hidden until then, SHOW_WAIT ms at most: it opens once, complete, instead of changing size on screen
@@ -686,6 +689,8 @@ class TradeDialog:
         self.preview_pinned = False
         self.hover_job = None
         self.filter_rows = []
+        # (variable, trace) pairs: Tcl holds each trace callback, and with it the whole dialog, until it is removed.
+        self.traces = []
         # Every check starts folded: free affixes and further filters open on request, the listings get the room.
         self.show_empty = tk.BooleanVar(parent, value=False)
         self.affix_sections = None
@@ -1068,7 +1073,7 @@ class TradeDialog:
         self.league_entry.bind("<Return>", lambda _: self._finish_league(True))
         self.league_entry.bind("<Escape>", lambda _: self._finish_league(False))
         self.league_entry.bind("<FocusOut>", lambda _: self._finish_league(True))
-        self.league.trace_add("write", self._show_league)
+        self._watch(self.league, self._show_league)
         self._show_league()
 
     def _show_league(self, *_):
@@ -1120,8 +1125,9 @@ class TradeDialog:
         self._remember_league(self.league.get())
         if self.listing and getattr(self, "results", None) is not None:
             self._invalidate_results()
-            if self.market_quote is not None:
-                # The price of the other league, or none: then the search button finds listings.
+            if self.market_quote is not None or self._exchange_item():
+                # The price of the other league, or none: then the search button finds listings (currency says why
+                # it has no price, _no_exchange_price).
                 self._cancel_market()
                 self.market_quote = None
                 if not self._check_market():
@@ -1305,20 +1311,37 @@ class TradeDialog:
 
     # ---- market prices
 
-    def _check_market(self, tries=0):
-        """Shows the market price of an item the market prices list by its name; False if there is none, so the
-        Trade search runs as before. While the prices of the league still load, it waits up to MARKET_WAIT."""
-        market = getattr(self.app, "market", None)
+    def _market_key(self):
+        """(lookup, key) of the item for the market prices: market_price_lookup and market_item_key, or None."""
         lookup = market_price_lookup(self.listing, self.raw)
-        key = market_item_key(*lookup[:2]) if lookup else None
+        return lookup, market_item_key(*lookup[:2]) if lookup else None
+
+    def _exchange_item(self):
+        """Whether the item trades only at the Currency Exchange (exchange_only): GGG's Trade lists none."""
+        return self.listing is not None and exchange_only(self._market_key()[1])
+
+    def _check_market(self, tries=0, refresh=False):
+        """Shows the market price of an item the market prices list by its name; False if there is none, so the
+        Trade search runs as before. While the prices of the league still load, it waits up to MARKET_WAIT. An item
+        of the Currency Exchange never goes on to that search: without a price it says why (_no_exchange_price).
+        `refresh` asks the website again even in the pause the prices keep after a failed request."""
+        market = getattr(self.app, "market", None)
+        lookup, key = self._market_key()
         league = trade_league_name(self.league.get())
+        exchange = exchange_only(key)
         if market is None or key is None or not league or not getattr(self.app, "website_enabled", True):
-            return False
+            return self._no_exchange_price() if exchange else False
         try:
             # Chaos Orbs need the league's currency prices beside the category's own.
-            state = market.get(key[0], online=True, league=league, unit="Chaos Orb")
+            state = market.get(key[0], online=True, league=league, unit="Chaos Orb", refresh=refresh)
+            if not refresh and state.snapshot is None and state.status != "loading":
+                # No prices at all, as after a request that failed: the store waits minutes before it asks again,
+                # across a restart too, and each check meanwhile went to the Trade search; a Divine Orb found
+                # nothing there (Sadred, 20.12.2026). A check asks once more right away; MarketStore.get lets one
+                # such request through every MANUAL_RETRY_SECONDS, longer than MARKET_WAIT.
+                state = market.get(key[0], online=True, league=league, unit="Chaos Orb", refresh=True)
         except ValueError:
-            return False
+            return self._no_exchange_price() if exchange else False
         if quote := market_quote(state.snapshot, *key):
             # The snapshot finds the price history of the quote's category (MarketView).
             self.market_snapshot = state.snapshot
@@ -1328,7 +1351,40 @@ class TradeDialog:
             self._status(self.text("Marktpreis wird geladen …", "Loading the market price …"))
             self.market_job = self.window.after(self.MARKET_POLL, lambda: self._retry_market(tries + 1))
             return True
-        return False
+        return self._no_exchange_price(state) if exchange else False
+
+    def _no_exchange_price(self, state=None):
+        """An item of the Currency Exchange without a market price: instead of the Trade search, which lists no
+        currency and answered "Keine Angebote", the check says why there is no price and what helps. `state` holds
+        the league's prices (MarketState), which may have come without this item, or why they did not come.
+        Returns True: the check is handled."""
+        snapshot = state.snapshot if state is not None else None
+        problem = getattr(state, "problem", ()) or ()
+        self._market_alone(True)
+        button = getattr(self, "search_button", None)
+        again = button.cget("text") if button is not None else self.text("Suchen", "Search")
+        exchange = ("Währung wird nur im Währungstausch gehandelt, die Trade-Suche findet sie nicht.",
+                    "Währung wird nur über die Currency Exchange gehandelt, die Trade-Suche findet sie nicht.",
+                    "Currency trades only at the Currency Exchange; the Trade search does not find it.")
+        if not getattr(self.app, "website_enabled", True):
+            reason = ("Kein Kurs: Website-Inhalte sind in den Optionen ausgeschaltet, und nur sie bringen die Kurse.",
+                      "Kein Kurs: Website-Inhalte sind in den Optionen ausgeschaltet, und nur sie bringen die Kurse.",
+                      "No rate: website content is turned off in settings, and only it brings the rates.")
+            retry = ("", "", "")
+        elif not trade_league_name(self.league.get()):
+            reason = ("Kein Kurs: Wähle oben eine Liga.",) * 2 + ("No rate: pick a league above.",)
+            retry = ("", "", "")
+        elif snapshot is None:
+            why = (f" ({problem[0]})", f" ({problem[1]})") if problem else ("", "")
+            reason = (f"Gerade kein Kurs: Die Marktpreise der Website kamen nicht an{why[0]}.",) * 2 + (
+                f"No rate right now: the website's market prices did not arrive{why[1]}.",)
+            retry = (f"„{again}“ lädt sie noch einmal.",) * 2 + (f"“{again}” loads them once more.",)
+        else:
+            reason = ("Kein Kurs: Die Marktpreise dieser Liga nennen dafür keinen.",) * 2 + (
+                "No rate: the market prices of this league name none for it.",)
+            retry = ("", "", "")
+        self._status(" ".join(filter(None, (self.terms(*reason), self.terms(*exchange), self.terms(*retry)))))
+        return True
 
     def _retry_market(self, tries):
         self.market_job = None
@@ -1453,19 +1509,26 @@ class TradeDialog:
     MARKET_SOURCE = True
     MARKET_STALE = 3 * 3600
 
-    def _market_note(self, *, short=False):
-        """"Göttliche · poe.ninja · vor 12 Min." and, for a stack, its value: "3 Stück: 3,6"."""
-        quote, stack = self.market_quote
-        unit = unit_label(quote.unit, self.language)
-        if short:
-            return f"{unit} · " + self.text("Marktpreis", "market price")
-        parts = [unit, "poe.ninja"] if self.MARKET_SOURCE else [unit]
+    def _market_parts(self):
+        """["poe.ninja", "vor 12 Min."], without MARKET_SOURCE only the age of an old price, and "zuletzt gehandelt".
+        The currency stands beside the price as its picture, never as a word next to it (Fabi, 20.12.2026)."""
+        quote = self.market_quote[0]
+        parts = ["poe.ninja"] if self.MARKET_SOURCE else []
         old = datetime.now(timezone.utc).timestamp() - quote.timestamp > self.MARKET_STALE
         if (self.MARKET_SOURCE or old) and (age := listing_age(
                 datetime.fromtimestamp(quote.timestamp, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), self.language)):
             parts.append(age)
         if quote.row.historical:
             parts.append(self.text("zuletzt gehandelt", "last traded"))
+        return parts
+
+    def _market_note(self, *, short=False):
+        """"poe.ninja · vor 12 Min." and, for a stack, its value: "3 Stück: 3,6"."""
+        quote, stack = self.market_quote
+        unit = unit_label(quote.unit, self.language)
+        if short:
+            return self.text("Marktpreis", "Market price")
+        parts = self._market_parts()
         if stack > 1:
             total = price_text(quote.value * stack, self.language)
             parts.append(self.text(f"{stack} Stück: {total}", f"{stack} in stack: {total}"))
@@ -1553,11 +1616,11 @@ class TradeDialog:
         self._summarize_more_filters()
         # Starts loading the league's exchange rates while the player picks filters.
         self._exchange_rates(trade_league_name(self.league.get()))
-        self.tolerance.trace_add("write", self._update_tolerance)
+        self._watch(self.tolerance, self._update_tolerance)
         for variable in (self.price_minimum, self.price_maximum, self.price_order, self.availability, self.listed,
                          self.base_choice):
-            variable.trace_add("write", self._query_changed)
-        self.rarity.trace_add("write", self._rarity_changed)
+            self._watch(variable, self._query_changed)
+        self._watch(self.rarity, self._rarity_changed)
 
     def _compose(self):
         """The detailed view: item and modifiers, the folded further filters, then the listings."""
@@ -1914,7 +1977,7 @@ class TradeDialog:
             minimum = tk.StringVar(self.window, value=str(value) if value and key in lower else "")
             maximum = tk.StringVar(self.window, value=str(value) if value and key not in lower else "")
             for variable in (minimum, maximum):
-                variable.trace_add("write", lambda *_, checked=checked: self._level_edited(checked))
+                self._watch(variable, lambda *_, checked=checked: self._level_edited(checked))
             filters[key] = (checked, minimum, maximum)
         return filters
 
@@ -2459,7 +2522,7 @@ class TradeDialog:
                 if all(word in found for word in words):
                     line.pack(fill="x", pady=(px(3), 0))
 
-        state.query.trace_add("write", narrow)
+        self._watch(state.query, narrow)
 
     def _tier_rows(self, line, entry):
         """The tiers of one offer: folded, the best reachable tier in its colour; a click opens the table of tier,
@@ -2608,9 +2671,9 @@ class TradeDialog:
             controls.roll = exact_low
         self.filter_rows.append(controls)
         self._set_bounds(controls)
-        override.trace_add("write", lambda *_: self._update_row_tolerance(controls))
+        self._watch(override, lambda *_: self._update_row_tolerance(controls))
         for value in (lo, hi):
-            value.trace_add("write", lambda *_: self._bounds_edited(controls))
+            self._watch(value, lambda *_: self._bounds_edited(controls))
         return controls
 
     def _checked_changed(self, controls):
@@ -3146,6 +3209,12 @@ class TradeDialog:
             return
         # Started by hand while the search of the copied item waits for the league list: that one is this one.
         self.open_search_waits = False
+        if cursor is None and self._exchange_item():
+            # Currency trades only at the Currency Exchange: the button asks the market prices again instead of
+            # GGG's Trade, which lists none (Sadred, 20.12.2026: a Divine Orb found "Keine Angebote").
+            self._cancel_market()
+            self._check_market(refresh=True)
+            return
         reason = reason or ("Mehr laden" if cursor else "Suchen-Knopf")
         self.trade_searched = True
         self._market_alone(False)
@@ -3587,6 +3656,18 @@ class TradeDialog:
                     self.show_job):
             if job is not None:
                 self.window.after_cancel(job)
+        # Without this every closed price window stayed in memory with all its widgets and pictures: Tcl still held
+        # the trace callbacks, and they the dialog (Dauertest 19.12.2026).
+        for variable, trace in self.traces:
+            try:
+                variable.trace_remove("write", trace)
+            except tk.TclError:
+                pass
+        self.traces.clear()
+
+    def _watch(self, variable, callback):
+        """trace_add that ends with the window, see _on_destroy."""
+        self.traces.append((variable, variable.trace_add("write", callback)))
 
     def _work_area(self, anchor):
         native = getattr(self.app, "native", None)
