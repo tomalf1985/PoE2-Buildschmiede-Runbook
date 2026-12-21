@@ -34,9 +34,12 @@ Windows und Linux landen im selben GitHub-Release (Tag v<Version>).
 
 Wichtig
 -------
-- Die App sucht beim Start und danach stuendlich ueber Velopack nach Updates (app/plattform/
-  companion_update_velopack.py). Ein neues Update zeigt das HUD als Update-Zeile; "Aktualisieren" laedt es
-  (wenn moeglich als Delta), beendet das Runbook, installiert und startet es neu.
+- Beim Start installiert die App ein neues Update selbst, bevor das Fenster aufgeht, und startet neu
+  (app/plattform/companion_update_velopack.py). Dauert der Download laenger als 10 Sekunden, laeuft er im
+  Hintergrund weiter und das Update wird beim naechsten Start installiert.
+- Waehrend die App laeuft, sucht sie stuendlich weiter. Ein dabei gefundenes Update zeigt das HUD als
+  Update-Zeile; "Aktualisieren" laedt es (wenn moeglich als Delta), beendet das Runbook, installiert und
+  startet es neu.
 - Woher die Updates kommen, schreibt das Build-Skript in packaging.json: Standard sind die GitHub-Releases
   des Repos, auf das der git-Remote "origin" zeigt (anders mit -RepoUrl bzw. --repo). Mit -Pre sucht die App auch nach Vorabversionen. Fuer lokale Tests:
       .\Velopack\build-windows.ps1 -UpdateUrl .\Velopack\Releases

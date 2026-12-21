@@ -11,6 +11,7 @@ import json
 import logging
 from pathlib import Path
 import re
+import threading
 
 from poe2_companion_update import UpdateRelease
 
@@ -71,6 +72,44 @@ def check_for_update() -> tuple[UpdateRelease, object] | None:
 
 def download(update) -> None:
     manager().download_updates(update)
+
+
+def update_on_start(wait_seconds: float = 10.0) -> None:
+    """Installs a newer version before the Runbook opens and restarts into it; returns when there is none.
+
+    A download that takes longer than wait_seconds goes on in the background and is installed at the next start.
+    """
+    try:
+        pending = manager().get_update_pending_restart()
+        if pending is not None:
+            _restart_into(pending)
+        found = []
+        worker = threading.Thread(target=_fetch, args=(found,), name="velopack-start-update", daemon=True)
+        worker.start()
+        worker.join(wait_seconds)
+        if found:
+            _restart_into(found[0])
+        if worker.is_alive():
+            logging.info("Runbook-Update: Download läuft weiter und wird beim nächsten Start installiert.")
+    except Exception:
+        logging.warning("Runbook-Update beim Start fehlgeschlagen.", exc_info=True)
+
+
+def _fetch(found: list) -> None:
+    try:
+        update = manager().check_for_updates()
+        if update is None or update.IsDowngrade:
+            return
+        manager().download_updates(update)
+        found.append(update)
+    except Exception:
+        logging.warning("Runbook-Update: Prüfung oder Download fehlgeschlagen.", exc_info=True)
+
+
+def _restart_into(update) -> None:
+    logging.info("Runbook-Update: installiere und starte neu.")
+    manager().apply_updates_and_restart(update)
+    raise SystemExit(0)
 
 
 def apply_after_exit(update) -> None:

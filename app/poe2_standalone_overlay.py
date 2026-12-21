@@ -8152,6 +8152,10 @@ def main():
         native = create_native_overlay()
         if native and not native.claim():
             return 0
+        if PACKAGE_CHANNEL == "velopack":
+            from plattform.companion_update_velopack import update_on_start
+
+            update_on_start()
         http = server.start_local_server(DATA_DIR, port=server.PORT, allow_alternate_port=True)
         overlay = StandaloneOverlay(http, DATA_DIR, native)
         overlay.settings_on_start = command == "settings"
