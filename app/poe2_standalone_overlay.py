@@ -5274,6 +5274,14 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         waiting = self.waiting_update
 
         def check():
+            if PACKAGE_CHANNEL == "velopack":
+                # Velopack installs: its release feed and updater stand in for the Setup and AppImage ones.
+                from plattform.companion_update_velopack import check_for_update as velopack_update
+
+                found = velopack_update()
+                if found and waiting and waiting[0] == found[0]:
+                    return waiting
+                return found or (None, None)
             if IS_WINDOWS and INSTALLED_BUILD:
                 from plattform.companion_update_windows import cleanup_finished_updaters
 
@@ -5527,6 +5535,9 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
                         f"{BRAND_URL}companion-hilfe/?sprache={self.language}#companion-download")
 
     def _install_companion_update(self, title, release, setup):
+        if PACKAGE_CHANNEL == "velopack":
+            self._install_velopack_update(title, release, setup)
+            return
         if not IS_WINDOWS:
             self._install_appimage_update(title, release, setup)
             return
@@ -5569,6 +5580,31 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
                     cancel_update_install(helper)
 
         self._run_companion_update(download, complete)
+
+    def _install_velopack_update(self, title, release, update):
+        """Download with Velopack, close the Runbook and let Velopack's updater install and restart it."""
+        from plattform.companion_update_velopack import apply_after_exit, download
+
+        english = self.language == "en"
+        self.current.flash("Downloading the update …" if english else "Update wird heruntergeladen …")
+
+        def complete(succeeded, _value):
+            if not succeeded:
+                self._offer_companion_download(title, release, install_failed=True)
+                return
+            self.close()
+            if not self.closed:
+                # Velopack installs a downloaded update at the next start.
+                self.inform(title, f"Runbook {release.version} is downloaded and installs at the next start." if english
+                            else f"Runbook {release.version} ist heruntergeladen und wird beim nächsten Start "
+                            "installiert.", parent=self._companion_dialog_parent())
+                return
+            try:
+                apply_after_exit(update)
+            except Exception as error:
+                logging.warning("Velopack-Update konnte nicht gestartet werden: %s", error)
+
+        self._run_companion_update(lambda: download(update), complete)
 
     def _install_appimage_update(self, title, release, update):
         from plattform.companion_update_appimage import install_update, restart_after_exit

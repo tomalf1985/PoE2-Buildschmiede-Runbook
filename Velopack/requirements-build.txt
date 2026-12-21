@@ -1,0 +1,3 @@
+# Build tools for the Velopack package. velopack must have the same version as vpk in .config/dotnet-tools.json.
+pyinstaller==6.22.3
+velopack==1.2.161

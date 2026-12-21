@@ -2,3 +2,7 @@
 app/userdata/
 __pycache__/
 *.pyc
+# Velopack-Build
+Velopack/.venv/
+Velopack/.work/
+Velopack/Releases/
