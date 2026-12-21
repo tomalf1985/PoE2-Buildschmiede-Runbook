@@ -1,0 +1,102 @@
+name: Velopack build
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+    paths: ["app/**", "Velopack/**", ".github/workflows/velopack.yml"]
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Upload to GitHub Releases (as a draft)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+# Both jobs add their files to the same release, so one run at a time per ref.
+concurrency:
+  group: velopack-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  meta:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      pre: ${{ steps.read.outputs.pre }}
+      upload: ${{ steps.read.outputs.upload }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: read
+        shell: bash
+        run: |
+          file=app/poe2_overlay_version.py
+          version=$(sed -n 's/^VERSION *= *"\([^"]*\)".*/\1/p' "$file")
+          stage=$(sed -n 's/^RELEASE_STAGE *= *"\([^"]*\)".*/\1/p' "$file")
+          upload=false
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::Tag $GITHUB_REF_NAME does not match VERSION $version"; exit 1; }
+            upload=true
+          elif [ "${{ inputs.upload }}" = true ]; then
+            upload=true
+          fi
+          # A build with a release stage such as "Beta" is a pre-release and looks for pre-releases.
+          pre=false; [ -n "$stage" ] && pre=true
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          echo "pre=$pre" >>"$GITHUB_OUTPUT"
+          echo "upload=$upload" >>"$GITHUB_OUTPUT"
+          echo "Version $version, pre-release $pre, upload $upload" >>"$GITHUB_STEP_SUMMARY"
+
+  windows:
+    needs: meta
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Build
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $options = @{ Python = (Get-Command python).Source; RepoUrl = "https://github.com/$env:GITHUB_REPOSITORY" }
+          if ('${{ needs.meta.outputs.pre }}' -eq 'true') { $options.Pre = $true }
+          if ('${{ needs.meta.outputs.upload }}' -eq 'true') { $options.Delta = $true; $options.Upload = $true }
+          ./Velopack/build-windows.ps1 @options
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runbook-windows-${{ needs.meta.outputs.version }}
+          path: Velopack/Releases/
+          retention-days: 14
+
+  linux:
+    # After Windows, so the two uploads do not race to create the release.
+    needs: [meta, windows]
+    # The oldest supported runner: the AppImage needs a glibc at least as new as the build system's.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Python and Tk
+        run: sudo apt-get update && sudo apt-get install -y python3 python3-tk python3-venv
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Build
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -- --repo "https://github.com/$GITHUB_REPOSITORY"
+          [ "${{ needs.meta.outputs.pre }}" = true ] && set -- "$@" --pre
+          [ "${{ needs.meta.outputs.upload }}" = true ] && set -- "$@" --delta --upload
+          sh Velopack/build-linux.sh "$@"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runbook-linux-${{ needs.meta.outputs.version }}
+          path: Velopack/Releases/
+          retention-days: 14
