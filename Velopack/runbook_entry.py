@@ -1,13 +1,9 @@
-"""Entry point of the Velopack build: lets Velopack handle its install and update hooks, then starts the Runbook.
-
-Velopack starts the app with its own arguments while installing, updating and uninstalling. velopack.App().run()
-handles those and exits; for an ordinary start it returns at once and the Runbook starts as usual.
-"""
-
 import velopack
 
 
 def run() -> int:
+    # Must come first: Velopack starts the app with its own arguments to install, update and uninstall,
+    # handles them here and exits. On a normal start it returns at once.
     velopack.App().run()
     from poe2_standalone_overlay import main
 

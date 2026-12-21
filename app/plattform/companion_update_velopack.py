@@ -1,8 +1,8 @@
-"""Updates of the Velopack build: check, download and apply them through Velopack's UpdateManager.
+"""Updates of the Velopack build.
 
-The build writes where updates come from into packaging.json next to the modules:
-    {"channel": "velopack", "updates": "https://github.com/<owner>/<repo>", "prerelease": true}
-"updates" may also be a web folder or a local folder holding releases.<channel>.json (for tests).
+The build script names the update source in packaging.json next to the modules:
+    {"channel": "velopack", "updates": "https://github.com/<owner>/<repo>", "prerelease": false}
+"updates" may also be a web or local folder holding releases.<channel>.json.
 """
 
 from __future__ import annotations
@@ -23,7 +23,6 @@ _manager = None
 
 
 def update_source(marker: Path = MARKER) -> tuple[str, bool] | None:
-    """(updates, prerelease) from packaging.json; None without a source."""
     try:
         data = json.loads(marker.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -37,8 +36,7 @@ def update_source(marker: Path = MARKER) -> tuple[str, bool] | None:
 
 
 def version_order(version: str) -> int:
-    """A number that grows with the version ("2.2.1" -> 2002001). It stands in for the release build where the
-    Runbook compares releases, such as an update line put off until the next start."""
+    """Stands in for the release build number, which Velopack releases do not carry ("2.2.1" -> 2002001)."""
     match = VERSION.match(version or "")
     if not match:
         return 0
@@ -47,12 +45,11 @@ def version_order(version: str) -> int:
 
 
 def manager():
-    """The UpdateManager of this install, made once."""
     global _manager
     if _manager is None:
         import velopack
 
-        # Velopack logs every check at INFO through Python's logging; the Runbook's log keeps its warnings only.
+        # Velopack logs every check at INFO, which would fill the Runbook's error log.
         logging.getLogger("velopack").setLevel(logging.WARNING)
         found = update_source()
         if found is None:
@@ -64,7 +61,7 @@ def manager():
 
 
 def check_for_update() -> tuple[UpdateRelease, object] | None:
-    """(release, update) for a newer version, None while this one is the newest. update is Velopack's UpdateInfo."""
+    """(release, Velopack UpdateInfo) for a newer version, else None."""
     update = manager().check_for_updates()
     if update is None or update.IsDowngrade:
         return None
@@ -73,11 +70,9 @@ def check_for_update() -> tuple[UpdateRelease, object] | None:
 
 
 def download(update) -> None:
-    """Download the update (a delta package where Velopack has one); runs off the Tk thread."""
     manager().download_updates(update)
 
 
 def apply_after_exit(update) -> None:
-    """Hand the downloaded update to Velopack's updater: it waits for this process to end, installs the update
-    and starts the Runbook again."""
+    """Velopack's updater waits for this process to exit, then installs the update and restarts the Runbook."""
     manager().wait_exit_then_apply_updates(update, silent=True, restart=True)

@@ -1,49 +1,31 @@
 <#
 .SYNOPSIS
-    Baut das Buildschmiede Runbook fuer Windows als Velopack-Paket (Setup.exe, portables ZIP, Update-Pakete).
-
-.DESCRIPTION
-    1. Legt in Velopack\.venv eine eigene Python-Umgebung mit PyInstaller und velopack an (Versionen aus
-       requirements-build.txt).
-    2. Baut mit PyInstaller einen Ordner-Build (PoE2-Companion.exe mit _internal\).
-    3. Packt ihn mit vpk (Version aus .config\dotnet-tools.json) nach Velopack\Releases.
-    Optional: laedt vorher das letzte Release von GitHub fuer Delta-Updates und laedt danach das neue hoch.
-
-    Der GitHub-Token kommt nur aus der Umgebungsvariable GITHUB_TOKEN, nie als Parameter.
-
-.EXAMPLE
-    .\build-windows.ps1
-    Baut die Version aus app\poe2_overlay_version.py nach Velopack\Releases.
+    Builds the Runbook for Windows as a Velopack package (Setup.exe, portable ZIP, update packages).
+    The GitHub token for -Delta and -Upload is read from $env:GITHUB_TOKEN only.
 
 .EXAMPLE
     $env:GITHUB_TOKEN = '...'; .\build-windows.ps1 -Delta -Upload -Pre
-    Holt das letzte Release fuer Delta-Updates, baut und laedt als Vorabversion (Entwurf) auf GitHub hoch.
 #>
 [CmdletBinding()]
 param(
-    # Paketversion (SemVer). Standard: VERSION aus app\poe2_overlay_version.py.
+    # Defaults to VERSION in app\poe2_overlay_version.py.
     [string]$Version,
-    # Velopack-Kanal. Die App sucht Updates im selben Kanal.
     [string]$Channel = 'win',
     [string]$RepoUrl = 'https://github.com/tomalf1985/PoE2-Buildschmiede-Runbook',
-    # Wo die installierte App nach Updates sucht. Standard: RepoUrl (GitHub Releases). Fuer Tests auch eine
-    # Web-Adresse oder ein lokaler Ordner mit releases.<Kanal>.json, z. B. Velopack\Releases.
+    # Where the installed app looks for updates; defaults to RepoUrl. For tests a local folder such as .\Releases.
     [string]$UpdateUrl,
-    # Letztes Release von GitHub holen, damit vpk ein Delta-Paket bauen kann.
+    # Fetches the latest GitHub release first so vpk can build a delta package.
     [switch]$Delta,
-    # Nach dem Bauen auf GitHub hochladen (als Entwurf, ausser mit -Publish).
+    # Uploads as a draft unless -Publish is given.
     [switch]$Upload,
     [switch]$Publish,
-    # Als Vorabversion (Pre-Release) markieren und beim Delta die letzte Vorabversion holen.
     [switch]$Pre,
-    # Velopack\Releases vorher leeren, z. B. um dieselbe Version neu zu bauen. vpk packt sonst keine Version,
-    # die dort schon gleich oder neuer liegt.
+    # vpk refuses a version that is not newer than the one already in Releases; -Clean empties it first.
     [switch]$Clean,
-    # Markdown-Datei mit Release Notes.
     [string]$ReleaseNotes,
-    # Parameter fuer signtool.exe, z. B. '/fd sha256 /tr http://timestamp.digicert.com /td sha256 /f cert.pfx'.
+    # Passed to signtool.exe.
     [string]$SignParams,
-    # Python 3.10+ mit Tkinter. Standard: py -3 oder python aus dem PATH.
+    # Python 3.10+ with Tkinter; defaults to py -3, then python on PATH.
     [string]$Python
 )
 
@@ -61,8 +43,8 @@ $MainExe = 'PoE2-Companion.exe'
 
 function Invoke-Checked {
     param([string]$File, [string[]]$Arguments)
-    # Windows PowerShell 5.1 turns any stderr line of a native tool into an error under 'Stop'; PyInstaller and
-    # pip log there. Only the exit code decides.
+    # Windows PowerShell 5.1 turns stderr output of native tools into errors under 'Stop', and PyInstaller
+    # logs to stderr. Only the exit code counts.
     $previous = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
@@ -109,18 +91,16 @@ if (($Upload -or $Delta) -and -not $env:GITHUB_TOKEN) {
 }
 if ($ReleaseNotes) { $ReleaseNotes = (Resolve-Path -LiteralPath $ReleaseNotes).Path }
 
-# The Python package and vpk must have the same version, or updates may fail to apply.
+# Velopack requires the SDK and vpk versions to match.
 $pyVelopack = Get-PinnedVersion '(?m)^velopack==(\S+)' (Get-Content -Raw (Join-Path $Here 'requirements-build.txt')) 'velopack'
 $vpkVersion = Get-PinnedVersion '"vpk"\s*:\s*\{\s*"version"\s*:\s*"([^"]+)"' (Get-Content -Raw (Join-Path $Here '.config\dotnet-tools.json')) 'vpk'
 if ($pyVelopack -ne $vpkVersion) { throw "velopack ($pyVelopack) und vpk ($vpkVersion) muessen dieselbe Version haben." }
 
-# PyInstaller builds for the architecture of the build Python, so the package targets the same.
 $arch = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
 $Runtime = switch ($arch) { 'AMD64' { 'win-x64' } 'ARM64' { 'win-arm64' } 'x86' { 'win-x86' } default { throw "Unbekannte Architektur: $arch" } }
 
 Write-Host "== Buildschmiede Runbook $Version - Kanal $Channel - $Runtime"
 
-# 1. Python environment
 $venvPython = Join-Path $Venv 'Scripts\python.exe'
 if (-not (Test-Path -LiteralPath $venvPython)) {
     $basePython = Find-BuildPython
@@ -129,13 +109,11 @@ if (-not (Test-Path -LiteralPath $venvPython)) {
 }
 Invoke-Checked $venvPython @('-m', 'pip', 'install', '--disable-pip-version-check', '--quiet', '-r', (Join-Path $Here 'requirements-build.txt'))
 
-# 2. PyInstaller folder build
 if (Test-Path -LiteralPath $Work) { Remove-Item -LiteralPath $Work -Recurse -Force }
 New-Item -ItemType Directory -Path $Work | Out-Null
 $packaging = Join-Path $Work 'packaging.json'
 if (-not $UpdateUrl) { $UpdateUrl = $RepoUrl }
 if ($UpdateUrl -notmatch '^https?://') { $UpdateUrl = (Resolve-Path -LiteralPath $UpdateUrl).Path }
-# Pre-release builds also look for pre-releases on GitHub; stable builds only for stable releases.
 $marker = [ordered]@{ channel = 'velopack'; updates = $UpdateUrl; prerelease = [bool]$Pre }
 [IO.File]::WriteAllText($packaging, ($marker | ConvertTo-Json -Compress), (New-Object Text.UTF8Encoding($false)))
 $env:RUNBOOK_PACKAGING_JSON = $packaging
@@ -146,7 +124,6 @@ Invoke-Checked $venvPython @('-m', 'PyInstaller', '--noconfirm', '--clean', '--l
 $packDir = Join-Path $Work 'dist\PoE2-Companion'
 if (-not (Test-Path -LiteralPath (Join-Path $packDir $MainExe))) { throw "$MainExe fehlt in $packDir." }
 
-# 3. vpk from the local tool manifest
 Push-Location $Here
 try {
     Write-Host "== vpk $vpkVersion"

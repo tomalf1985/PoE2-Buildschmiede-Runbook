@@ -5275,7 +5275,6 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
 
         def check():
             if PACKAGE_CHANNEL == "velopack":
-                # Velopack installs: its release feed and updater stand in for the Setup and AppImage ones.
                 from plattform.companion_update_velopack import check_for_update as velopack_update
 
                 found = velopack_update()
@@ -5582,7 +5581,6 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         self._run_companion_update(download, complete)
 
     def _install_velopack_update(self, title, release, update):
-        """Download with Velopack, close the Runbook and let Velopack's updater install and restart it."""
         from plattform.companion_update_velopack import apply_after_exit, download
 
         english = self.language == "en"
@@ -5594,7 +5592,6 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
                 return
             self.close()
             if not self.closed:
-                # Velopack installs a downloaded update at the next start.
                 self.inform(title, f"Runbook {release.version} is downloaded and installs at the next start." if english
                             else f"Runbook {release.version} ist heruntergeladen und wird beim nächsten Start "
                             "installiert.", parent=self._companion_dialog_parent())

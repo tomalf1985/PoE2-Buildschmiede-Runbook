@@ -1,25 +1,21 @@
 #!/bin/sh
-# Baut das Buildschmiede Runbook fuer Linux als Velopack-AppImage (selbstaktualisierend).
+# Builds the Runbook for Linux as a self-updating Velopack AppImage.
+# Needs Python 3.10+ with Tkinter and venv, and the .NET SDK 8+ for vpk.
 #
-# Voraussetzungen: Python 3.10+ mit Tkinter und venv, .NET SDK 8 oder neuer (fuer vpk).
-#   Debian/Ubuntu: sudo apt install python3 python3-tk python3-venv dotnet-sdk-8.0
+# Usage: sh Velopack/build-linux.sh [options]
+#   --version X.Y.Z   default: VERSION in app/poe2_overlay_version.py
+#   --channel NAME    default: linux
+#   --repo URL        GitHub repository for --delta and --upload
+#   --updates SOURCE  where the installed app looks for updates (default: --repo); for tests a local folder
+#   --delta           fetch the latest GitHub release first so vpk can build a delta package
+#   --upload          upload to GitHub as a draft
+#   --publish         publish the upload instead of leaving a draft
+#   --pre             mark as pre-release
+#   --clean           empty Velopack/Releases first; vpk refuses a version that is not newer than one there
+#   --notes FILE      Markdown release notes
+# The GitHub token is read from GITHUB_TOKEN only.
 #
-# Aufruf:   sh Velopack/build-linux.sh [Optionen]
-#   --version X.Y.Z   Paketversion (Standard: VERSION aus app/poe2_overlay_version.py)
-#   --channel NAME    Velopack-Kanal (Standard: linux)
-#   --repo URL        GitHub-Repository (Standard: https://github.com/tomalf1985/PoE2-Buildschmiede-Runbook)
-#   --updates QUELLE  Wo die installierte App nach Updates sucht (Standard: --repo). Fuer Tests auch eine
-#                     Web-Adresse oder ein lokaler Ordner mit releases.<Kanal>.json
-#   --delta           Letztes Release von GitHub holen, damit ein Delta-Paket entsteht
-#   --upload          Nach dem Bauen auf GitHub hochladen (als Entwurf)
-#   --publish         Beim Hochladen sofort veroeffentlichen
-#   --pre             Als Vorabversion markieren und beim Delta die letzte Vorabversion holen
-#   --clean           Velopack/Releases vorher leeren (z. B. um dieselbe Version neu zu bauen)
-#   --notes DATEI     Markdown-Datei mit Release Notes
-# Der GitHub-Token kommt nur aus der Umgebungsvariable GITHUB_TOKEN.
-#
-# Das AppImage bringt Python mit, braucht auf dem Zielsystem aber die Tcl/Tk-Bibliotheken, die PyInstaller
-# vom Build-System uebernimmt. Auf einer moeglichst alten Distribution bauen, damit es ueberall laeuft.
+# The AppImage runs only where glibc is at least as new as on the build system: build on an old distribution.
 
 set -eu
 
@@ -53,7 +49,7 @@ while [ $# -gt 0 ]; do
         --pre) pre=1; shift ;;
         --clean) clean=1; shift ;;
         --notes) notes=$(CDPATH= cd -- "$(dirname -- "${2:?}")" && pwd)/$(basename -- "$2"); shift 2 ;;
-        -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
         *) fail "Unbekannte Option: $1" ;;
     esac
 done
@@ -67,13 +63,12 @@ if [ $((upload + delta)) -gt 0 ] && [ -z "${GITHUB_TOKEN:-}" ]; then
     fail "Fuer --upload und --delta die Umgebungsvariable GITHUB_TOKEN setzen."
 fi
 
-# The Python package and vpk must have the same version, or updates may fail to apply.
+# Velopack requires the SDK and vpk versions to match.
 py_velopack=$(sed -n 's/^velopack==\([^ ]*\).*/\1/p' "$here/requirements-build.txt")
 vpk_version=$(tr -d ' \n' <"$here/.config/dotnet-tools.json" | sed -n 's/.*"vpk":{"version":"\([^"]*\)".*/\1/p')
 [ -n "$py_velopack" ] && [ "$py_velopack" = "$vpk_version" ] ||
     fail "velopack ($py_velopack) und vpk ($vpk_version) muessen dieselbe Version haben."
 
-# PyInstaller builds for the architecture of the build Python, so the package targets the same.
 case "$(uname -m)" in
     x86_64|amd64) runtime=linux-x64 ;;
     aarch64|arm64) runtime=linux-arm64 ;;
@@ -82,7 +77,6 @@ esac
 
 printf '== Buildschmiede Runbook %s - Kanal %s - %s\n' "$version" "$channel" "$runtime"
 
-# 1. Python environment
 if [ ! -x "$venv/bin/python" ]; then
     python=""
     for candidate in python3 python; do
@@ -98,7 +92,6 @@ if [ ! -x "$venv/bin/python" ]; then
 fi
 "$venv/bin/python" -m pip install --disable-pip-version-check --quiet -r "$here/requirements-build.txt"
 
-# 2. PyInstaller folder build
 rm -rf "$work"
 mkdir -p "$work"
 [ -n "$updates" ] || updates=$repo
@@ -106,7 +99,6 @@ case "$updates" in
     http://*|https://*) ;;
     *) updates=$(CDPATH= cd -- "$updates" && pwd) || fail "Update-Ordner nicht gefunden: $updates" ;;
 esac
-# Pre-release builds also look for pre-releases on GitHub; stable builds only for stable releases.
 prerelease=false
 [ "$pre" = 1 ] && prerelease=true
 json_updates=$(printf '%s' "$updates" | sed 's/\\/\\\\/g; s/"/\\"/g')
@@ -119,7 +111,6 @@ printf '== PyInstaller\n'
 pack_dir="$work/dist/PoE2-Companion"
 [ -x "$pack_dir/$main_exe" ] || fail "$main_exe fehlt in $pack_dir."
 
-# 3. vpk from the local tool manifest
 cd "$here"
 printf '== vpk %s\n' "$vpk_version"
 dotnet tool restore

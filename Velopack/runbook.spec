@@ -1,8 +1,5 @@
-# PyInstaller spec for the Velopack build of the Buildschmiede Runbook (folder build, --onedir).
-# Run through build-windows.ps1 or build-linux.sh, not directly: they pass RUNBOOK_PACKAGING_JSON.
-#
-# The Runbook finds its data next to its modules (Path(__file__).with_name(...)). In a PyInstaller folder build the
-# modules live in _internal/, so every data file of app/ goes there with its relative path.
+# The Runbook loads its data files next to its modules (Path(__file__).with_name(...)), and in a PyInstaller
+# folder build the modules live in _internal/. So every data file of app/ goes there with its relative path.
 
 import os
 import sys
@@ -33,8 +30,6 @@ def app_modules():
 
 
 datas = data_files()
-# packaging.json marks the build as "velopack": the Runbook then keeps its own Setup and AppImage updaters out of the
-# way, and problem reports name the package kind.
 packaging = os.environ.get("RUNBOOK_PACKAGING_JSON")
 if not packaging or not Path(packaging).is_file():
     raise SystemExit("RUNBOOK_PACKAGING_JSON fehlt: bitte build-windows.ps1 oder build-linux.sh verwenden.")
