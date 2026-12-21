@@ -314,6 +314,11 @@
     "hybrid": "(500–1000) % erhöhte Menge an gefundenem Gold, vergrabene Schätze, und alle gedroppten Items werden zu Gold.",
     "en": "(500–1000)% increased Gold found, buried treasure, and all dropped items are converted to Gold."
    },
+   "topic": {
+    "de": "Gold",
+    "hybrid": "Gold",
+    "en": "Gold"
+   },
    "tag": {
     "de": "Alle Drops werden zu Gold",
     "hybrid": "Alle Drops werden zu Gold",

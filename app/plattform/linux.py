@@ -35,8 +35,9 @@ from tkinter import TclError
 from urllib.parse import urlsplit
 from urllib.request import url2pathname
 
-from plattform import (CLIPBOARD_IMAGE_MAX_BYTES, clipboard_image_files, clipboard_image_png, game_boss_header_region,
-                        game_panel_header_height, is_poe2_window, is_poe_executable, panel_bitmap)
+from plattform import (CLIPBOARD_IMAGE_MAX_BYTES, FocusGate, clipboard_image_files, clipboard_image_png,
+                        game_boss_header_region, game_panel_header_height, is_poe2_window, is_poe_executable,
+                        panel_bitmap)
 from poe2_hotkeys import (HIDEOUT_ACTION, HIDEOUT_COMMAND, ITEM_COPY_ACTIONS, ITEM_COPY_WAIT,
                          HideoutHotkey, HotkeyRegistrationError, HotkeyUpdates, KEYPAD_ENTER, PRICE_CLOSE_ACTION,
                          PRICE_CLOSE_KEY, SYMBOL_KEY)
@@ -100,6 +101,13 @@ GRAB_MODE_ASYNC = 1
 SHAPE_INPUT, SHAPE_SET, UNSORTED = 2, 0, 0
 BAD_ACCESS = 10
 QUIT_ACTION = 3  # HUD_HOTKEYS id of "Overlay beenden"
+# Only over and in PoE2 and the Runbook (FocusGate): the X server gives each client the resource ids base | n, n within
+# its mask. Tk's windows share the base of Tk's connection, other programs' windows never do; Xorg's and Xwayland's
+# default mask covers 21 bits.
+DEFAULT_RESOURCE_MASK = 0x1FFFFF
+STATE_REMOVE, STATE_ADD = 0, 1  # _NET_WM_STATE client message
+FOCUS_EMPTY_ROUNDS = 5  # an empty _NET_ACTIVE_WINDOW for 0.1 s: a Wayland program is in front
+SINK_ROUNDS = 5  # with another program in front, the Runbook's windows are looked at again every 0.1 s
 
 
 def x_modifiers(flags):
@@ -265,6 +273,16 @@ class XErrorEvent(c.Structure):
     _fields_ = [
         ("type", c.c_int), ("display", c.c_void_p), ("resourceid", c.c_ulong), ("serial", c.c_ulong),
         ("error_code", c.c_ubyte), ("request_code", c.c_ubyte), ("minor_code", c.c_ubyte),
+    ]
+
+
+class DisplayHead(c.Structure):
+    """The public start of Xlib's Display (Xlib.h, _XPrivDisplay): private3 and private4 are resource_base and
+    resource_mask of the connection."""
+    _fields_ = [
+        ("ext_data", c.c_void_p), ("private1", c.c_void_p), ("fd", c.c_int), ("private2", c.c_int),
+        ("proto_major_version", c.c_int), ("proto_minor_version", c.c_int), ("vendor", c.c_void_p),
+        ("resource_base", c.c_ulong), ("resource_mask", c.c_ulong),
     ]
 
 
@@ -468,6 +486,7 @@ class Xlib:
         self.query_tree = _bind(x11, "XQueryTree", i, p, ul, c.POINTER(ul), c.POINTER(ul), c.POINTER(p),
                                 c.POINTER(ui))
         self.free = _bind(x11, "XFree", i, p)
+        self.resource_mask = lambda display: DisplayHead.from_address(display).resource_mask
         # ARGB mirror window (see LinuxOverlay.mirror_update)
         self.match_visual_info = _bind(x11, "XMatchVisualInfo", i, p, i, i, i, c.POINTER(XVisualInfo))
         self.create_colormap = _bind(x11, "XCreateColormap", ul, p, ul, p, i)
@@ -611,6 +630,9 @@ class LinuxOverlay:
     controller_hotkeys = False  # not yet: controller combinations stay saved but unused (evdev would read them)
     price_close_active = False  # a price window is open: Escape in game closes it, see set_price_close
     last_game = None  # the game window the last item check copied from
+    # (overlays, keys): only over and in PoE2 and the Runbook, see set_focus_rules. Off until the HUD sets them.
+    focus_rules = (False, False)
+    tk_client = None  # (resource base, mask) of Tk's windows, set with the rules
 
     def __init__(self, xlib=None):
         self.x = xlib or Xlib()
@@ -901,6 +923,115 @@ class LinuxOverlay:
         finally:
             if data:
                 self.x.free(data)
+
+    def _property_list(self, window, name, *, display=None):
+        """All values of a 32-bit property, e.g. the windows of _NET_CLIENT_LIST_STACKING (bottom first)."""
+        display = self.display if display is None else display
+        atom = self.x.intern_atom(display, name, 1)
+        if not atom or not window:
+            return []
+        kind, fmt, count, after, data = c.c_ulong(), c.c_int(), c.c_ulong(), c.c_ulong(), c.c_void_p()
+        status = self.x.get_property(display, window, atom, 0, 4096, 0, 0, c.byref(kind), c.byref(fmt),
+                                     c.byref(count), c.byref(after), c.byref(data))
+        try:
+            if status or not data or fmt.value != 32:
+                return []
+            return list(c.cast(data, c.POINTER(c.c_ulong))[:count.value])
+        finally:
+            if data:
+                self.x.free(data)
+
+    # Only over and in PoE2 and the Runbook -------------------------------------------------------------------------
+
+    def set_focus_rules(self, window, *, overlays, keys):
+        """The hotkey thread applies the rules within a round (FocusGate). window: the Tk root; its X resource ids
+        tell the Runbook's windows from other programs' (Tk names no _NET_WM_PID)."""
+        if window is not None:
+            mask = self._resource_mask()
+            self.tk_client = int(window.winfo_id()) & ~mask, mask
+        self.focus_rules = (bool(overlays), bool(keys))
+
+    def _resource_mask(self):
+        try:
+            mask = int(self.x.resource_mask(self.display) or 0)
+        except (AttributeError, OSError, TypeError, ValueError):
+            mask = 0
+        # A mask is a block of low bits; anything else comes from a Display that does not look as expected.
+        return mask if 0xFFFF <= mask <= 0xFFFFFFF and not mask & (mask + 1) else DEFAULT_RESOURCE_MASK
+
+    def _own_window(self, window):
+        return self.tk_client is not None and window & ~self.tk_client[1] == self.tk_client[0]
+
+    def _front_kind(self, window, display):
+        """FocusGate's name for the X11 window in front: "runbook", "game" (PoE2's title, and its WM_CLASS where
+        the window names one) or "other". KWin names its own window when a Wayland program is in front."""
+        if self._own_window(window):
+            return "runbook"
+        title = (self._panel_property(window, b"_NET_WM_NAME", 8, display=display)
+                 or self._panel_property(window, b"WM_NAME", 8, display=display))
+        if title and is_poe2_window(title):
+            classes = self._panel_property(window, b"WM_CLASS", 8, display=display)
+            if not classes or any(name.casefold() == "steam_app_2694490" or is_poe_executable(name)
+                                  for name in classes.split("\0")):
+                return "game"
+        return "other"
+
+    def _set_above(self, display, root, window, above, add):
+        """Ask the window manager to keep a window above others or not (EWMH _NET_WM_STATE), as Tk's -topmost
+        does."""
+        state = self.x.intern_atom(display, b"_NET_WM_STATE", 0)
+        if not state:
+            return
+        event = XEvent()
+        message = event.xclient
+        message.type = CLIENT_MESSAGE
+        message.window = window
+        message.message_type = state
+        message.format = 32
+        message.data[:] = (STATE_ADD if add else STATE_REMOVE, above, 0, 1, 0)  # source: application
+        self.x.send_event(display, root, 0, SUBSTRUCTURE_REDIRECT_MASK | SUBSTRUCTURE_NOTIFY_MASK, c.byref(event))
+
+    def _sink_overlays(self, display, root, sunk):
+        """Another program is in front: the Runbook's windows the window manager keeps above others (options, price
+        check, -topmost) become normal windows, which the program in front covers. sunk: {window: True}, bottom first,
+        for _raise_overlays. The HUD and its pop-ups bypass the window manager (override-redirect): KWin under
+        Wayland keeps those on top whatever their X11 stacking says (tried in the VM, 20.12.2026), so they stay."""
+        above = self.x.intern_atom(display, b"_NET_WM_STATE_ABOVE", 1)
+        if not above or self.tk_client is None:
+            return 0
+        moved = 0
+        for window in self._property_list(root, b"_NET_CLIENT_LIST_STACKING", display=display):
+            if self._own_window(window) and above in self._property_list(window, b"_NET_WM_STATE", display=display):
+                self._set_above(display, root, window, above, False)
+                sunk[window] = True
+                moved += 1
+        if moved:
+            self.x.flush(display)
+        return moved
+
+    def _raise_overlays(self, display, root, sunk):
+        """PoE2 or the Runbook came forward: the windows _sink_overlays changed stay above others again, bottom
+        first. A window closed meanwhile is no longer in the window manager's list."""
+        above = self.x.intern_atom(display, b"_NET_WM_STATE_ABOVE", 1)
+        if above:
+            alive = set(self._property_list(root, b"_NET_CLIENT_LIST_STACKING", display=display))
+            for window in sunk:
+                if window in alive and self._own_window(window):
+                    self._set_above(display, root, window, above, True)
+            self.x.flush(display)
+        sunk.clear()
+
+    def _regrab(self, display, root, grabbed):
+        """PoE2 or the Runbook came forward: the same grabs again. A key another program grabbed meanwhile stays
+        with it until the next return (logged once each time)."""
+        for ident, (keycode, mask) in grabbed.items():
+            before = len(self.errors)
+            for extra in LOCK_VARIANTS:
+                self.x.grab_key(display, keycode, mask | extra, root, 1, GRAB_MODE_ASYNC, GRAB_MODE_ASYNC)
+            self.x.sync(display, 0)
+            if any(code == BAD_ACCESS for owner, code in self.errors[before:] if owner == display):
+                self._ungrab(display, root, {ident: (keycode, mask)})
+                logging.warning("Hotkey %s ist gerade von einem anderen Programm belegt.", ident)
 
     def game_panel_view(self):
         window = self._panel_property(self.root, b"_NET_ACTIVE_WINDOW", 32)
@@ -1581,11 +1712,27 @@ class LinuxOverlay:
                                   self.item_copy_ready, ITEM_COPY_WAIT)
         event = XEvent()
         close_grab = None  # Escape while a price window is open, see _sync_price_close
+        # Only over and in PoE2 and the Runbook (set_focus_rules): keys_on says whether the grabs are with the X server
+        # right now, sunk holds the windows that no longer stay above others.
+        gate = FocusGate(lambda window: self._front_kind(window, display), empty_rounds=FOCUS_EMPTY_ROUNDS)
+        keys_on, sunk, sink_wait = True, {}, 0
         try:
             while not self.stop.is_set():
+                overlays_rule, keys_rule = self.focus_rules
+                if overlays_rule or keys_rule:
+                    # A window manager without _NET_ACTIVE_WINDOW names no window: everything stays as before.
+                    front = self._panel_property(root, b"_NET_ACTIVE_WINDOW", 32, display=display)
+                    if front is not None:
+                        gate.update(front)
+                # Keys act only with PoE2 or the Runbook in front; elsewhere they belong to the program in front.
+                keys_live = gate.active or not keys_rule
                 requested, result = self.hotkey_updates.take()
                 wanted = self.extra_hotkeys if result is None else requested
                 if wanted != bindings:
+                    if not keys_on:
+                        # A change starts from the real grabs; the step below takes them back again.
+                        self._regrab(display, root, grabbed)
+                        keys_on = True
                     try:
                         grabbed = self._grab(display, root, wanted, current=grabbed, previous=bindings, strict=result is not None)
                     except HotkeyRegistrationError as error:
@@ -1596,6 +1743,23 @@ class LinuxOverlay:
                 if result is not None:
                     self.extra_hotkeys = wanted
                     result.set_result(None)
+                if keys_live != keys_on:
+                    if keys_live:
+                        self._regrab(display, root, grabbed)
+                        held = set()  # releases went to the other program
+                    else:
+                        self._ungrab(display, root, grabbed)
+                    keys_on = keys_live
+                if overlays_rule and not gate.active:
+                    sink_wait -= 1
+                    if sink_wait <= 0:
+                        # At once when another program came forward, then now and then for windows opened meanwhile.
+                        self._sink_overlays(display, root, sunk)
+                        sink_wait = SINK_ROUNDS
+                else:
+                    sink_wait = 0
+                    if sunk:
+                        self._raise_overlays(display, root, sunk)
                 grab = self._sync_price_close(display, root, close_grab, bindings)
                 if grab and grab != close_grab:
                     held.discard(PRICE_CLOSE_ACTION)  # its last release may have gone to the game
@@ -1620,6 +1784,8 @@ class LinuxOverlay:
                 self.stop.wait(.02)
         finally:
             self._ungrab(display, root, {**grabbed, PRICE_CLOSE_ACTION: close_grab} if close_grab else grabbed)
+            if sunk:
+                self._raise_overlays(display, root, sunk)
             self.x.close_display(display)
 
     def close(self):

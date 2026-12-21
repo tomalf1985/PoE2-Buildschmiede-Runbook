@@ -7,7 +7,7 @@ import re
 
 from poe2_item_actions import (market_default_filters, market_map_filters, market_pseudo_totals, market_trade_bounds,
                                market_weapon_filters, trade_item)
-from poe2_market import readable_price
+from poe2_market import QUOTE_UNITS, WHOLE_UNITS, format_price, readable_price
 
 # Short names of the usual price currencies; the icon beside them shows which orb it is.
 SHORT_UNITS = {"Exalted Orb": ("Erhabene", "Exalted"), "Divine Orb": ("Göttliche", "Divine"),
@@ -17,6 +17,9 @@ NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
 ALIKE = .01
 # The selling range runs from the cheapest listing to the fourth cheapest, within the cheaper half of the listings.
 RANGE_DEPTH = 4
+# How far a price may move when it becomes a whole number of a currency: the trade takes whole numbers only (Fabi's
+# variant C, 20.12.2026: "1,4 Chaos" cannot be listed).
+LISTABLE_LOSS = .1
 
 
 # Words a short modifier name can do without, in both languages: "+26 to Strength" names "Strength".
@@ -45,9 +48,14 @@ def unit_label(currency, language):
     return names[language != "de"] if names else currency
 
 
-def price_text(value, language):
-    """A price as players write it: whole numbers from 10, one decimal below, two below 1; below 0.1 two digits
-    that are not zero, so a scroll worth 0.0126 Exalted Orbs reads 0.013 instead of 0.01."""
+def price_text(value, language, unit=None):
+    """A price of `unit` as the HUD's market prices write it (poe2_market.format_price, Fabi 20.12.2026: the price
+    check follows the HUD, "0,0034 [Divine]" reads "<0,1"): Exalted and Chaos Orbs whole, any other currency with
+    one decimal. Without a unit, as the windows outside the price check still write it: whole numbers from 10, one
+    decimal below, two below 1; below 0.1 two digits that are not zero, so a scroll worth 0.0126 Exalted Orbs reads
+    0.013 instead of 0.01."""
+    if unit is not None:
+        return format_price(value, language, unit)
     if value >= 10:
         text = f"{round(value):d}"
     elif value >= 1:
@@ -91,6 +99,100 @@ class PriceSummary:
 def _rate(rates, currency):
     value = (rates or {}).get(currency)
     return float(value) if type(value) in (int, float) and value > 0 else None
+
+
+def _amounts(value, currency, rates):
+    """(amount, currency) of a price of `value` `currency` in each of Divine, Chaos and Exalted Orbs and its own
+    currency that `rates` knows, the most valuable first; without its own rate only as it is."""
+    own = _rate(rates, currency)
+    units = [currency]
+    if own:
+        units = sorted(dict.fromkeys((*(unit for unit in QUOTE_UNITS if _rate(rates, unit)), currency)),
+                       key=lambda unit: -_rate(rates, unit))
+    return [(value if unit == currency else value * own / _rate(rates, unit), unit) for unit in units]
+
+
+def shown_price(value, currency, rates=None, *, loss=LISTABLE_LOSS):
+    """(amount, currency) a converted price reads in (Fabi, 20.12.2026): as poe2_market.readable_unit the most
+    valuable of Divine, Chaos and Exalted Orbs and its own currency the price is worth at least one of, but only where
+    its number as format_price writes it (whole, or one decimal in Divine Orbs) lies within `loss` of the price.
+    1,43 Chaos Orbs read "10 [Exalted]", not "1 [Chaos]"; 1,5 Divine Orbs stay. Below every such number the least
+    valuable, as it is: 0,3 Exalted Orbs read "<1"."""
+    amounts = _amounts(value, currency, rates)
+    for amount, unit in amounts:
+        step = 1 if unit in WHOLE_UNITS else .1
+        shown = math.floor(amount / step + .5) * step
+        if amount >= 1 and abs(shown - amount) <= loss * amount:
+            return amount, unit
+    return amounts[-1]
+
+
+def shown_quote(quote):
+    """A market quote (poe2_market.MarketQuote) in the currency it reads in as the HUD writes prices (shown_price):
+    10 Exalted Orbs as "10 [Exalted]", not as 1,43 Chaos Orbs, "1 [Chaos]" (Fabi, 20.12.2026)."""
+    if not quote.values:
+        return quote.priced_in(None)
+    auto = quote.priced_in(None)
+    rates = {unit: 1 / value for unit, value in quote.values if value}
+    return quote.priced_in(shown_price(auto.value, auto.unit, rates)[1])
+
+
+def count_text(value, language):
+    """How many of an item one orb buys, "310" or "2,5": whole from 10 on, one decimal below, as format_price writes
+    Chaos and Divine Orbs."""
+    return format_price(value, language, "Chaos Orb" if value >= 10 else "Divine Orb")
+
+
+def shown_text(value, currency, rates, language):
+    """(text, currency) of shown_price: "10", "Exalted Orb"."""
+    amount, unit = shown_price(value, currency, rates)
+    return price_text(amount, language, unit), unit
+
+
+def listable_price(value, currency, rates=None, *, loss=LISTABLE_LOSS):
+    """(whole number, currency) a player lists a price of `value` `currency` for (Fabi's variant C, 20.12.2026): in
+    the most valuable of Divine, Chaos and Exalted Orbs and the price's own currency whose nearest whole number lies
+    within `loss` of the price. With 1 Chaos Orb at 7 Exalted Orbs, 1.4 Chaos Orbs list for 10 Exalted Orbs (1 Chaos
+    Orb would lose 29 %), 2 Chaos Orbs stay 2 and 1.5 Divine Orbs list in Chaos Orbs. Below every such number the
+    least valuable of them, at least 1: an item worth 0.3 Exalted Orbs lists for 1. Without exchange rates the price
+    keeps its currency. `rates` holds each currency's value in any one unit, as market_exchange_rates gives it."""
+    amounts = _amounts(value, currency, rates)
+    for amount, unit in amounts:
+        whole = math.floor(amount + .5)
+        if whole >= 1 and abs(whole - amount) <= loss * amount:
+            return whole, unit
+    amount, unit = amounts[-1]
+    return max(1, math.floor(amount + .5)), unit
+
+
+def sale_prices(low, high, currency, rates=None):
+    """("Schnell weg", "Mit Geduld") of a selling range from `low` to `high` `currency`, each as a player lists it
+    (listable_price): the first from the cheapest comparable listing, the second from the top of the range. The second
+    is None where it would not list for more than the first, as with a single listing; both may differ in currency."""
+    quick, patient = listable_price(low, currency, rates), listable_price(high, currency, rates)
+
+    def worth(price):
+        return price[0] * (_rate(rates, price[1]) or 1)
+
+    return (quick, patient) if worth(patient) > worth(quick) * (1 + 1e-9) else (quick, None)
+
+
+def sale_range(quick, patient):
+    """The two prices of sale_prices as the old range with the same whole numbers (option "Spanne", Fabi,
+    20.12.2026): (number, currency) parts, one "10–14" where both list in one currency, "10" and "2" where they do not
+    ("10 [Exalted] – 2 [Chaos]"), the quick price alone without a patient one."""
+    if patient is None:
+        return ((str(quick[0]), quick[1]),)
+    if patient[1] == quick[1]:
+        return ((f"{quick[0]}–{patient[0]}", quick[1]),)
+    return ((str(quick[0]), quick[1]), (str(patient[0]), patient[1]))
+
+
+def listed_text(price, language):
+    """"10 Erhabene": a listable price with its currency's short name, which the prose shows as the currency's
+    picture."""
+    amount, currency = price
+    return f"{amount} {unit_label(currency, language)}"
 
 
 def summarize_prices(prices, rates=None):

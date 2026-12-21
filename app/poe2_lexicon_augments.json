@@ -91,6 +91,18 @@
       ]
     }
   },
+  "currency.ancient-rune-of-blades": {
+    "sword": {
+      "de": [
+        "20% verringerter Malus auf die Bewegungsgeschwindigkeit, wenn Ihr die Bereitschaftshaltung benutzt, während Ihr in Bewegung seid",
+        "Verbunden: Schwert-Fertigkeiten, die in der Bereitschaftshaltung benutzt werden, haben 10% Chance, geechot zu werden"
+      ],
+      "en": [
+        "20% reduced Movement Speed Penalty while Readied",
+        "Bonded: Sword Skills used from Ready Stance have 10% chance to be Echoed"
+      ]
+    }
+  },
   "currency.ancient-rune-of-control": {
     "quarterstaff": {
       "de": [
@@ -148,6 +160,30 @@
       "en": [
         "30% increased Parried Debuff Magnitude",
         "Bonded: 15% increased Block chance"
+      ]
+    }
+  },
+  "currency.ancient-rune-of-extraction": {
+    "dagger": {
+      "de": [
+        "30% übertreffende Chance, eine zusätzliche Aufspießung zu extrahieren",
+        "Verbunden: Zerbrecht 30% erhöhte Rüstung"
+      ],
+      "en": [
+        "30% Surpassing chance to extract an additional Impale",
+        "Bonded: Break 30% increased Armour"
+      ]
+    }
+  },
+  "currency.ancient-rune-of-mechanism": {
+    "trap": {
+      "de": [
+        "Fallen haben 15% übertreffende Chance, wieder scharfgestellt zu werden",
+        "Verbunden: 20% erhöhte Magnitude von Aufspießen"
+      ],
+      "en": [
+        "Traps have 15% Surpassing Chance to Rearm",
+        "Bonded: 20% increased Impale Magnitude"
       ]
     }
   },

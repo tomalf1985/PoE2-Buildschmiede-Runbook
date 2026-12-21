@@ -15,6 +15,9 @@ from plattform import frame_origin, place_window
 
 HUD_SIZE = (432, 368)
 HUD_MIN_SIZE = (340, 275)
+# How often enforce_width puts a HUD back to its width that came out narrower than its smallest width, until the
+# next time it has that width again.
+NARROW_REPAIR_LIMIT = 3
 VERTICAL_HUD_MIN_HEIGHT = 54
 # Share of the monitor height a compact vertical HUD page may cover, header included.
 VERTICAL_COMPACT_SHARE = .28
@@ -41,6 +44,9 @@ class OverlayLayout:
         self.width, self.height = HUD_SIZE
         self.has_geometry = False
         self.collapsed_height = None
+        # True once Tk sized the HUD on its own (see enforce_width): from then on Tk gets each size, too.
+        self.tk_size_pinned = False
+        self._narrow_repairs = 0
         self._standard_geometry = None
         self._top_bar_sizes = {}
         self._top_bar_position = None
@@ -417,6 +423,8 @@ class OverlayLayout:
             if shrinking:
                 follow(self.height)
             self.native.place(self.native.hwnd(self.window), self.x, self.y, self.width, self.height)
+            if self.tk_size_pinned:
+                self._pin_tk_geometry()
             if follow is not None and not shrinking:
                 follow(self.height)
         else:
@@ -438,6 +446,58 @@ class OverlayLayout:
             if width > self._width_limit(left, right, bottom - top):
                 # The window manager may still report the top bar's previous bounds.
                 self.place(self.x, self.y, self.width, self.height)
+            else:
+                self._repair_narrow(rect)
+
+    def repair_narrow(self):
+        """The narrow check of enforce_width alone, for each time the HUD window changed its size."""
+        if self.top_bar or self.second_monitor or not self._real_window_rect:
+            return
+        rect = self.native.positioned_at(self.native.hwnd(self.window))
+        if rect:
+            self._repair_narrow(rect)
+
+    @property
+    def _real_window_rect(self):
+        """The backend places the HUD past Tk and reads its rectangle from the system at once (Windows). Tk's own
+        sizes (no backend, X11) arrive only with the next ConfigureNotify: a window just placed still reads as
+        its natural size there and is not too narrow."""
+        return self.native is not None and getattr(self.native, "real_window_rect", False) is True
+
+    def _repair_narrow(self, rect):
+        """A HUD narrower than its smallest width gets its own size back, and Tk gets it as well.
+
+        Tk sizes a window to what its widgets ask for for as long as it never took a size of its own. A size set
+        natively that does not reach Tk leaves the HUD at that natural size at every layout pass (ThomasFr82,
+        21.12.2026, Windows, Build 259: the HUD stayed "miniklein" at every start, header "…", four squeezed tiles).
+        """
+        if self.gesture or not self._real_window_rect:
+            return
+        width = rect[2]
+        if width + self.px(4) >= min(self.width, self.px(HUD_MIN_SIZE[0] * self.scale / 100)):
+            self._narrow_repairs = 0
+            return
+        if self._narrow_repairs >= NARROW_REPAIR_LIMIT:
+            return
+        self._narrow_repairs += 1
+        if self._narrow_repairs in (1, NARROW_REPAIR_LIMIT):
+            try:
+                tk_state = self.window.state(), self.window.wm_geometry(), (self.window.winfo_reqwidth(),
+                                                                            self.window.winfo_reqheight())
+            except TclError:
+                tk_state = None
+            logging.warning("HUD zu schmal (%s/%s): Fenster %s, gespeichert %s, dpi %s, Zoom %s, Tk %s.",
+                            self._narrow_repairs, NARROW_REPAIR_LIMIT, rect,
+                            (self.x, self.y, self.width, self.height), self.dpi, self.scale, tk_state)
+        self.tk_size_pinned = True
+        self.place(self.x, self.y, self.width, self.height)
+
+    def _pin_tk_geometry(self):
+        """Tell Tk the size and place just set natively, so its next layout pass keeps them."""
+        try:
+            self.window.wm_geometry(f"{self.width}x{self.height}+{self.x}+{self.y}")
+        except TclError:
+            pass
 
     def pointer(self, event):
         return (self.native.pointer() if self.native else None) or (event.x_root, event.y_root)

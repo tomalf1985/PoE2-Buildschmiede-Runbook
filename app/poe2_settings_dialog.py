@@ -5,6 +5,7 @@ which page and how the search finds it; this module builds the window."""
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 import time
 import tkinter as tk
 import webbrowser
@@ -28,7 +29,8 @@ from poe2_overlay_base import (
     PANEL_VISIBILITY_MODES, ROUTE_STAGE_LIMIT_MS, ROUTE_STAGE_POLL_MS, SEARCH_BAR_SECTIONS,
     THEME_APPEARANCE, THEMES, TOP_BAR_EDGES, VERTICAL_PAGE_HEIGHTS, theme_label,
 )
-from poe2_overlay_controls import AutoHideScrollbar, BrassSlider, FlowRow, SettingsSwitch, bind_wheel, watch
+from poe2_overlay_controls import (AutoHideScrollbar, BrassSlider, FlowRow, SettingsSwitch, bind_own, bind_wheel,
+                                   brand_title, watch)
 from poe2_overlay_layout import HUD_MIN_SIZE, TEXT_BOOST
 from poe2_overlay_lookup import game_settings_guide
 from poe2_overlay_theme_art import (
@@ -81,6 +83,36 @@ LAYOUT_PARTS = {
 DOUBLED_KEY = "#d39a63"
 # Search: the results follow the typing after this pause (ms), so a word typed fast builds its cards once.
 SEARCH_DELAY_MS = 90
+# What a page's build adds to the scope of the pages; the part a page built later paints and dresses alone.
+SCOPE_LISTS = ("texts", "rows", "buttons", "entries", "boxes", "segments", "icon_switches", "keys", "sliders",
+               "infos", "thumbs", "links", "flows", "refresh")
+
+
+class PagedRows(Mapping):
+    """The rows or key fields of the options by id, though a page builds only when it first shows (2.2): asking
+    for one builds its page, going through all of them builds every page. Tests and the HUD reach single options
+    through it, as before the pages were built on demand."""
+
+    def __init__(self, items, page_of, build, build_all, missing=None):
+        self._items, self._page_of, self._build, self._build_all = items, page_of, build, build_all
+        self._missing = missing
+
+    def __getitem__(self, key):
+        if key not in self._items:
+            page = self._page_of(key)
+            if page is not None:
+                self._build(page)
+            if key not in self._items and self._missing is not None:
+                self._missing(key)
+        return self._items[key]
+
+    def __iter__(self):
+        self._build_all()
+        return iter(dict(self._items))
+
+    def __len__(self):
+        self._build_all()
+        return len(self._items)
 
 
 def draw_layout(canvas, choice, selected, width):
@@ -391,23 +423,24 @@ class SettingsDialogMixin:
         fit_job = None
         guide._clear_wheel_target()
 
-        def restore_inputs(event):
-            if event.widget is dialog:
-                if fit_job is not None:
-                    dialog.after_cancel(fit_job)
-                pending_keys = key_job["id"] is not None
-                for job in (search_job["id"], key_job["id"], highlight["job"], page_stage["job"], *pending):
-                    if job is not None:
-                        dialog.after_cancel(job)
-                self.settings = None
-                if pending_keys and not self.closed:
-                    # A key pressed just before closing still counts (not while the whole Runbook closes: its
-                    # windows are gone already).
-                    flush_keys()
-                if not self.closed and self.hud_visible and self.current is guide:
-                    guide._sync_click_mode()
-                    guide._schedule_targets()
-        dialog.bind("<Destroy>", restore_inputs)
+        def restore_inputs():
+            if fit_job is not None:
+                dialog.after_cancel(fit_job)
+            pending_keys = key_job["id"] is not None
+            for job in (search_job["id"], key_job["id"], highlight["job"], page_stage["job"], *pending):
+                if job is not None:
+                    dialog.after_cancel(job)
+            self.settings = None
+            if pending_keys and not self.closed:
+                # A key pressed just before closing still counts (not while the whole Runbook closes: its
+                # windows are gone already).
+                flush_keys()
+            if not self.closed and self.hud_visible and self.current is guide:
+                guide._sync_click_mode()
+                guide._schedule_targets()
+
+        # The dialog's own <Destroy> and <Configure> only: bound plainly, each of its widgets would call Python too.
+        bind_own(dialog, "<Destroy>", restore_inputs)
         pending = set()
 
         def later(delay, callback):
@@ -419,7 +452,7 @@ class SettingsDialogMixin:
             pending.add(job)
             return job
 
-        dialog.bind("<Configure>", lambda event: guide._schedule_targets() if event.widget is dialog else None)
+        bind_own(dialog, "<Configure>", guide._schedule_targets)
 
         dialog.attributes("-topmost", not self.second_monitor_mode)
         dialog.resizable(True, True)
@@ -548,13 +581,26 @@ class SettingsDialogMixin:
              lambda value: save(map_tip_frequency="often" if value else "off"), True)
         bind("map_visibility", lambda: self.endgame_map_visibility, self.set_endgame_map_visibility, "collapse", str)
 
-        from poe2_price_views import view_choices, view_key
+        from poe2_price_views import DEFAULT_PRICE_STYLE, PRICE_STYLES, price_style, view_choices, view_key
 
         bind("price_view", lambda: view_key(self), saved_and("item_check_view"), PRICE_VIEW, str)
+        # Two prices to list for or the old range (Fabi, 20.12.2026); the next search shows it.
+        bind("price_style", lambda: price_style(self), saved_and("item_check_price_style"), DEFAULT_PRICE_STYLE, str)
         # Off unless switched on: Escape and × close the window (Fabi, 18.12.2026).
         bind("close_on_leave", lambda: self.prefs.get("item_check_close_on_leave", False) is True,
              saved_and("item_check_close_on_leave"), False)
+        # Off: a check spends one search; on, a second for Exalted and Divine listings (Fabi, 21.12.2026).
+        bind("exact_searches", lambda: self.prefs.get("item_check_exact_searches", False) is True,
+             saved_and("item_check_exact_searches"), False)
         bind("price_only", lambda: self.price_check_only, self.set_price_check_only, False)
+        from poe2_trade_site import DEFAULT_TRADE_SITE, TRADE_SITE_CHOICES, TRADE_SITE_PREF, trade_site_choice
+
+        # The trade site's language for "Trade ↗": automatic follows the game client (Abena_White, 20.12.2026).
+        bind("trade_site", lambda: trade_site_choice(self), saved_and(TRADE_SITE_PREF), DEFAULT_TRADE_SITE, str)
+        # Off: the book's narrow column of count and price; on, each row's name too (poe2_runeshape_ui.NAMES_PREF),
+        # from the next book on (Fabi, 20.12.2026).
+        bind("runeshape_names", lambda: self.prefs.get("runeshape_names", False) is True,
+             saved_and("runeshape_names"), False)
         bind("website", lambda: self.website_enabled, self.set_website_enabled, True)
         bind("tooltips", lambda: self.tooltips_enabled, self.set_tooltips_enabled, True)
         bind("clips_staging", lambda: self.prefs.get("boss_clips_staging", False) is True,
@@ -622,6 +668,11 @@ class SettingsDialogMixin:
              "standard", str)
         bind("bar_edge", lambda: self.top_bar_edge, self.set_top_bar_edge, "top", str)
         bind("page_height", lambda: self.vertical_page_height, self.set_vertical_page_height, "compact", str)
+        # Only over and in PoE2 and the Runbook (plattform.FocusGate): keys on by default, overlays off (see
+        # apply_focus_rules); a change applies within a round.
+        for ident, default in (("overlays_follow_game", False), ("hotkeys_follow_game", True)):
+            bind(ident, lambda ident=ident, default=default: self.prefs.get(ident, default) is True,
+                 saved_and(ident, self.apply_focus_rules), default)
         bind("quick", lambda: self.prefs.get("hud_quick_visible", True) is True,
              lambda value: self.set_hud_visibility("hud_quick_visible", visible=value), True)
         for key in HUD_QUICK:
@@ -1058,6 +1109,7 @@ class SettingsDialogMixin:
             page_subtitle.configure(text=word(PAGES[active_page].lead))
 
         page_stage = {"job": None, "key": None, "deadline": 0}
+        shown_once = set()  # pages shown before: their native controls exist, no staging
 
         def cancel_page_stage():
             if page_stage["job"] is not None:
@@ -1088,9 +1140,11 @@ class SettingsDialogMixin:
             if searching["on"]:
                 end_search()
             width = sheet.winfo_width() - 2 * int(sheet.cget("padx"))
-            if staged and self.native and key != active_page and width > 1 and sheet.winfo_ismapped():
+            if (staged and self.native and key != active_page and key not in shown_once and width > 1
+                    and sheet.winfo_ismapped()):
                 # A page shown for the first time creates its native controls. It is arranged
-                # outside the viewport while the current page stays visible.
+                # outside the viewport while the current page stays visible; shown once, it comes at once.
+                build_page(key)
                 settings_pages[key].place(x=-width - px(40), y=0, width=width)
                 page_stage.update(key=key, deadline=time.monotonic() + ROUTE_STAGE_LIMIT_MS / 1000)
                 page_stage["job"] = dialog.after(MENU_LAYOUT_SETTLE_MS, finish_page_stage)
@@ -1099,6 +1153,8 @@ class SettingsDialogMixin:
 
         def show_page(key):
             nonlocal active_page
+            build_page(key)
+            shown_once.add(key)
             clear_highlight()
             if active_page is not None:
                 settings_pages[active_page].pack_forget()
@@ -1450,6 +1506,8 @@ class SettingsDialogMixin:
                                     ("expanded", VERTICAL_PAGE_HEIGHTS["expanded"])],
             "language": lambda: [("de", ("Deutsch", "Deutsch")), ("hybrid", ("Hybrid", "Hybrid")),
                                  ("en", ("English", "English"))],
+            "price_style": lambda: list(PRICE_STYLES.items()),
+            "trade_site": lambda: list(TRADE_SITE_CHOICES.items()),
         }
 
         def recommended(key, name):
@@ -2091,8 +2149,9 @@ class SettingsDialogMixin:
             return tuple(page if page == group else f"{page} › {group}"
                          for page, group in zip(PAGES[option.page].name, G[option.group][:2]))
 
-        def runbook_key_card(parent):
-            """One key that knows what to do (draft): the book's key, with Item prüfen on it the Runbook key."""
+        def runbook_key_card(parent, options=()):
+            """One key that knows what to do (draft): the book's key, with Item prüfen on it the Runbook key; under
+            them the group's other `options` (the book's names, Fabi 20.12.2026) as rows of their own."""
             panel = group_card(parent, "runbook_key")
             book = BY_ID[f"key:{RUNESHAPE_ACTION}"]
             item = BY_ID[f"key:{ITEM_CHECK_ACTION}"]
@@ -2158,6 +2217,9 @@ class SettingsDialogMixin:
             item_warning.grid_remove()
             scope[-1].keys.append((item_entry, item_warning, ITEM_CHECK_ACTION))
             register_row(item, item_row)
+            for number, option in enumerate((option for option in options if option.id not in (book.id, item.id)),
+                                            start=2):
+                build_row(panel, option).grid(row=number, column=0, sticky="ew", pady=row_gap)
             runbook_parts.update(item_bullet=item_bullet, notes=notes, share_hint=share_hint, help=help_text)
             return panel
 
@@ -2245,48 +2307,95 @@ class SettingsDialogMixin:
             search_layout.set(word(("Vertikales HUD", "Vertical HUD")) if self.vertical_hud_active else
                               word(("Klassisches HUD und Zweitmonitor", "Classic HUD and second monitor")))
 
-        for key in shown_pages:
+        built_pages = set()
+
+        def build_page(key):
+            """A page's cards, built when it first shows or one of its rows is asked for: the options open with one
+            page instead of all of them (2.2; opening built eleven pages, some 1,100 widgets)."""
+            if key in built_pages or key not in settings_pages:
+                return
+            built_pages.add(key)
             frame = settings_pages[key]
-            if key == "tasten":
-                keys_elsewhere_card(frame).pack(fill="x", pady=(0, gap))
-            for group in PAGE_GROUPS[key]:
-                options = [option for option in page_options[key] if option.group == group]
-                if group == "runbook_key":
-                    if options:
-                        runbook_key_card(frame).pack(fill="x", pady=(0, gap))
-                    continue
-                if group == "elsewhere" or not options:
-                    continue
-                panel = group_card(frame, group)
-                next_row = 0
-                if group == "search_bars":
-                    note = tk.Label(panel, textvariable=search_layout, anchor="w", justify="left", bd=0, padx=0)
-                    note.role = "muted"
-                    note.grid(row=0, column=0, sticky="w", pady=row_gap)
-                    next_row = 1
-                for option in options:
-                    widget = build_row(panel, option)
-                    pady = (px(7), row_gap) if option.kind in ("layout", "buttons", "panels") and next_row else row_gap
-                    widget.grid(row=next_row, column=0, sticky="ew", pady=pady)
-                    next_row += 1
-                if group == "keys":
-                    muted_label(panel, hotkey_help, wrap=px(560)).grid(row=next_row, column=0, sticky="w",
-                                                                       pady=(px(8), row_gap))
-                panel.pack(fill="x", pady=(0, gap))
-        if "search_bar:lookup" in model:
-            for option, widget, set_state in pages_scope.rows:
+            start = {part: len(getattr(pages_scope, part)) for part in SCOPE_LISTS}
+            clips = clip_parts["rows"]
+            scope.append(pages_scope)
+            try:
+                if key == "tasten":
+                    keys_elsewhere_card(frame).pack(fill="x", pady=(0, gap))
+                for group in PAGE_GROUPS[key]:
+                    options = [option for option in page_options[key] if option.group == group]
+                    if group == "runbook_key":
+                        if options:
+                            runbook_key_card(frame, options).pack(fill="x", pady=(0, gap))
+                        continue
+                    if group == "elsewhere" or not options:
+                        continue
+                    panel = group_card(frame, group)
+                    next_row = 0
+                    if group == "search_bars":
+                        note = tk.Label(panel, textvariable=search_layout, anchor="w", justify="left", bd=0, padx=0)
+                        note.role = "muted"
+                        note.grid(row=0, column=0, sticky="w", pady=row_gap)
+                        next_row = 1
+                    for option in options:
+                        widget = build_row(panel, option)
+                        pady = ((px(7), row_gap) if option.kind in ("layout", "buttons", "panels") and next_row
+                                else row_gap)
+                        widget.grid(row=next_row, column=0, sticky="ew", pady=pady)
+                        next_row += 1
+                    if group == "keys":
+                        muted_label(panel, hotkey_help, wrap=px(560)).grid(row=next_row, column=0, sticky="w",
+                                                                           pady=(px(8), row_gap))
+                    panel.pack(fill="x", pady=(0, gap))
+            finally:
+                scope.pop()
+            part = SimpleNamespace(**{name: getattr(pages_scope, name)[start[name]:] for name in SCOPE_LISTS})
+            for option, widget, set_state in part.rows:
                 if option.id == "search_bar:lookup" and set_state is not None:
                     set_state(("disabled",))
-        for action in HUD_HOTKEYS:
-            if action not in canonical:
-                # A key this computer cannot use (/hideout without XTEST) keeps its saved value through a field
-                # that never shows.
-                hidden = ttk.Entry(sheet, textvariable=key_vars[action])
-                canonical[action] = hidden
+            if plan["looks"] is None:
+                return  # built for the opening, which dresses and syncs all at once
+            # A page built later gets what the opening gives the first one: the theme, then the states of its rows.
+            frame.configure(bg=plan["palette"].shell)
+            paint_scope(part, frame)
+            paint_extras(frame)
+            for flow in part.flows:
+                if flow.winfo_exists():
+                    flow.reflow()
+            if clip_parts["rows"] is not clips:
+                update_clip_rows()
+            refresh_manual_level()
+            refresh_panel_status()
+            sync_hud_layout()
+            sync_runbook_note()
+            show_key_state()
+            refresh_states()
+
+        def build_all_pages():
+            for key in shown_pages:
+                build_page(key)
+
+        def key_page(action):
+            option = BY_ID.get(f"key:{action}")
+            return option.page if option is not None and option.id in available else None
+
+        def hidden_key_field(action):
+            # A key this computer cannot use (/hideout without XTEST) keeps its saved value through a field that
+            # never shows.
+            if action in key_vars:
+                canonical[action] = ttk.Entry(sheet, textvariable=key_vars[action])
+
+        def build_all_key_fields():
+            build_all_pages()
+            for action in HUD_HOTKEYS:
+                if action not in canonical:
+                    hidden_key_field(action)
+
         # The field at each key's own place counts; the overview on "Alle Tasten" and search cards mirror it.
-        dialog.hotkey_fields = canonical
+        dialog.hotkey_fields = PagedRows(canonical, key_page, build_page, build_all_key_fields, hidden_key_field)
         # The rows by option id and the search field: tests and the HUD reach a single option through them.
-        dialog.option_rows = page_rows
+        dialog.option_rows = PagedRows(page_rows, lambda ident: BY_ID[ident].page if ident in available else None,
+                                       build_page, build_all_pages)
         dialog.search_field = search_field
 
         # States, marks and what follows a change -------------------------------------------------------------------
@@ -2416,7 +2525,7 @@ class SettingsDialogMixin:
             self.set_language(language)
             update_labels()
             if searching["on"]:
-                build_results()
+                build_results(rebuild=True)
             later(0, lambda: arrange_actions(footer.winfo_width()))
 
         # Search results --------------------------------------------------------------------------------------------
@@ -2427,6 +2536,7 @@ class SettingsDialogMixin:
                 child.destroy()
             result_cards.clear()
             results["scope"] = new_scope()
+            results["answer"] = None
 
         def jump(ident):
             """To the option's place on its page, which lights up for a moment."""
@@ -2569,43 +2679,48 @@ class SettingsDialogMixin:
                                 "“Endgame” in the endgame.")).grid(row=1, column=0, sticky="ew", pady=(px(6), 0))
             return panel
 
-        def build_results():
+        def build_results(rebuild=False):
             search_job["id"] = None
             if not searching["on"] or not dialog.winfo_exists():
                 return
+            shown_ids = {option.id for option in OPTIONS if option.id in available and shown(option)}
+            values = {f"key:{action}": variable.get() for action, variable in key_vars.items()}
+            question, ids = search(search_field.query.get(), shown_ids, values)
+            searching["question"] = question
+            questions = tuple(item for item in QUESTIONS if any(ident in shown_ids for ident in item[1]))
+            query_text = search_field.query.get().strip()
+            if len(query_text) < 2:
+                head = (("Tippe, was du ändern willst, oder nimm eine der Fragen.",
+                         "Type what you want to change or pick one of the questions.") if not query_text else
+                        ("Tippe weiter oder nimm eine der Fragen oben.",
+                         "Keep typing or pick one of the questions above."))
+            elif not ids:
+                head = ("Dazu habe ich nichts gefunden. Versuch es mit anderen Worten oder mit einer der Fragen "
+                        "oben.", "Nothing found for that. Try other words or one of the questions above.")
+            else:
+                count = len(ids)
+                head = ((f"{count} Einstellung hilft dabei, direkt hier änderbar" if count == 1 else
+                         f"{count} Einstellungen helfen dabei, direkt hier änderbar"),
+                        (f"{count} setting helps, change it right here" if count == 1 else
+                         f"{count} settings help, change them right here"))
+            # A letter more that finds the same cards keeps them: typing builds only when the answer changes.
+            answer = (question, tuple(ids), head, questions, tuple(values.items()))
+            if not rebuild and answer == results.get("answer") and search_view.winfo_children():
+                viewport.yview_moveto(0)
+                return
             clear_results()
+            results["answer"] = answer
             nav_hint.place_forget()
             target = results["scope"]
             scope.append(target)
             try:
-                shown_ids = {option.id for option in OPTIONS if option.id in available and shown(option)}
-                values = {f"key:{action}": variable.get() for action, variable in key_vars.items()}
-                question, ids = search(search_field.query.get(), shown_ids, values)
-                searching["question"] = question
                 chips = FlowRow(search_view, bg=self.theme.panel, gap=px(6))
                 chips.pack(fill="x", pady=(0, px(8)))
-                for item in QUESTIONS:
-                    if not any(ident in shown_ids for ident in item[1]):
-                        continue
+                for item in questions:
                     plan_button(chips, "selected" if item is question else "plain", "shell", padding=(px(11), px(3)),
                                 textvariable=caption(item[0]),
                                 command=lambda item=item: search_field.query.set(word(item[0])))
                 target.flows.append(chips)
-                query_text = search_field.query.get().strip()
-                if len(query_text) < 2:
-                    head = (("Tippe, was du ändern willst, oder nimm eine der Fragen.",
-                             "Type what you want to change or pick one of the questions.") if not query_text else
-                            ("Tippe weiter oder nimm eine der Fragen oben.",
-                             "Keep typing or pick one of the questions above."))
-                elif not ids:
-                    head = ("Dazu habe ich nichts gefunden. Versuch es mit anderen Worten oder mit einer der Fragen "
-                            "oben.", "Nothing found for that. Try other words or one of the questions above.")
-                else:
-                    count = len(ids)
-                    head = ((f"{count} Einstellung hilft dabei, direkt hier änderbar" if count == 1 else
-                             f"{count} Einstellungen helfen dabei, direkt hier änderbar"),
-                            (f"{count} setting helps, change it right here" if count == 1 else
-                             f"{count} settings help, change them right here"))
                 head_label = muted_label(search_view, head, wrap=px(600))
                 head_label.pack(fill="x", pady=(0, px(8)))
                 grid = tk.Frame(search_view, bd=0)
@@ -2720,9 +2835,9 @@ class SettingsDialogMixin:
                 if getattr(button, "reference", False):
                     button.configure(image=icon("external", px(14), plan["palette"].accent))
 
-        def paint_scope(target):
+        def paint_scope(target, tree=None):
             """The theme for what one scope built: the search results after each query, everything on a theme
-            change."""
+            change, a page built later (`tree` its frame)."""
             colors, family = plan["palette"], plan["family"]
             looks = plan["looks"]
             dress_scope_buttons(target)
@@ -2739,10 +2854,9 @@ class SettingsDialogMixin:
             for button, icon_name in target.icon_switches:
                 if button.winfo_exists():
                     button.configure(image=icon(icon_name, px(15), self.theme.text))
-            if target is pages_scope:
-                paint_tree(sheet, colors.shell)
-            else:
-                paint_tree(search_view, colors.shell)
+            if tree is None:
+                tree = sheet if target is pages_scope else search_view
+            paint_tree(tree, colors.shell)
             for label in target.links:
                 paint_link(label)
             paint_tiles(target)
@@ -2794,31 +2908,7 @@ class SettingsDialogMixin:
                 paint_scope(each)
             for key, frame in settings_pages.items():
                 frame.configure(bg=shell)
-            swatches = [widget for widget in all_children(sheet) if getattr(widget, "role", None) == "swatches"]
-            for canvas in swatches:
-                # Design C: the theme's three colours as round discs.
-                canvas.configure(bg=surface, height=px(22))
-                canvas.delete("all")
-                swatch = theme.edge if treatment == CLASSIC else theme.accent
-                canvas.discs = [disc(canvas, px(21), shade, card_edge) for shade in (theme.panel, swatch, theme.text)]
-                for index, image in enumerate(canvas.discs):
-                    canvas.create_image(index * px(25) + 1, 0, image=image, anchor="nw")
-            chips = resolution["canvas"]
-            if chips is not None:
-                chips.configure(bg=surface)
-                chips.delete("all")
-                chip_font = (family, -fpx(12))
-                measure = tkfont.Font(root=chips, font=chip_font)
-                x, height = 0, measure.metrics("linespace") + px(6)
-                chips.chips = []
-                for text in chips.chip_texts:
-                    chip_width = measure.measure(text) + px(16)
-                    image = pill_image(chips, chip_width, height, mix_color(surface, theme.text, .1))
-                    chips.chips.append(image)
-                    chips.create_image(x, 0, image=image, anchor="nw")
-                    chips.create_text(x + chip_width / 2, height / 2, text=text, font=chip_font, fill=muted)
-                    x += chip_width + px(6)
-                chips.configure(width=x, height=height)
+            paint_extras(sheet)
             settings_body.configure(bg=shell)
             pane.configure(bg=shell)
             nav.configure(bg=rail)
@@ -2851,13 +2941,44 @@ class SettingsDialogMixin:
                 arrange_navigation(settings_body.winfo_width())
                 looks.dress(dialog, caption=bar_ground)
 
+        def paint_extras(tree):
+            """The theme's swatches and the screen's chips, drawn rather than coloured, where `tree` holds them."""
+            theme, colors, family = self.theme, plan["palette"], plan["family"]
+            surface, muted = colors.card, colors.muted
+            card_edge = plan["looks"].edge_soft(surface)
+            swatches = [widget for widget in all_children(tree) if getattr(widget, "role", None) == "swatches"]
+            for canvas in swatches:
+                # Design C: the theme's three colours as round discs.
+                canvas.configure(bg=surface, height=px(22))
+                canvas.delete("all")
+                swatch = theme.edge if theme.treatment == CLASSIC else theme.accent
+                canvas.discs = [disc(canvas, px(21), shade, card_edge) for shade in (theme.panel, swatch, theme.text)]
+                for index, image in enumerate(canvas.discs):
+                    canvas.create_image(index * px(25) + 1, 0, image=image, anchor="nw")
+            chips = resolution["canvas"]
+            if chips is not None and chips.winfo_exists() and str(chips).startswith(f"{tree}."):
+                chips.configure(bg=surface)
+                chips.delete("all")
+                chip_font = (family, -fpx(12))
+                measure = tkfont.Font(root=chips, font=chip_font)
+                x, height = 0, measure.metrics("linespace") + px(6)
+                chips.chips = []
+                for text in chips.chip_texts:
+                    chip_width = measure.measure(text) + px(16)
+                    image = pill_image(chips, chip_width, height, mix_color(surface, theme.text, .1))
+                    chips.chips.append(image)
+                    chips.create_image(x, 0, image=image, anchor="nw")
+                    chips.create_text(x + chip_width / 2, height / 2, text=text, font=chip_font, fill=muted)
+                    x += chip_width + px(6)
+                chips.configure(width=x, height=height)
+
         def all_children(widget):
             for child in widget.winfo_children():
                 yield child
                 yield from all_children(child)
 
         def update_labels():
-            dialog.title(f"{word(('Optionen', 'Settings'))} · {APP_NAME}")
+            dialog.title(brand_title(word(("Optionen", "Settings"))))
             for each in scopes():
                 for variable, value in each.texts:
                     variable.set(word(value))

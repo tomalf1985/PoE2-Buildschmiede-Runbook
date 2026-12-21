@@ -9,11 +9,14 @@ planner; the Atlas tree page shows no tablets): the tablet pictures over the wid
 without the chips. The hover over a tablet shows its game card: its modifiers in the game's blue, the ones that count
 for the goal marked when not all of them do, one line why, what it costs and, only when something does not work,
 what is missing. A click shows our description of it under the strip (slot_content, TabletCard).
+
+With a farming strategy chosen in the Atlas planner its Tablets pillar decides what the slots carry, which modifiers
+count (★) and what the tablets cost, as on the planner's Tablets board (device_setup); else the goal's tablet plan.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import SimpleNamespace
 
 from poe2_atlas_looks import (ICON_LIGHT, SELECT, SELECT_LINE, STATUS_COLORS, TEXT_LIGHT, LookCanvas, fit, measure,
@@ -21,22 +24,23 @@ from poe2_atlas_looks import (ICON_LIGHT, SELECT, SELECT_LINE, STATUS_COLORS, TE
 from poe2_atlas_tree import GOAL_BY_KEY
 from poe2_language import display_label
 from poe2_overlay_theme_art import mix_color
-from poe2_tablets import (CITY_PENALTY, RARE_NODES, base_name, base_value, load_tablets, market_value, mod_lines,
-                          needs_rare, own_stars, sought_after, stash_search, summary, tablet_art, text as tablet_text,
-                          tree_nodes)
+from poe2_tablets import (CITY_PENALTY, RARE_NODES, REGULAR_SLOTS, base_name, base_value, load_tablets, market_value,
+                          mod_lines, mods_of, needs_rare, own_stars, price_label, sought_after, stash_search, summary,
+                          tablet_art, text as tablet_text, tree_nodes)
 
 TEXT = {
     "copy": ("⧉ Suche kopieren", "⧉ Suche kopieren", "⧉ Copy search"),
     "copied": ("✓ Kopiert", "✓ Kopiert", "✓ Copied"),
     "trade": ("Trade ↗", "Trade ↗", "Trade ↗"),
-    "device": ("Apparat ↗", "Device ↗", "Device ↗"),
+    "device": ("Farm ↗", "Farm ↗", "Farm ↗"),  # the HUD's Farm tab with the tablets (it replaced the Device tab)
     "planner": ("Planer ↗", "Planer ↗", "Planner ↗"),
     "own": ("eigene", "eigene", "own"),
     "prefix": ("Präfix", "Prefix", "Prefix"),
     "suffix": ("Suffix", "Suffix", "Suffix"),
     "sought": ("begehrt", "begehrt", "sought"),
-    "cost": ("≈ {value} Ex für alle Plätze", "≈ {value} Ex für alle Slots", "≈ {value} ex for all slots"),
-    "slot_cost": ("ab ≈ {value} Ex", "ab ≈ {value} Ex", "from ≈ {value} ex"),
+    "cost": ("≈ {value} für alle Plätze", "≈ {value} für alle Slots", "≈ {value} for all slots"),
+    "cost_unique": ("≈ {value} + Unique", "≈ {value} + Unique", "≈ {value} + unique"),
+    "slot_cost": ("ab ≈ {value}", "ab ≈ {value}", "from ≈ {value}"),
     "why_all": ("Alle Mods zählen für dein Ziel {goal}.", "Alle Mods zählen für dein Ziel {goal}.",
                 "Every modifier counts for your goal {goal}."),
     "why_some": ("★ {count} von {total} Mods zählen für dein Ziel {goal}.",
@@ -84,11 +88,89 @@ def slot_cost(slot, data=None):
     return min(values) if values else base_value(slot.base, data)
 
 
+def strategy_slots(state, data=None):
+    """The Tablets pillar of the strategy chosen in the planner (AtlasTreeState.strategy), numbered as
+    AtlasTreeState.choose_strategy puts it into the device: (entry, {number: (index, base, stars, counting, value)}).
+    index is the pillar's slot, base its tablet's base, stars its mods (poe2_farming_strategies.tablet_mods; none for
+    a unique), counting its mods and extras, value what one such tablet costs as on the planner's Tablets board
+    (tablet_costs). (None, {}) without a strategy."""
+    ident = getattr(state, "strategy", "")
+    if not ident:
+        return None, {}
+    from poe2_farming_strategies import UNIQUE_PREFIX, load_strategies, strategy, tablet_costs, tablet_mods
+    entry = strategy(load_strategies(), ident)
+    if entry is None:
+        return None, {}
+    data = data or load_tablets()
+    part = entry["pillars"]["tablets"]
+    found, number = {}, 0
+    for index, (slot, (base, count, mods, extra), (_base, _count, value)) in enumerate(
+            zip(part.get("slots", ()), tablet_mods(part), tablet_costs(part, data))):
+        stars = () if base.startswith(UNIQUE_PREFIX) else tuple(mod for mod in mods if mod in data["mods"])
+        counting = frozenset(mod for mod in (*stars, *extra) if mod in data["mods"])
+        for _ in range(count):
+            number += 1
+            if number <= REGULAR_SLOTS + 1:
+                found[number] = (index, slot.get("tablet") or base, stars, counting, value)
+    return entry, found
+
+
+def device_setup(state, data=None):
+    """What the device holds: filled [(Slot, own tablet or None)], stars {number: the modifiers that count (★)}, costs
+    {number: what a planned slot's tablet costs, None while unknown}, picks {number: the strategy's slot index} and
+    entry, the chosen strategy or None. A slot that still holds the strategy's base (any base for its "any tablet")
+    takes the strategy's mods that roll on it, its extras count too and it costs what the planner says
+    (strategy_slots); the other slots keep the goal's tablet plan (state.device_plan, slot_cost)."""
+    data = data or load_tablets()
+    filled = state.device_slots()
+    plan = state.device_plan()
+    planned = frozenset(plan.stars) if plan is not None else frozenset()
+    stars = {slot.number: planned for slot, _own in filled}
+    costs = {slot.number: slot_cost(slot, data) for slot, own in filled if own is None}
+    entry, chosen = strategy_slots(state, data)
+    picks = {}
+    if chosen:
+        from poe2_farming_strategies import ANY_TABLET
+        result = []
+        for slot, own in filled:
+            mine = chosen.get(slot.number)
+            if mine is not None and (own is not None or mine[1] in (slot.base, ANY_TABLET)):
+                index, _base, mods, counting, value = mine
+                rolls = set(mods_of(slot.base, data))
+                slot = replace(slot, stars=tuple(mod for mod in mods if mod in rolls), spare=())
+                stars[slot.number] = frozenset(mod for mod in counting if mod in rolls)
+                picks[slot.number] = index
+                if own is None:
+                    costs[slot.number] = value
+            result.append((slot, own))
+        filled = result
+    return SimpleNamespace(filled=filled, stars=stars, costs=costs, picks=picks, entry=entry)
+
+
+def strategy_unique(setup, number):
+    """The strategy's unique tablet in the slot (its slot of the Tablets pillar), else None."""
+    from poe2_farming_strategies import UNIQUE_PREFIX
+    if setup.entry is None or number not in setup.picks:
+        return None
+    slot = setup.entry["pillars"]["tablets"]["slots"][setup.picks[number]]
+    return slot if slot["base"].startswith(UNIQUE_PREFIX) else None
+
+
+def _strategy_setup(state, setup=None):
+    """The device's setup where a strategy may put its unique into a slot: the given one, else device_setup; None
+    without a chosen strategy (strategy_slots), where every slot keeps the goal's tablet and nothing needs the
+    device's slots."""
+    if setup is not None:
+        return setup
+    return device_setup(state) if getattr(state, "strategy", "") else None
+
+
 def device_view(state, language, *, extra=(), copied=False, suggestion=True):
     """What the strip shows for the state's goal; None while there is no plan (the bare Atlas tree). The HUD shows
     the plan as what is set, not as a suggestion (suggestion=False, Fabi 18.12.2026)."""
     data = load_tablets()
-    filled = state.device_slots()
+    setup = device_setup(state, data)
+    filled, costs = setup.filled, setup.costs
     goal = state.device_goal()
     if not filled or goal is None:
         return None
@@ -98,11 +180,15 @@ def device_view(state, language, *, extra=(), copied=False, suggestion=True):
              for slot, own in filled]
     if not state.device_city:
         slots.append((len(slots) + 1, None, False, False, False))
-    costs = [slot_cost(slot, data) for slot, own in filled if own is None]
-    total = sum(costs) if costs and all(value is not None for value in costs) else None
+    planned = [slot.number for slot, own in filled if own is None]
+    known = [costs[number] for number in planned if costs.get(number) is not None]
+    unknown = [number for number in planned if costs.get(number) is None]
     line = summary([slot for slot, _ in filled], language, data)
-    if total is not None:
-        line += "  ·  " + text("cost", language, value=number(total))
+    if planned and not unknown:
+        line += "  ·  " + text("cost", language, value=price_label(sum(known), data))
+    elif known and all(strategy_unique(setup, slot) is not None for slot in unknown):
+        # The planner's sum: what the market knows, the strategy's unique beside it (market_unique).
+        line += "  ·  " + text("cost_unique", language, value=price_label(sum(known), data))
     taken, wanted = tree_nodes(state.mine, state.device_city)
     complete = len(taken) == len(wanted)
     chips = [("nodes", text("nodes", language, count=f"{len(taken)}/{len(wanted)}") + (" ✓" if complete else ""),
@@ -114,21 +200,51 @@ def device_view(state, language, *, extra=(), copied=False, suggestion=True):
     if chosen is None:
         return view
     slot, own = chosen
-    plan = state.device_plan()
-    stars = set(plan.stars) if plan is not None else set()
+    stars = setup.stars.get(slot.number, frozenset())
     mods = own.mods if own is not None else slot.stars
     rows = tuple((mod in stars, text(data["mods"][mod]["side"], language), " · ".join(mod_lines(mod, language, data)),
                   sought_after(mod, data)) for mod in mods)
     uses = own.uses if own is not None and own.uses is not None else data.get("uses", 10)
-    cost = slot_cost(slot, data) if own is None else None
-    parts = (text("slot", language, number=slot.number),
-             own.name if own is not None and own.name and own.rarity == "rare" else base_name(slot.base, language, data),
-             text("uses", language, uses=uses),
+    cost = costs.get(slot.number) if own is None else None
+    name = _slot_name(setup, slot, own, own is not None and own.rarity == "rare", language, data)
+    parts = (text("slot", language, number=slot.number), name, text("uses", language, uses=uses),
              text("own", language) if own is not None else
-             text("slot_cost", language, value=number(cost)) if cost is not None else "")
+             text("slot_cost", language, value=price_label(cost, data)) if cost is not None else "")
     heading = " · ".join(part for part in parts if part)
     warning = rare_warning(state, slot, own, language, data)
     return DeviceView(view.title, view.slots, view.summary, view.note, view.chips, heading, rows, warning)
+
+
+def _slot_name(setup, slot, own, rare, language, data):
+    """An own rare tablet by its name, the strategy's unique by its own, else the base."""
+    if own is not None and own.name and rare:
+        return own.name
+    unique = strategy_unique(setup, slot.number) if own is None else None
+    if unique is not None:
+        from poe2_farming_strategies import slot_name
+        return slot_name(unique, language, data)
+    return base_name(slot.base, language, data)
+
+
+def slot_search(state, slot, language, setup=None):
+    """The stash search for a slot's tablet: the strategy's unique by its name, else its base and stars."""
+    from poe2_farming_strategies import game_language, slot_name
+    setup = _strategy_setup(state, setup)
+    unique = strategy_unique(setup, slot.number) if setup is not None else None
+    if unique is not None:
+        return f'"{slot_name(unique, game_language(language)).lower()}"'
+    return stash_search(slot, language)
+
+
+def slot_trade(state, slot, setup=None):
+    """GGG's trade query for a slot's tablet: the strategy's unique by its name (as the planner's Trade), else the
+    base with one of its stars."""
+    from poe2_tablets import trade_payload
+    setup = _strategy_setup(state, setup)
+    if setup is not None and strategy_unique(setup, slot.number) is not None:
+        from poe2_farming_strategies import tablet_trade
+        return tablet_trade(setup.entry["pillars"]["tablets"], setup.picks[slot.number])
+    return trade_payload(slot)
 
 
 def rare_warning(state, slot, own, language, data=None):
@@ -152,29 +268,36 @@ def rare_blocked(state, slot, own, language, data=None):
 
 def _slot_facts(state, slot_number, language, data):
     """What the game card and our description of a slot's tablet share; None for an empty slot."""
-    found = next(((slot, own) for slot, own in state.device_slots() if slot.number == slot_number), None)
+    setup = device_setup(state, data)
+    found = next(((slot, own) for slot, own in setup.filled if slot.number == slot_number), None)
     if found is None:
         return None
     slot, own = found
-    plan = state.device_plan()
-    stars = set(plan.stars) if plan is not None else set()
+    stars = setup.stars.get(slot.number, frozenset())
     mods = own.mods if own is not None else slot.stars
     counting = [mod in stars for mod in mods]
     every = all(counting)
     uses = own.uses if own is not None and own.uses is not None else data.get("uses", 10)
-    rare = own.rarity == "rare" if own is not None else needs_rare(slot, data)
+    unique = strategy_unique(setup, slot.number) if own is None else None
+    rare = own.rarity == "rare" if own is not None else unique is None and needs_rare(slot, data)
+    # The strategy's slots count for the strategy, the others for the goal.
     goal = state.device_goal()
-    why = text("why_all" if every else "why_some", language, goal=display_label(goal.labels, language),
-               count=sum(counting), total=len(mods)) if goal is not None and any(counting) else ""
+    if slot.number in setup.picks:
+        from poe2_farming_strategies import text as data_text
+        aim = data_text(setup.entry["title"], language)
+    else:
+        aim = display_label(goal.labels, language) if goal is not None else ""
+    why = text("why_all" if every else "why_some", language, goal=aim, count=sum(counting),
+               total=len(mods)) if aim and any(counting) else ""
     return SimpleNamespace(
-        slot=slot, own=own, mods=mods, rare=rare, why=why,
+        slot=slot, own=own, mods=mods, rare=rare, unique=unique is not None, why=why,
         # A ★ only on those that count for the goal when not all of them do (Fabi, 18.12.2026: "nicht alles gelb").
         starred=[marked and not every for marked in counting],
-        name=own.name if own is not None and own.name and rare else base_name(slot.base, language, data),
+        name=_slot_name(setup, slot, own, rare, language, data),
         subtitle=" · ".join(part for part in (text("slot", language, number=slot.number),
                                               text("uses", language, uses=uses),
                                               text("own", language) if own is not None else "") if part),
-        cost=slot_cost(slot, data) if own is None else None)
+        cost=setup.costs.get(slot.number) if own is None else None)
 
 
 def slot_card(state, slot_number, language):
@@ -190,10 +313,10 @@ def slot_card(state, slot_number, language):
              for mod, starred in zip(facts.mods, facts.starred)]
     notes = [(facts.why, "plain")] if facts.why else []
     if facts.cost is not None:
-        notes.append((text("slot_cost", language, value=number(facts.cost)), "status"))
+        notes.append((text("slot_cost", language, value=price_label(facts.cost, data)), "status"))
     if blocked := rare_blocked(state, facts.slot, facts.own, language, data):
         notes.append((blocked, "danger"))
-    return AtlasCard("rare" if facts.rare else "magic", facts.name, facts.subtitle, tablet_art(facts.slot.base, data),
+    return AtlasCard("unique" if facts.unique else "rare" if facts.rare else "magic", facts.name, facts.subtitle, tablet_art(facts.slot.base, data),
                      "", tuple(lines), tuple(notes))
 
 
@@ -210,7 +333,7 @@ def slot_content(state, slot_number, language):
                  for mod, starred in zip(facts.mods, facts.starred))
     notes = [(facts.why, "plain")] if facts.why else []
     if facts.cost is not None:
-        notes.append((text("slot_cost", language, value=number(facts.cost)), "status"))
+        notes.append((text("slot_cost", language, value=price_label(facts.cost, data)), "status"))
     if warning := rare_warning(state, facts.slot, facts.own, language, data):
         blocked = rare_blocked(state, facts.slot, facts.own, language, data)
         notes.append((warning, "danger" if blocked else "status"))
@@ -479,7 +602,7 @@ class DeviceActions:
         self.changed("device")
 
     def chosen(self):
-        filled = self.state.device_slots()
+        filled = device_setup(self.state).filled
         return next((slot for slot, _ in filled if slot.number == self.state.device_slot),
                     filled[0][0] if filled else None)
 
@@ -497,7 +620,7 @@ class DeviceActions:
             language = self.language()
             try:
                 self.widget.clipboard_clear()
-                self.widget.clipboard_append(stash_search(slot, language))
+                self.widget.clipboard_append(slot_search(self.state, slot, language))
             except Exception:  # noqa: BLE001 - a busy clipboard is no error worth more than no feedback
                 return
             self.copied = True
@@ -508,8 +631,9 @@ class DeviceActions:
         elif key == "trade" and slot is not None:
             import webbrowser
             from poe2_item_actions import market_trade_url
-            from poe2_tablets import trade_payload
-            webbrowser.open(market_trade_url(trade_league(self.app), trade_payload(slot)))
+            from poe2_trade_site import trade_site_url
+            payload = slot_trade(self.state, slot)
+            webbrowser.open(trade_site_url(market_trade_url(trade_league(self.app), payload), self.app))
         elif key in self.links:
             self.links[key]()
 

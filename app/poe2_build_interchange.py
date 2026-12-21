@@ -11,7 +11,7 @@ from xml.etree import ElementTree as ET
 import zipfile
 import zlib
 
-from poe2_build_items import RARITIES, RARITY_HEADER, copied_item_base
+from poe2_build_items import RARITIES, RARITY_HEADER, copied_item_base, without_item_notes
 from poe2_build_import_interface import FILE_LIMIT, new_plan
 from poe2_game_build import game_plan, gem_id, guide_plan, interchange_ids
 from poe2_lexicon import catalogue
@@ -125,7 +125,7 @@ def _pob_skills(element):
 
 
 def _pob_item(element):
-    raw = element.text or ""
+    raw = without_item_notes(element.text or "")
     lines = [line.strip() for line in raw.lstrip("\ufeff").splitlines() if line.strip()]
     start = next((i for i, line in enumerate(lines) if RARITY_HEADER.match(line)), None)
     if start is None or start + 1 >= len(lines):

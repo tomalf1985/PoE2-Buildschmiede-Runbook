@@ -307,6 +307,13 @@ SHAPES.update({
     "forward": svg_path("M9 18l6-6-6-6"),
     "home": svg_path("M3 11 12 3l9 8v10h-6v-6H9v6H3Z"),
 })
+# The chips of the two prices to list for in Item prüfen (Fabi's choice A, 20.12.2026): a bolt for "Schnell weg",
+# an hourglass for "Mit Geduld".
+SHAPES.update({
+    "bolt": svg_path("M13 2 3 14h9l-1 8 10-12h-9l1-8Z"),
+    "hourglass": svg_path("M5 22h14M5 2h14M17 22v-4.2a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22"
+                          "M7 2v4.2a2 2 0 0 0 .6 1.4L12 12l4.4-4.4a2 2 0 0 0 .6-1.4V2"),
+})
 
 
 def _chunk(name, data):

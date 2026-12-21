@@ -43,8 +43,8 @@ from poe2_item_filter_rules import (ARMOUR_CLASSES, DEFENCES, FAMILIES, FAMILY_N
                                     style_rank, style_strength, tier_outcomes, top_bases)
 from poe2_hotkeys import ITEM_FILTER_ACTION
 from poe2_language import display_label
+from poe2_overlay_controls import BRAND_ICON_SIZE, BRAND_POINTS, BrandTitle, brand_sand, brand_title, title_close
 from poe2_overlay_theme_art import mix_color
-from poe2_overlay_version import APP_NAME
 from poe2_round_art import DISC, disc_icon
 
 POPUP_WIDTH = 560
@@ -578,6 +578,15 @@ class _Looks:
         self.looks = PlanLooks.of(window, self.colors, family, scale)
         self.px = self.looks.px
         self.family = family
+        self.sand = brand_sand(theme)
+
+    def brand(self, parent, name, *, points=BRAND_POINTS, icon=BRAND_ICON_SIZE, **pack):
+        """The brand line (poe2_overlay_controls.BrandTitle): icon, "Buildschmiede Runbook", sand dot, `name`."""
+        widget = BrandTitle(parent, name, px=self.px, family=self.family, text=self.colors.text, sand=self.sand,
+                            points=points, icon=icon)
+        if pack:
+            widget.pack(**pack)
+        return widget
 
     def font(self, points, weight="normal"):
         return (self.family, points, weight)
@@ -1001,11 +1010,17 @@ class FilterPopup(_Looks):
 
     def _draw_head(self, parent):
         px = self.px
-        row = tk.Frame(parent, bg=self.colors.shell)
-        row.pack(fill="x")
-        close = self.label(row, "✕", color=self.colors.muted, points=12, side="right", anchor="n")
+        head = tk.Frame(parent, bg=self.colors.shell)
+        head.pack(fill="x")
+        # The brand on top, the cross beside it (Fabi, 20.12.2026: the stream names the tool).
+        top = tk.Frame(head, bg=self.colors.shell)
+        top.pack(fill="x", pady=(0, px(10)))
+        close = self.label(top, "✕", color=self.colors.muted, points=12, side="right")
         close.configure(cursor="hand2")
         close.bind("<Button-1>", lambda _event: self.close())
+        self.brand(top, self.t("title"), points=12, icon=32, side="left")
+        row = tk.Frame(head, bg=self.colors.shell)
+        row.pack(fill="x")
         self.disc(row, item_art(self.item.base) if self.item.resolved else "", 52, glyph="inventory", side="left",
                   padx=(0, px(12)))
         right = tk.Frame(row, bg=self.colors.shell)
@@ -1025,7 +1040,7 @@ class FilterPopup(_Looks):
         self.game_label(right, verdict_look(verdict), text, gone=not shown).pack(anchor="e")
         # The head moves the pop-up (Fabi, 20.12.2026: "Das Pop-up kann man auch nicht verschieben"), and so does the
         # margin around the content; the cross still closes.
-        self.drag_by(*(widget for widget in _family(row) if widget is not close))
+        self.drag_by(*(widget for widget in _family(head) if widget is not close))
         self.drag_by(parent, cursor="")
         what, where = explain(verdict.block if verdict else None, self.language)
         line = tk.Frame(parent, bg=self.colors.shell)
@@ -1773,7 +1788,7 @@ class FilterWindow(_Looks):
         app = self.app
         self.window = window = tk.Toplevel(app.root)
         window.withdraw()
-        window.title(f"{self.t('title')} · {APP_NAME}")
+        window.title(brand_title(self.t("title")))
         scale = max(1.0, window.winfo_fpixels("1i") / 96)
         theme = getattr(app, "theme", None) or app.current.theme
         family = chrome_family(app) if hasattr(app, "theme_font") else "Segoe UI"
@@ -1870,7 +1885,11 @@ class FilterWindow(_Looks):
     def fill_bar(self):
         colors, px = self.colors, self.px
         self.clear(self.bar)
-        self.label(self.bar, self.t("title"), points=16, weight="bold", side="left")
+        brand = self.brand(self.bar, self.t("title"), side="left")
+        # Windows: the brand line is the title bar, its X at the right end (poe2_overlay_controls.title_close).
+        self.close_mark = title_close(self.window, self.bar, brand, looks=self.looks, points=10, pady=5)
+        if self.close_mark is not None:
+            self.close_mark.pack(side="right", padx=(px(12), 0))
         if self.source is None:
             self.label(self.bar, self.t("no_filter"), color=HIDDEN_COLOR, side="left", padx=(px(14), 0))
             return

@@ -73,4 +73,13 @@ HILFE
   Mehr zur Datenübernahme steht in app\README.md.
 • Diagnose: app\userdata\overlay_fehler.txt.
 
+EXTRA FÜR AUTOHOTKEY
+
+Im Ordner „Extras“ liegt „Buildschmiede-Logout-Scroll.ahk“ für alle, die
+AutoHotkey v2 schon installiert haben. Das Runbook braucht es nicht, und
+AutoHotkey liegt nicht bei. Doppelklick auf die Datei startet das Skript.
+Nur im PoE2-Fenster: F1 schreibt /exit in den Chat und loggt aus,
+Strg+Mausrad sendet die Pfeiltasten links und rechts.
+Strg+Alt+F12 beendet das Skript.
+
 Im Ordner „app“ liegen Programm, Daten und die ausführliche Anleitung.

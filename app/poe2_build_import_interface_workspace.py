@@ -16,7 +16,7 @@ from poe2_build_import_interface_inventory import SILHOUETTES, _slot_kind
 from poe2_build_import_interface_rail import tree_nodes
 from poe2_build_loadout import slot_label
 from poe2_build_values_ui import STAT_COLORS, number, phase_reading
-from poe2_overlay_controls import AutoHideScrollbar, watch
+from poe2_overlay_controls import AutoHideScrollbar, BrandTitle, brand_sand, title_close, watch
 from poe2_overlay_theme_art import mix_color, theme_family as chrome_family
 from poe2_round_art import disc_icon, pill_image, progress_ring
 
@@ -218,6 +218,19 @@ class BuildImportWorkspaceMixin:
     def make_toolbar(self, content):
         """Build öffnen, Speichern, Charakter, Planung and the phase on the left; managing and sharing on the right."""
         colors = self.palette
+        # The brand above the toolbar (Fabi, 20.12.2026): icon, "Buildschmiede Runbook", sand dot, the planner's name.
+        scale = getattr(self, "ui_scale", 1.0)
+        head = tk.Frame(content, bg=colors.bar, padx=round(12 * scale), pady=round(8 * scale))
+        head.pack(fill="x")
+        self.brand = BrandTitle(head, self.text("Blueprint-Planer", "Blueprint planner"),
+                                px=lambda value: round(value * scale), family=chrome_family(self.app),
+                                heading_family=chrome_family(self.app, heading=True), text=colors.text,
+                                sand=brand_sand(getattr(self.app, "theme", None)))
+        self.brand.pack(side="left")
+        # Windows: the brand line is the title bar, its X at the right end (poe2_overlay_controls.title_close).
+        self.close_mark = title_close(self.window, head, self.brand, looks=self.looks, points=10, pady=5)
+        if self.close_mark is not None:
+            self.close_mark.pack(side="right")
         bar = tk.Frame(content, bg=colors.bar, padx=10, pady=7)
         bar.pack(fill="x")
         tk.Frame(content, bg=colors.line, height=1).pack(fill="x")
@@ -383,17 +396,10 @@ class BuildImportWorkspaceMixin:
         inner.bind("<Configure>", lambda _event: canvas.configure(scrollregion=canvas.bbox("all")))
         inner.columnconfigure(0, weight=1)
 
-        head = tk.Frame(inner, bg=colors.rail)
-        head.grid(row=0, column=0, sticky="ew")
-        mark = app.brand_mark(22)
-        self.images.append(mark)
-        tk.Label(head, image=mark, bg=colors.rail).pack(side="left", padx=(0, 6))
-        tk.Label(head, text=self.text("Blueprint-Planer", "Blueprint planner"), bg=colors.rail, fg=colors.text,
-                 font=(family, 10, "bold")).pack(side="left")
-
+        # The planner's name stands in the brand line above the toolbar (make_toolbar).
         self.portrait_size = round(44 * scale)
         card = tk.Frame(inner, bg=colors.rail)
-        card.grid(row=1, column=0, sticky="ew", pady=(12, 0))
+        card.grid(row=1, column=0, sticky="ew")
         self.portrait = tk.Label(card, bg=colors.rail, width=self.portrait_size, height=self.portrait_size)
         self.portrait.pack(side="left", padx=(0, 8), anchor="n")
         who = tk.Frame(card, bg=colors.rail)

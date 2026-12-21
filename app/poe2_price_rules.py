@@ -152,7 +152,7 @@ def _price(value, language, per_divine=None, chaos_per_divine=None):
         per_divine, chaos_per_divine = data.get("exalted_per_divine"), data.get("chaos_per_divine")
     amount, unit = readable_divines(value, {"Exalted Orb": float(per_divine or 0),
                                             "Chaos Orb": float(chaos_per_divine or 0)})
-    return f"{price_text(amount, language)} {SHORT[unit]}"
+    return f"{price_text(amount, language, unit)} {SHORT[unit]}"
 
 
 def _factor(value, language):

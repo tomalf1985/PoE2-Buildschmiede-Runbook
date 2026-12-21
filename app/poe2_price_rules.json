@@ -1,11 +1,25 @@
 {
- "checked": "2026-12-20",
+ "checked": "2026-12-21",
  "league": "Conquerors of Wraeclast",
- "exalted_per_divine": 309.8,
- "chaos_per_divine": 21.97,
+ "exalted_per_divine": 325.6,
+ "chaos_per_divine": 24.59,
  "method": "Nachtlauf tools/preis_rechenkern.py: Suchpaare über die Trade-API, je Suche die zehn billigsten Sofortkauf-Angebote in Exalted/Divine; Boden ohne Lockpreise (poe2_price_verdict.assess), in Divine Orbs.",
- "probes": 90,
+ "probes": 150,
  "rules": [
+  {
+   "kind": "dps",
+   "category": "weapon.bow",
+   "stat": "edps",
+   "against": "dps",
+   "value": 360,
+   "floor": 5.0,
+   "floor_against": 0.02764,
+   "count": 10,
+   "count_against": 9,
+   "factor": 180.9,
+   "confidence": "mittel",
+   "checked": "2026-12-21"
+  },
   {
    "kind": "dps",
    "category": "weapon.bow",
@@ -19,6 +33,20 @@
    "factor": 3.67,
    "confidence": "mittel",
    "checked": "2026-12-20"
+  },
+  {
+   "kind": "dps",
+   "category": "weapon.bow",
+   "stat": "pdps",
+   "against": "dps",
+   "value": 710,
+   "floor": 120.0,
+   "floor_against": 109.0,
+   "count": 10,
+   "count_against": 10,
+   "factor": 1.1,
+   "confidence": "mittel",
+   "checked": "2026-12-21"
   },
   {
    "kind": "dps",
@@ -41,10 +69,10 @@
    "against": "dps",
    "value": 380,
    "floor": 3.0,
-   "floor_against": 0.03228,
+   "floor_against": 0.03071,
    "count": 10,
    "count_against": 10,
-   "factor": 92.94,
+   "factor": 97.69,
    "confidence": "hoch",
    "checked": "2026-12-19"
   },
@@ -82,8 +110,8 @@
    "stat": "pdps",
    "against": "dps",
    "value": 300,
-   "floor": 0.003228,
-   "floor_against": 0.003228,
+   "floor": 0.003071,
+   "floor_against": 0.003071,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
@@ -97,10 +125,10 @@
    "against": "dps",
    "value": 420,
    "floor": 1.0,
-   "floor_against": 0.003228,
+   "floor_against": 0.003071,
    "count": 10,
    "count_against": 10,
-   "factor": 309.79,
+   "factor": 325.63,
    "confidence": "mittel",
    "checked": "2026-12-19"
   },
@@ -110,8 +138,8 @@
    "stat": "pdps",
    "against": "dps",
    "value": 430,
-   "floor": 0.0807,
-   "floor_against": 0.006456,
+   "floor": 0.07677,
+   "floor_against": 0.006142,
    "count": 10,
    "count_against": 10,
    "factor": 12.5,
@@ -211,11 +239,11 @@
    "value": 430,
    "value_high": 610,
    "floor": 7.0,
-   "floor_against": 0.0807,
+   "floor_against": 0.07677,
    "count": 10,
    "count_against": 10,
-   "per10": 3.38,
-   "factor": 86.74,
+   "per10": 3.42,
+   "factor": 91.18,
    "confidence": "hoch",
    "checked": "2026-12-19"
   },
@@ -236,6 +264,21 @@
   },
   {
    "kind": "tolerance",
+   "category": "weapon.bow",
+   "stat": "dps",
+   "value": 5,
+   "low": 254,
+   "high": 1239,
+   "median": 1.09,
+   "median_usual": 1.27,
+   "count": 86,
+   "listings": 99,
+   "close": 0.66,
+   "confidence": "hoch",
+   "checked": "2026-12-21"
+  },
+  {
+   "kind": "tolerance",
    "category": "weapon.dagger",
    "stat": "dps",
    "value": 3,
@@ -247,7 +290,7 @@
    "listings": 73,
    "close": 0.83,
    "confidence": "hoch",
-   "checked": "2026-12-20"
+   "checked": "2026-12-21"
   },
   {
    "kind": "tolerance",
@@ -262,7 +305,7 @@
    "listings": 110,
    "close": 0.77,
    "confidence": "hoch",
-   "checked": "2026-12-20"
+   "checked": "2026-12-21"
   },
   {
    "kind": "tolerance",
@@ -289,8 +332,8 @@
     "explicit.stat_1754445556": 21.0,
     "explicit.stat_3032590688": 10.5
    },
-   "floor": 0.003228,
-   "floor_against": 0.003228,
+   "floor": 0.003071,
+   "floor_against": 0.003071,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
@@ -307,8 +350,8 @@
     "explicit.stat_1754445556": 21.0,
     "explicit.stat_3032590688": 10.5
    },
-   "floor": 0.3228,
-   "floor_against": 0.003228,
+   "floor": 0.3071,
+   "floor_against": 0.003071,
    "count": 10,
    "count_against": 10,
    "factor": 100.0,
@@ -325,8 +368,8 @@
     "explicit.stat_1754445556": 21.0,
     "explicit.stat_3032590688": 10.5
    },
-   "floor": 0.003228,
-   "floor_against": 0.003228,
+   "floor": 0.003071,
+   "floor_against": 0.003071,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
@@ -343,13 +386,49 @@
     "explicit.stat_1754445556": 21.0,
     "explicit.stat_3032590688": 10.5
    },
-   "floor": 0.03228,
-   "floor_against": 0.003228,
+   "floor": 0.03071,
+   "floor_against": 0.003071,
    "count": 9,
    "count_against": 10,
    "factor": 10.0,
    "confidence": "hoch",
    "checked": "2026-12-20"
+  },
+  {
+   "kind": "flat",
+   "category": "armour.quiver",
+   "have": 1,
+   "minimum": {
+    "explicit.stat_4067062424": 14.5,
+    "explicit.stat_1573130764": 16.0,
+    "explicit.stat_1754445556": 17.0,
+    "explicit.stat_3032590688": 10.5
+   },
+   "floor": 0.003071,
+   "floor_against": 0.003071,
+   "count": 10,
+   "count_against": 10,
+   "factor": 1.0,
+   "confidence": "hoch",
+   "checked": "2026-12-21"
+  },
+  {
+   "kind": "flat",
+   "category": "armour.quiver",
+   "have": 2,
+   "minimum": {
+    "explicit.stat_4067062424": 14.5,
+    "explicit.stat_1573130764": 16.0,
+    "explicit.stat_1754445556": 17.0,
+    "explicit.stat_3032590688": 10.5
+   },
+   "floor": 0.003071,
+   "floor_against": 0.003071,
+   "count": 10,
+   "count_against": 10,
+   "factor": 1.0,
+   "confidence": "hoch",
+   "checked": "2026-12-21"
   },
   {
    "kind": "flat-open",
@@ -362,8 +441,8 @@
     "explicit.stat_1754445556": 21.0,
     "explicit.stat_3032590688": 10.5
    },
-   "floor": 0.003228,
-   "floor_against": 0.003228,
+   "floor": 0.003071,
+   "floor_against": 0.003071,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
@@ -381,8 +460,8 @@
     "explicit.stat_1754445556": 21.0,
     "explicit.stat_3032590688": 10.5
    },
-   "floor": 0.003228,
-   "floor_against": 0.003228,
+   "floor": 0.003071,
+   "floor_against": 0.003071,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
@@ -390,11 +469,30 @@
    "checked": "2026-12-20"
   },
   {
+   "kind": "flat-open",
+   "category": "armour.quiver",
+   "have": 2,
+   "open": true,
+   "minimum": {
+    "explicit.stat_4067062424": 14.5,
+    "explicit.stat_1573130764": 16.0,
+    "explicit.stat_1754445556": 17.0,
+    "explicit.stat_3032590688": 10.5
+   },
+   "floor": 0.003071,
+   "floor_against": 0.003071,
+   "count": 10,
+   "count_against": 10,
+   "factor": 1.0,
+   "confidence": "hoch",
+   "checked": "2026-12-21"
+  },
+  {
    "kind": "flat-any",
    "category": "accessory.ring",
    "have": 1,
-   "floor": 0.003228,
-   "floor_against": 0.003228,
+   "floor": 0.003071,
+   "floor_against": 0.003071,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
@@ -405,8 +503,8 @@
    "kind": "flat-any",
    "category": "accessory.ring",
    "have": 2,
-   "floor": 0.003228,
-   "floor_against": 0.003228,
+   "floor": 0.003071,
+   "floor_against": 0.003071,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
@@ -418,13 +516,87 @@
    "category": "accessory.ring",
    "have": 2,
    "open": true,
-   "floor": 0.003228,
-   "floor_against": 0.003228,
+   "floor": 0.003071,
+   "floor_against": 0.003071,
    "count": 10,
    "count_against": 10,
    "factor": 1.0,
    "confidence": "hoch",
    "checked": "2026-12-19"
+  },
+  {
+   "kind": "sockets",
+   "category": "weapon.bow",
+   "have": 2,
+   "floor": 0.003071,
+   "floor_against": 0.003071,
+   "count": 10,
+   "count_against": 10,
+   "factor": 1.0,
+   "confidence": "hoch",
+   "checked": "2026-12-21"
+  },
+  {
+   "kind": "kombi",
+   "category": "accessory.belt",
+   "step": "leben-res2",
+   "against": "leben",
+   "need": [
+    {
+     "id": "pseudo.pseudo_total_life",
+     "min": 120
+    },
+    {
+     "id": "pseudo.pseudo_total_elemental_resistance",
+     "min": 62
+    }
+   ],
+   "need_against": [
+    {
+     "id": "pseudo.pseudo_total_life",
+     "min": 120
+    }
+   ],
+   "floor": 0.03071,
+   "floor_against": 0.003071,
+   "count": 9,
+   "count_against": 10,
+   "factor": 5.0,
+   "confidence": "hoch",
+   "checked": "2026-12-21"
+  },
+  {
+   "kind": "kombi",
+   "category": "accessory.belt",
+   "step": "leben-res3",
+   "against": "leben-res2",
+   "need": [
+    {
+     "id": "pseudo.pseudo_total_life",
+     "min": 120
+    },
+    {
+     "id": "pseudo.pseudo_total_elemental_resistance",
+     "min": 93
+    }
+   ],
+   "need_against": [
+    {
+     "id": "pseudo.pseudo_total_life",
+     "min": 120
+    },
+    {
+     "id": "pseudo.pseudo_total_elemental_resistance",
+     "min": 62
+    }
+   ],
+   "floor": 1.0,
+   "floor_against": 0.03071,
+   "count": 10,
+   "count_against": 9,
+   "factor": 32.56,
+   "confidence": "hoch",
+   "checked": "2026-12-21"
   },
   {
    "kind": "kombi",
@@ -447,8 +619,8 @@
     }
    ],
    "need_against": [],
-   "floor": 0.03551,
-   "floor_against": 0.003228,
+   "floor": 0.03378,
+   "floor_against": 0.003071,
    "count": 8,
    "count_against": 10,
    "factor": 5.5,
@@ -495,10 +667,10 @@
     }
    ],
    "floor": 1.0,
-   "floor_against": 0.03551,
+   "floor_against": 0.03378,
    "count": 10,
    "count_against": 8,
-   "factor": 28.16,
+   "factor": 29.6,
    "confidence": "hoch",
    "checked": "2026-12-20"
   },
@@ -527,8 +699,8 @@
      "min": 62
     }
    ],
-   "floor": 0.1291,
-   "floor_against": 0.003228,
+   "floor": 0.1228,
+   "floor_against": 0.003071,
    "count": 10,
    "count_against": 10,
    "factor": 20.0,
@@ -556,8 +728,8 @@
      "min": 20
     }
    ],
-   "floor": 0.01614,
-   "floor_against": 0.003228,
+   "floor": 0.01535,
+   "floor_against": 0.003071,
    "count": 10,
    "count_against": 10,
    "factor": 2.5,
@@ -593,8 +765,8 @@
      "min": 62
     }
    ],
-   "floor": 0.01291,
-   "floor_against": 0.003228,
+   "floor": 0.01228,
+   "floor_against": 0.003071,
    "count": 10,
    "count_against": 10,
    "factor": 2.0,
@@ -632,8 +804,8 @@
      }
     }
    ],
-   "floor": 0.009684,
-   "floor_against": 0.003228,
+   "floor": 0.009213,
+   "floor_against": 0.003071,
    "count": 9,
    "count_against": 10,
    "factor": 1.5,
@@ -680,10 +852,10 @@
     }
    ],
    "floor": 1.0,
-   "floor_against": 0.009684,
+   "floor_against": 0.009213,
    "count": 10,
    "count_against": 9,
-   "factor": 103.26,
+   "factor": 108.54,
    "confidence": "hoch",
    "checked": "2026-12-20"
   },
@@ -692,7 +864,7 @@
    "category": "",
    "key": "brunnen/gloves/fabi-2",
    "about": "Handschuhe wie Fabis: Adds Phys ≥8 + Adds Lightning ≥20 to Attacks (Preischeck für brunnen-herz)",
-   "floor": 0.003228,
+   "floor": 0.003071,
    "count": 10,
    "total": 100,
    "confidence": "hoch",
@@ -703,7 +875,7 @@
    "category": "",
    "key": "brunnen/gloves/fabi-2+eva",
    "about": "dazu ≥20 % increased Evasion Rating (lokal, Fabis T7-Angebot)",
-   "floor": 0.009684,
+   "floor": 0.009213,
    "count": 9,
    "total": 100,
    "confidence": "hoch",
@@ -714,7 +886,7 @@
    "category": "",
    "key": "brunnen/gloves/fabi-2+fire",
    "about": "dazu Adds Fire ≥15 to Attacks (Fabis T4-Angebot)",
-   "floor": 0.003228,
+   "floor": 0.003071,
    "count": 10,
    "total": 100,
    "confidence": "hoch",
@@ -725,7 +897,7 @@
    "category": "",
    "key": "brunnen/gloves/fabi-2+mana",
    "about": "dazu ≥15 maximum Mana (Fabis T8-Angebot)",
-   "floor": 0.003228,
+   "floor": 0.003071,
    "count": 10,
    "total": 100,
    "confidence": "hoch",
@@ -736,7 +908,7 @@
    "category": "",
    "key": "brunnen/heart/alle",
    "about": "Heart of the Well, alle (brunnen-herz)",
-   "floor": 0.6456,
+   "floor": 0.6142,
    "count": 20,
    "total": 100,
    "confidence": "hoch",
@@ -791,7 +963,7 @@
    "category": "",
    "key": "brunnen/heart/identifiziert",
    "about": "Heart of the Well, identifiziert (Endgame-Seite des Brunnens, brunnen-endgame)",
-   "floor": 0.6876,
+   "floor": 0.6541,
    "count": 10,
    "total": 100,
    "confidence": "hoch",
@@ -857,7 +1029,7 @@
    "category": "",
    "key": "echt/handschuhe",
    "about": "Ende-zu-Ende: Verdikt-Suche für Handschuhe wie Fabis (Flats nicht in der Suche)",
-   "floor": 0.003228,
+   "floor": 0.003071,
    "count": 10,
    "total": 100,
    "confidence": "hoch",
@@ -868,7 +1040,7 @@
    "category": "",
    "key": "echt/ring-2flat",
    "about": "Ende-zu-Ende: Verdikt-Suche für einen Ring mit 2 guten Flats (nur Widerstände in der Suche)",
-   "floor": 0.003228,
+   "floor": 0.003071,
    "count": 10,
    "total": 100,
    "confidence": "hoch",
@@ -917,6 +1089,105 @@
    "total": 100,
    "confidence": "hoch",
    "checked": "2026-12-20"
+  },
+  {
+   "kind": "probe",
+   "category": "",
+   "key": "verteidigung/chest/es-hoch-780",
+   "about": "es ab 780",
+   "floor": 0.4606,
+   "count": 10,
+   "total": 100,
+   "confidence": "hoch",
+   "checked": "2026-12-21"
+  },
+  {
+   "kind": "probe",
+   "category": "",
+   "key": "verteidigung/chest/es-mittel-550",
+   "about": "es ab 550",
+   "floor": 0.003071,
+   "count": 10,
+   "total": 100,
+   "confidence": "hoch",
+   "checked": "2026-12-21"
+  },
+  {
+   "kind": "probe",
+   "category": "",
+   "key": "verteidigung/chest/es-top",
+   "about": "die Angebote der Klasse mit dem meisten es",
+   "floor": 20.0,
+   "count": 20,
+   "total": 100,
+   "confidence": "hoch",
+   "checked": "2026-12-21"
+  },
+  {
+   "kind": "probe",
+   "category": "",
+   "key": "verteidigung/focus/es-hoch-440",
+   "about": "es ab 440",
+   "floor": 0.07677,
+   "count": 10,
+   "total": 100,
+   "confidence": "hoch",
+   "checked": "2026-12-21"
+  },
+  {
+   "kind": "probe",
+   "category": "",
+   "key": "verteidigung/focus/es-mittel-310",
+   "about": "es ab 310",
+   "floor": 0.003071,
+   "count": 10,
+   "total": 100,
+   "confidence": "hoch",
+   "checked": "2026-12-21"
+  },
+  {
+   "kind": "probe",
+   "category": "",
+   "key": "verteidigung/focus/es-top",
+   "about": "die Angebote der Klasse mit dem meisten es",
+   "floor": 18.0,
+   "count": 20,
+   "total": 100,
+   "confidence": "hoch",
+   "checked": "2026-12-21"
+  },
+  {
+   "kind": "probe",
+   "category": "",
+   "key": "verteidigung/helmet/es-hoch-580",
+   "about": "es ab 580",
+   "floor": 35.0,
+   "count": 10,
+   "total": 100,
+   "confidence": "hoch",
+   "checked": "2026-12-21"
+  },
+  {
+   "kind": "probe",
+   "category": "",
+   "key": "verteidigung/helmet/es-mittel-410",
+   "about": "es ab 410",
+   "floor": 0.4914,
+   "count": 10,
+   "total": 100,
+   "confidence": "hoch",
+   "checked": "2026-12-21"
+  },
+  {
+   "kind": "probe",
+   "category": "",
+   "key": "verteidigung/helmet/es-top",
+   "about": "die Angebote der Klasse mit dem meisten es",
+   "floor": 102.0,
+   "count": 20,
+   "total": 100,
+   "confidence": "hoch",
+   "checked": "2026-12-21"
   }
  ]
 }

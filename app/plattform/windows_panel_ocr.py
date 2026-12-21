@@ -2,6 +2,7 @@
 
 import base64
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -90,23 +91,27 @@ while ($line = [Console]::ReadLine()) {
             [Windows.Graphics.Imaging.BitmapAlphaMode]::Ignore)) $imageType
         $result = Receive ($engine.RecognizeAsync($image)) $resultType
         if ([int]$headingHeight -lt 0) {
-            # Every line with its box: text, left, top, width, height in image pixels.
+            # Every line with its box: text, left, top, width, height in image pixels, and its words' boxes. The
+            # boxes stand in the picture as the engine turned it by TextAngle (upright_lines turns them back).
             $rows = [Collections.Generic.List[object]]::new()
             foreach ($found in $result.Lines) {
                 $left = $top = [double]::MaxValue
                 $right = $bottom = 0
+                $words = [Collections.Generic.List[object]]::new()
                 foreach ($word in $found.Words) {
                     $box = $word.BoundingRect
                     $left = [Math]::Min($left, $box.X)
                     $top = [Math]::Min($top, $box.Y)
                     $right = [Math]::Max($right, $box.Right)
                     $bottom = [Math]::Max($bottom, $box.Bottom)
+                    $words.Add(@([int]$box.X, [int]$box.Y, [int]$box.Width, [int]$box.Height))
                 }
                 if ($right -gt $left) {
-                    $rows.Add(@($found.Text, [int]$left, [int]$top, [int]($right - $left), [int]($bottom - $top)))
+                    $high = [int]($bottom - $top)
+                    $rows.Add(@($found.Text, [int]$left, [int]$top, [int]($right - $left), $high, $words))
                 }
             }
-            $output = @{lines = $rows}
+            $output = @{lines = $rows; angle = $result.TextAngle; size = @($image.PixelWidth, $image.PixelHeight)}
         } elseif ([int]$headingHeight -eq 0) {
             $centered = foreach ($title in $result.Lines) {
                 $words = @(foreach ($word in $title.Words) { $word })
@@ -131,7 +136,7 @@ while ($line = [Console]::ReadLine()) {
         if ($randomAccess) { $randomAccess.Dispose() }
         if ($stream) { $stream.Dispose() }
     }
-    [Console]::WriteLine((ConvertTo-Json -InputObject $output -Compress -Depth 4))
+    [Console]::WriteLine((ConvertTo-Json -InputObject $output -Compress -Depth 6))
 }
 """
 
@@ -142,6 +147,44 @@ while ($line = [Console]::ReadLine()) {
 # does nothing").
 TIMEOUT = 5
 FIRST_TIMEOUT = 20
+
+# Windows' text recognition guesses how far the text is turned (OcrResult.TextAngle) and gives its boxes in the picture
+# turned upright by that angle, about the picture's centre. Over the game it guesses wrong: the game's own writing never
+# leans, but foliage and the scene's lines made it read the frames of Fabi's video of 20.12.2026, 15:46, at anything
+# from -9.2° to +7° (and -26°, with no line read), from one frame to the next. The book's row "1x Farrul's Rune of the
+# Chase" stood still; its box moved with the angle, from a frame at +5.5° to one at -9.2° 136 px right and 225 px up
+# (screen pixels), three times as high: the Runeshape book's column jumped about. upright_lines turns the boxes back.
+# A word's box in the turned picture holds the word turned by the angle, its width and height mixed; undone, at least
+# UPRIGHT_SHARES of the box's width and height remain (a short word, the OCR's noise).
+UPRIGHT_SHARES = (.5, .25)
+
+
+def upright_lines(lines, angle=None, size=None):
+    """((text, left, top, width, height), ...) of the OCR's `lines` ([text, left, top, width, height, word boxes],
+    the word boxes optional), upright in the picture of `size` (width, height): each word's box turned back by the
+    engine's `angle` (degrees, None or 0 for none) about the picture's centre, its width and height freed of the turn,
+    the line's box around its words."""
+    if not angle or not size:
+        return tuple((str(text), int(left), int(top), int(width), int(height))
+                     for text, left, top, width, height, *_ in lines)
+    turn = math.radians(float(angle))
+    cos, sin = math.cos(turn), math.sin(turn)
+    lean, mixed = abs(sin), cos * cos - sin * sin
+    centre_x, centre_y = size[0] / 2, size[1] / 2
+    found = []
+    for text, left, top, width, height, *words in lines:
+        boxes = []
+        for x, y, word_width, word_height in (words[0] if words and words[0] else ((left, top, width, height),)):
+            across, down = x + word_width / 2 - centre_x, y + word_height / 2 - centre_y
+            middle_x, middle_y = centre_x + across * cos - down * sin, centre_y + across * sin + down * cos
+            wide = max((word_width * cos - word_height * lean) / mixed, word_width * UPRIGHT_SHARES[0])
+            high = max((word_height * cos - word_width * lean) / mixed, word_height * UPRIGHT_SHARES[1])
+            boxes.append((middle_x - wide / 2, middle_y - high / 2, middle_x + wide / 2, middle_y + high / 2))
+        line_left, line_top = min(box[0] for box in boxes), min(box[1] for box in boxes)
+        line_right, line_bottom = max(box[2] for box in boxes), max(box[3] for box in boxes)
+        found.append((str(text), round(line_left), round(line_top), round(line_right - line_left),
+                      round(line_bottom - line_top)))
+    return tuple(found)
 
 
 class WindowsPanelOCR:
@@ -157,9 +200,10 @@ class WindowsPanelOCR:
         return self._request(bitmap, heading_height)["text"]
 
     def read_lines(self, bitmap):
-        """Every line of text in the image with its box: ((text, left, top, width, height), ...) in pixels."""
-        return tuple((str(text), int(left), int(top), int(width), int(height))
-                     for text, left, top, width, height in self._request(bitmap, -1)["lines"] or ())
+        """Every line of text in the image with its box: ((text, left, top, width, height), ...) in pixels, upright
+        in the image whatever angle the engine read the text at (upright_lines)."""
+        result = self._request(bitmap, -1)
+        return upright_lines(result.get("lines") or (), result.get("angle"), result.get("size"))
 
     def _request(self, bitmap, heading_height):
         with self.exchange:

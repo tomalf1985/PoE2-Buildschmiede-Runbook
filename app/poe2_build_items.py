@@ -65,6 +65,16 @@ TAGS = re.compile(r"\{([^{}]*)\}")
 RANGE = re.compile(r"\(([+-]?\d+(?:\.\d+)?)\s*[-–—]\s*([+-]?\d+(?:\.\d+)?)\)")
 NUMBERS = re.compile(r"[+-]?(?:" + RANGE.pattern + r"|\d+(?:\.\d+)?)")
 RARITY_HEADER = re.compile(r"^(?:Rarity|Seltenheit):[ \t]*(\w+)", re.I | re.M)
+# When the character cannot use an item, the game puts this note under the rarity and a separator before the name
+# (client 1.0, ClientStrings ItemPopupCannotUseItem; Belmund's Bane, 20.12.2026). It is no part of the item.
+CANNOT_USE_NOTE = re.compile(r"^[ \t]*(?:You cannot use this item\. Its stats will be ignored|"
+                             r"Du kannst diesen Gegenstand nicht benutzen\. Seine Eigenschaften werden ignoriert)"
+                             r"\.?[ \t]*(?:\r?\n|\Z)(?:[ \t]*-{4,}[ \t]*(?:\r?\n|\Z))?", re.I | re.M)
+
+
+def without_item_notes(raw):
+    """Copied item text without the game's note that the character cannot use the item."""
+    return CANNOT_USE_NOTE.sub("", raw) if raw else raw
 RUNE_LINE = re.compile(r"^[ \t]*Rune:[ \t]*([^\r\n]*)", re.I | re.M)
 SOCKET_LINE = re.compile(r"^[ \t]*(?:Sockets?|Sockel):[ \t]*([^\r\n]*)", re.I | re.M)
 # Endgame bases the catalogue does not list (client 1.0.0.3, BaseItemTypes, English and German name): the relics and

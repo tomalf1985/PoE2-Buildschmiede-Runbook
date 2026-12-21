@@ -51,6 +51,14 @@ MARKET_TYPES = {
 MARKET_START_TYPES = ("Currency", "Ritual", "Fragments", "LineageSupportGems", "Runes",
                       "Essences", "SoulCores", "PrecursorTablets", "Verisium")
 TABLET_TYPES = {"PrecursorTablets", "UniqueTablets"}
+# Unique items by the item check's Trade category, first match: poe.ninja prices each unique by name and base, without
+# its rolls. The website serves them as markets of their own (market23), not listed in the market window. A price check
+# of a unique shows that price instead of searching GGG (feedback from the Kontrollzentrum, 21.12.2026: unique checks,
+# in a Ritual say, ran into the trade limit); the button below still searches by its rolls.
+UNIQUE_MARKETS = (("weapon.", "UniqueWeapons"), ("armour.", "UniqueArmours"), ("accessory.", "UniqueAccessories"),
+                  ("jewel", "UniqueJewels"), ("flask.charm", "UniqueCharms"), ("flask.", "UniqueFlasks"),
+                  ("sanctum.relic", "UniqueSanctumRelics"), ("map.tablet", "UniqueTablets"))
+UNIQUE_MARKET_TYPES = frozenset(market for _, market in UNIQUE_MARKETS)
 MARKET_ICONS = {
     "Currency": "market_currency", "Ritual": "market_ritual",
     "Fragments": "market_endgame", "LineageSupportGems": "market_support",
@@ -247,6 +255,10 @@ class MarketRow:
     variant: str = ""
     historical: bool = False
     icon: str = ""
+    # A unique's base ("Ruby", "Runemastered Heavy Belt") and whether the price is of corrupted copies: poe.ninja
+    # prices a unique per base and state (UNIQUE_MARKETS).
+    base: str = ""
+    corrupted: bool = False
 
     def label(self, language):
         name = self.name_de if language == "de" else self.name
@@ -363,9 +375,11 @@ def validate_snapshot(data, *, expected_league="", category=""):
         icon = row.get("icon")
         if not isinstance(icon, str) or not MARKET_ICON_PATH.fullmatch(icon):
             icon = ""
+        base = row.get("base")
         result.append(MarketRow(ident, name.strip(), german.strip() if _name(german) else name.strip(), amount,
                                 volume if _number(volume) else 0, variant.strip() if _name(variant) else "",
-                                bool(row.get("lastSeen")), icon))
+                                bool(row.get("lastSeen")), icon, base.strip() if _name(base) else "",
+                                row.get("corrupted") is True))
     if rows and not result:
         raise ContentError("No valid market prices")
     snapshot = MarketSnapshot(league.strip(), timestamp, rate_time if rates_fresh else timestamp,
@@ -654,13 +668,41 @@ def exchange_only(key):
     return bool(key) and key[0] in EXCHANGE_ONLY
 
 
-def market_quote(snapshot, category, key):
+def unique_market(category):
+    """The market of the unique items of a Trade category (UNIQUE_MARKETS), "" for none."""
+    return next((market for prefix, market in UNIQUE_MARKETS if (category or "").startswith(prefix)), "")
+
+
+def market_unique_key(item):
+    """(market, search key, base, corrupted) of a unique item for market_quote, None for any other item or a unique
+    without a market."""
+    if item is None or not item.unique or not (market := unique_market(item.category)):
+        return None
+    corrupted = any(state in getattr(item, "states", ()) for state in ("corrupted", "twice_corrupted"))
+    return market, search_text(item.unique), item.base or "", corrupted
+
+
+def _unique_row(rows, base, corrupted):
+    """The row of a unique's own base and state: the same base or none (a row without base, older data), else no
+    price, as a Grand Spectrum costs 12 Divine Orbs as a Ruby and 1.3 as an Emerald. Of the same state if there is
+    one, then the one most listed."""
+    if own := search_text(base or ""):
+        rows = [row for row in rows if not row.base or search_text(row.base) == own]
+    rows = [row for row in rows if row.corrupted == corrupted] or rows
+    return max(rows, key=lambda row: row.volume or 0, default=None)
+
+
+def market_quote(snapshot, category, key, base=None, corrupted=False):
     """The price of the item `key` in the snapshot, in the unit it reads best in (readable_unit): a Divine Orb in
-    Chaos Orbs, a rune worth 0.12 Divine Orbs in Chaos Orbs, a scroll in Exalted Orbs. None while the snapshot lacks
-    the item."""
+    Chaos Orbs, a rune worth 0.12 Divine Orbs in Chaos Orbs, a scroll in Exalted Orbs. A unique (market_unique_key)
+    names its base and state. None while the snapshot lacks the item."""
     if snapshot is None:
         return None
-    row = next((row for row in snapshot.rows if not row.variant and search_text(row.name) == key), None)
+    if base is not None:
+        row = _unique_row([row for row in snapshot.rows if not row.variant and search_text(row.name) == key], base,
+                          corrupted)
+    else:
+        row = next((row for row in snapshot.rows if not row.variant and search_text(row.name) == key), None)
     if row is None or not _number(row.value, 1e-12):
         return None
     values = {unit: value for unit in MARKET_UNITS
@@ -705,11 +747,17 @@ def market_category_league(category):
     return "" if category == "Ritual" else CURRENCY_LEAGUES.get(MARKET_FAMILIES.get(category, category), "")
 
 
+# Currencies every price shows in whole numbers; any other with one decimal (format_price).
+WHOLE_UNITS = frozenset({"Exalted Orb", "Chaos Orb"})
+
+
 def format_price(value, language, unit="Divine Orb"):
-    """Market prices use German separators in all interface languages."""
+    """A price as the HUD's market prices write it, the one rule of the Runbook's prices (Fabi, 20.12.2026: "nicht so
+    viele Nachkommastellen", the price check follows it too): Exalted and Chaos Orbs in whole numbers, any other
+    currency with one decimal, below that "<1" or "<0,1"; German separators in all interface languages."""
     if value is None:
         return "—"
-    whole = unit in {"Exalted Orb", "Chaos Orb"}
+    whole = unit in WHOLE_UNITS
     rounded = Decimal(str(value)).quantize(Decimal("1" if whole else "0.1"), rounding=ROUND_HALF_UP)
     if not rounded:
         return ("<1" if whole else "<0,1") if value > 0 else "0"
@@ -794,7 +842,7 @@ class MarketStore:
             yield from market_search_entries(category, snapshots.get(category), language)
 
     def get(self, category, *, online, league="", current=False, refresh=False, unit=""):
-        if category not in MARKET_TYPES:
+        if category not in MARKET_TYPES and category not in UNIQUE_MARKET_TYPES:
             raise ValueError("Unknown market category")
         if league and not _name(league):
             raise ValueError("Invalid market league")

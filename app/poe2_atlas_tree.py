@@ -722,12 +722,17 @@ LEAGUE_GOALS = (
             (Key("51877", ("21181",), 3), Key("42673", ("12321",), 2), Key("2098", (), 2), Key("12090", ("6730",), 2),
              Key("52933", ("8574",)), Key("16035")),
             "currency/1c606c6f339d2cdd947ec5f8de8f977fc3006cc4bba4d82df1d0885e78ddd0ea.webp"),
+    # Lord of the Pit on Effectiveness per closed Pit, not the extra Abyss, as in Steve's 1.0 Abyss tree (Fabi,
+    # 20.12.2026: "deutlich besser fürs Choosing als die Extra Pit"; checked by Fabi).
     _league("abyss", "abyss-omens", ("Omen", "Omens", "Omens"), ("Omen aus Abgründen", "Omens aus Abysses",
                                                                    "Omens from Abysses"),
-            ("50 % erhöhte Chance auf Omen aus Abgründen, etwa das Omen des Lichts, dazu mehr Abgründe und Gruben.",
-             "50 % increased Chance auf Omens aus Abysses wie Omen of Light, dazu mehr Abysses und Pits.",
-             "50% increased chance of Omens from Abysses such as the Omen of Light, plus more Abysses and Pits."),
-            (Key("25524", ("40536",), 3), Key("35469", ("16693",), 2), Key("6847", (), 2), Key("53609", (), 2),
+            ("50 % erhöhte Chance auf Omen aus Abgründen, etwa das Omen des Lichts, dazu mehr Gruben und mehr "
+             "Schlagkraft je geschlossener Grube.",
+             "50 % increased Chance auf Omens aus Abysses wie Omen of Light, dazu mehr Pits und mehr Effectiveness "
+             "pro geschlossenem Pit.",
+             "50% increased chance of Omens from Abysses such as the Omen of Light, plus more Pits and more "
+             "Effectiveness per closed Pit."),
+            (Key("25524", ("40536",), 3), Key("35469", ("1400",), 2), Key("6847", (), 2), Key("53609", (), 2),
              Key("46056")),
             "currency/9df37d91a763c1c4099401c804ca696a40acdbae841130d7845a39eeb141dd3d.webp"),
     _league("abyss", "abyss-chests", ("Truhen & Tresore", "Chests & Strongboxes", "Chests & Strongboxes"),

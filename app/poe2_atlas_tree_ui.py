@@ -26,6 +26,8 @@ from poe2_atlas_looks import (EXPLORE_COLOR, SELECT, TEXT_LIGHT, TREE_ART, TREE_
                               LeagueBar, LinkChips, MasteryCard, PillButton, goal_color)
 from poe2_atlas_import_ui import AtlasImport, text as import_text
 from poe2_atlas_tree_view import AtlasTreeView, TREE_SURFACE
+from poe2_farming_strategies import (load_masters, load_strategies, master_options, status as farming_status,
+                                     strategy as find_strategy)
 from poe2_language import display_label
 from poe2_overlay_controls import patch_badge, round_corners
 from poe2_overlay_theme_art import mix_color
@@ -35,11 +37,71 @@ from poe2_tablets import REGULAR_SLOTS, TREE_PLANS, load_tablets, parse_tablet, 
 TREE_TONE = "#8fb8de"
 SOURCE_URL = "https://poe2db.tw/us/atlas-skill-tree/"
 # Changes that rebuild the reader's page (the goal icons and the bands follow them); the rest update in place.
-STRUCTURE = frozenset({"goal", "budget", "adopt", "reset", "subtree", "clear", "import"})
+STRUCTURE = frozenset({"goal", "budget", "adopt", "reset", "subtree", "clear", "import", "strategy"})
 STATUS_MARKS = {"ok": "✓", "change": "!", "open": "?", "free": "·"}
 # At most this many Atlas nodes and league goals a link chip names.
 LINK_LIMIT = 3
 OWN_LIMIT = 12  # own tablets the Map Device keeps
+MASTER_POINTS = 4  # choices of one Atlas master that work at once; the Atlas master quests give the points
+
+
+def _tree_pillars(entry):
+    pillars = entry["pillars"]
+    return (("atlas_tree", MAIN_TREE), ("league_tree", pillars["league_tree"].get("tree")))
+
+
+def suggestion_only(entry, pillar):
+    """True for a tree pillar that names a goal but no nodes and is only "generisch": a suggestion the planner offers
+    beside the own tree, not a goal that replaces it (Fabi, 20.12.2026: for a dedicated farm the normal Atlas tree
+    matters little)."""
+    part = entry["pillars"][pillar]
+    return (part.get("goal") is not None and not part.get("nodes") and not part.get("choices")
+            and farming_status(entry, pillar) == "generisch")
+
+
+def strategy_trees(entry, tree):
+    """The goals a strategy sets per tree and its picks of choice nodes: ({tree: goal}, {node: option}). A tree
+    pillar's own goal counts unless it is only a suggestion, else the strategy's goal when it belongs to that tree."""
+    goals, picks = {}, {}
+    wanted = entry.get("goal", {}).get("atlas_goal")
+    for pillar, key in _tree_pillars(entry):
+        part = entry["pillars"][pillar]
+        goal = None if suggestion_only(entry, pillar) else part.get("goal")
+        if goal is None and wanted in GOAL_BY_KEY and GOAL_BY_KEY[wanted].tree == key:
+            goal = wanted
+        if goal in GOAL_BY_KEY and GOAL_BY_KEY[goal].tree == key:
+            goals[key] = goal
+        picks.update({ident: option for ident, option in part.get("choices", {}).items()
+                      if option and ident in tree.nodes})
+    return goals, picks
+
+
+def strategy_suggestions(entry):
+    """{tree: goal} of the tree pillars that only suggest a goal (suggestion_only)."""
+    return {key: entry["pillars"][pillar]["goal"] for pillar, key in _tree_pillars(entry)
+            if suggestion_only(entry, pillar) and entry["pillars"][pillar]["goal"] in GOAL_BY_KEY}
+
+
+def strategy_placed(entry, tree):
+    """{tree: (nodes, {node: option or None})} of the tree pillars that name nodes but set no goal there: the
+    strategy puts these nodes into the own tree (Heart of the Well's Rogue Exile nodes), it does not only ring them."""
+    goals, _picks = strategy_trees(entry, tree)
+    placed = {}
+    for pillar, key in _tree_pillars(entry):
+        part = entry["pillars"][pillar]
+        if key in goals or key not in tree.trees:
+            continue
+        nodes = tuple(ident for ident in part.get("nodes", ()) if ident in tree.nodes)
+        choices = {ident: option for ident, option in part.get("choices", {}).items() if ident in tree.nodes}
+        if nodes or choices:
+            placed[key] = (nodes, choices)
+    return placed
+
+
+def strategy_nodes(entry, pillar):
+    """The nodes a tree pillar of a strategy names, its choice nodes included: what the planner rings."""
+    part = entry["pillars"][pillar]
+    return tuple(dict.fromkeys([*part.get("nodes", ()), *part.get("choices", {})]))
 OVERVIEW_WIDEST = 420  # the reader width (px) up to which the page's tree grows with it
 FONT_STEP = 1  # the quick view's letters, one point above the reader's (Fabi, 18.12.2026)
 # The quick view's icons in logical pixels (Fabi, 18.12.2026: the league bar's a step bigger again, the tablets a
@@ -253,6 +315,17 @@ class AtlasTreeState:
         self.device_own = {}
         self.device_slot = None
         self.device_key = ""  # the goal the device planned for last: the bare Atlas tree keeps showing it
+        # Farming strategies and the Atlas masters (poe2_farming_strategies): the chosen strategy, the choices
+        # of every master, as in the game each master keeps its own, and the master the setup uses. A strategy's
+        # picks in a tree (Steve's Ulaman where the goal's suggestion would take Amanamu) go into the suggestion of
+        # that tree's goal while the strategy is chosen.
+        self.strategy = ""
+        self.masters = {}
+        self.master = ""
+        self.strategy_goals = {}
+        self.strategy_picks = {}
+        # Sub-trees where the strategy put its nodes into the own tree without a goal: no best goal is picked there.
+        self.strategy_set = frozenset()
         self.listeners = {}
         self.restore(saved)
 
@@ -283,6 +356,21 @@ class AtlasTreeState:
         self.device_own = {int(key): value for key, value in (device.get("slots") or {}).items()
                            if str(key).isdecimal() and int(key) in slot_range and isinstance(value, int)
                            and not isinstance(value, bool) and 0 <= value < len(self.own_tablets)}
+        masters = data.get("masters") if isinstance(data.get("masters"), dict) else {}
+        known = master_options(load_masters())
+        self.masters = {}
+        for master, chosen in masters.items():
+            if isinstance(chosen, list):
+                kept = [ident for ident in dict.fromkeys(chosen) if known.get(ident, ("",))[0] == master]
+                if kept:
+                    self.masters[master] = kept[:MASTER_POINTS]
+        owners = {owner for owner, _option in known.values()}
+        self.master = data.get("master") if data.get("master") in owners else ""
+        entry = find_strategy(load_strategies(), data.get("strategy")) if isinstance(data.get("strategy"), str) \
+            else None
+        self.strategy = entry["id"] if entry else ""
+        self.strategy_goals, self.strategy_picks = strategy_trees(entry, self.tree) if entry else ({}, {})
+        self.strategy_set = frozenset(strategy_placed(entry, self.tree)) if entry else frozenset()
 
     def to_dict(self):
         # "goal" and "budget" keep the Atlas tree's for older Runbooks.
@@ -291,7 +379,78 @@ class AtlasTreeState:
                 "mine": self.mine.to_dict(),
                 "device": {"city": self.device_city, "goal": self.device_key, "own": list(self.own_tablets),
                            "bases": {str(key): value for key, value in self.device_bases.items()},
-                           "slots": {str(key): value for key, value in self.device_own.items()}}}
+                           "slots": {str(key): value for key, value in self.device_own.items()}},
+                "strategy": self.strategy, "master": self.master,
+                "masters": {key: list(value) for key, value in self.masters.items() if value}}
+
+    # Farming strategies and the Atlas masters ---------------------------------------------------------------------
+    def master_choices(self, master):
+        return list(self.masters.get(master, ()))
+
+    def toggle_master_choice(self, master, option):
+        """A master's choice on or off; True when it changed. Without a free point a choice does not go in: the game
+        lets 4 work at once (Points: free (all))."""
+        chosen = self.masters.setdefault(master, [])
+        if option in chosen:
+            chosen.remove(option)
+        elif len(chosen) >= MASTER_POINTS:
+            return False
+        else:
+            chosen.append(option)
+        self.master = master
+        return True
+
+    def choose_strategy(self, entry):
+        """A strategy fills every pillar: the master and its choices, the goals of the Atlas and league tree with the
+        strategy's picks, the full league tree where the strategy takes all of it, the Map Device's tablets and
+        the City map's fourth slot. A tree pillar with nodes but no goal puts its nodes into the own tree (they are
+        set, not only ringed); one that only suggests a goal leaves the own tree as it is (strategy_suggestions).
+        None forgets the strategy and its picks; what it set stays."""
+        self.suggested.clear()
+        if not entry:
+            self.strategy, self.strategy_goals, self.strategy_picks = "", {}, {}
+            self.strategy_set = frozenset()
+            return
+        self.strategy = entry["id"]
+        self.strategy_goals, self.strategy_picks = strategy_trees(entry, self.tree)
+        pillars = entry["pillars"]
+        part = pillars["master"]
+        self.master = part["master"]
+        self.masters[self.master] = list(part.get("options", ()))[:MASTER_POINTS]
+        self.goals.update(self.strategy_goals)
+        own_trees = strategy_placed(entry, self.tree)
+        for key, (nodes, choices) in own_trees.items():
+            # The own tree shows there: its nodes stay, the strategy's come on top.
+            self.goals.pop(key, None)
+            for ident in nodes:
+                if ident not in self.mine.nodes:
+                    self.mine.allocate(ident)
+            for ident, option in choices.items():
+                if option:
+                    self.mine.choose(ident, option)
+                elif ident not in self.mine.nodes:
+                    self.mine.allocate(ident)
+        self.strategy_set = frozenset(own_trees)
+        league = pillars["league_tree"]
+        if league.get("all") and league.get("tree") in self.budgets:
+            self.budgets[league["tree"]] = self.tree.size(league["tree"])
+        bases = load_tablets()["bases"]
+        numbers = iter(range(1, REGULAR_SLOTS + 2))
+        self.device_bases, self.device_own, self.device_slot, placed = {}, {}, None, 0
+        for slot in pillars["tablets"].get("slots", ()):
+            base = slot.get("tablet") or slot["base"]
+            for _ in range(slot.get("count", 1)):
+                number = next(numbers, None)
+                if number is None:
+                    break
+                placed += 1
+                if base in bases:
+                    self.device_bases[number] = base
+        self.device_city = pillars["location"].get("kind") == "city" or placed > REGULAR_SLOTS
+        league_goal = self.strategy_goals.get(league.get("tree")) or TREE_PLANS.get(league.get("tree"), "")
+        self.device_key = league_goal if league_goal in GOAL_BY_KEY else self.device_key
+        self.selected = None
+        self.highlight = frozenset()
 
     # The Map Device ---------------------------------------------------------------------------------------------
     def device_goal(self):
@@ -379,7 +538,10 @@ class AtlasTreeState:
         if not key:
             return self.mine
         if key not in self.suggested:
-            self.suggested[key] = plan(self.tree, GOAL_BY_KEY[key], self.budgets[subtree])
+            planned = plan(self.tree, GOAL_BY_KEY[key], self.budgets[subtree])
+            if self.strategy_goals.get(subtree) == key and self.strategy_picks:
+                planned = AtlasAllocation(self.tree, planned.nodes, {**planned.choices, **self.strategy_picks})
+            self.suggested[key] = planned
         return self.suggested[key]
 
     @property
@@ -395,9 +557,12 @@ class AtlasTreeState:
                          subtree=self.subtree)
 
     def advice_goal(self, summary=None):
-        """The goal the picks follow: the chosen one, else the one the own tree serves best."""
+        """The goal the picks follow: the chosen one, else the one the own tree serves best; none where the strategy
+        set its nodes without a goal (it did not pick them for a goal of the tree)."""
         if self.goal:
             return GOAL_BY_KEY[self.goal]
+        if self.subtree in self.strategy_set:
+            return None
         return GOAL_BY_KEY.get(summary.goal) if summary is not None else None
 
     def set_budget(self, value):

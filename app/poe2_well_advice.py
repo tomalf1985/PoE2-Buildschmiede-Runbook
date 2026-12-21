@@ -26,6 +26,7 @@ import json
 import math
 from pathlib import Path
 import re
+from typing import NamedTuple
 
 from poe2_item_actions import _market_modifier, _stat_template, trade_stat_name
 from poe2_price_verdict import STRONG, well_best
@@ -147,21 +148,25 @@ def quality(offer, outlook):
 @dataclass(frozen=True)
 class Judged:
     """One offer as the tip sees it: its score without listings, the combinations it completes, its tier's place,
-    the market findings on it."""
+    the market findings on it and `worth`, what its modifier counts on the item class by the Runbook's rule of thumb
+    (poe2_trade_interest, 0 to 3), which the tip names when it decided (Fabi's helmet, 20.12.2026)."""
     score: float
     combos: tuple
     place: tuple | None
     quality: float
     findings: tuple
+    worth: int = 0
 
 
 @dataclass(frozen=True)
 class Advice:
-    """The tip: the index of the pick to take (None: no clear one), whether listings decided, and each pick judged."""
+    """The tip: the index of the pick to take (None: no clear one), whether listings decided, each pick judged and
+    the item's trade category, which the tip's words name ("Life zählt auf Helmets am meisten")."""
     best: int | None
     by_listings: bool
     clear: bool
     judged: tuple
+    category: str = ""
 
 
 def judge(item, picks, outlook, findings=None):
@@ -179,7 +184,7 @@ def judge(item, picks, outlook, findings=None):
         gain = pick.upgrade.gain if pick.upgrade is not None else 0
         score = (sum(hit.bonus for hit in hits) + worth * worth * share + min(gain, 1.0)
                  + sum(finding.get("bonus", 0) for finding in found))
-        judged.append(Judged(round(score, 3), hits, tier_place(offer, outlook), share, found))
+        judged.append(Judged(round(score, 3), hits, tier_place(offer, outlook), share, found, worth))
     return tuple(judged)
 
 
@@ -188,25 +193,31 @@ def advise(item, picks, outlook, rates=None, findings=None):
     completes a combination that counts (by its rule of thumb or the market) or beats the next by CLEAR_MARGIN."""
     if not picks:
         return Advice(None, False, False, ())
+    category = getattr(item, "category", "") or ""
     judged = judge(item, picks, outlook, findings or market_findings)
     if any(getattr(pick, "estimate", None) is not None for pick in picks):
         best = well_best(picks, rates)
-        return Advice(best, True, True, judged)
-    order = sorted(range(len(picks)), key=lambda index: (-judged[index].score, -judged[index].quality, index))
+        return Advice(best, True, True, judged, category)
+    order = _order(judged)
     best = order[0]
     if len(picks) == 1:
-        return Advice(best, False, True, judged)
+        return Advice(best, False, True, judged, category)
     top, runner = judged[best].score, judged[order[1]].score
-
-    def boost(index):
-        return (sum(hit.bonus for hit in judged[index].combos)
-                + sum(item.get("bonus", 0) for item in judged[index].findings))
-
     # A combination (or market finding) the next one lacks makes it clear; two offers that both complete Triple Flat
     # do not, the first of them only by its place in the list.
-    clear = (boost(best) > max(boost(order[1]), 0) and top > runner
+    clear = (_boost(judged[best]) > max(_boost(judged[order[1]]), 0) and top > runner
              or top - runner >= CLEAR_MARGIN * max(top, 1e-9))
-    return Advice(best, False, clear, judged)
+    return Advice(best, False, clear, judged, category)
+
+
+def _order(judged):
+    """The picks' indices, best first: by score, then by the tier's quality, then by their place in the list."""
+    return sorted(range(len(judged)), key=lambda index: (-judged[index].score, -judged[index].quality, index))
+
+
+def _boost(judged):
+    """What the combinations and the market findings add to a pick's score."""
+    return sum(hit.bonus for hit in judged.combos) + sum(finding.get("bonus", 0) for finding in judged.findings)
 
 
 # ---- market findings of the price research (preischeck-intelligent's night runs)
@@ -306,13 +317,12 @@ def _date(text, language):
 
 
 def _price(value, per_divine, language, chaos_per_divine=0):
-    """A start price in Divine Orbs at the night's rates, as the price check writes it (poe2_price_rules._price): Div
-    from one, below that Chaos from one, below that Ex (Fabi, 19.12.2026)."""
-    from poe2_market import readable_divines
+    """A start price in Divine Orbs at the night's rates as the HUD writes it (poe2_well_endgame.price_parts, Fabi
+    20.12.2026): Div from one, below that Chaos, below that Ex, a short "Div", "Chaos" or "Ex" behind it."""
     from poe2_price_rules import SHORT
-    from poe2_price_summary import price_text
-    amount, unit = readable_divines(value, {"Exalted Orb": per_divine or 0, "Chaos Orb": chaos_per_divine or 0})
-    return f"{price_text(amount, language)} {SHORT[unit]}"
+    from poe2_well_endgame import price_parts
+    number, unit = price_parts(value, {"Exalted Orb": per_divine or 0, "Chaos Orb": chaos_per_divine or 0}, language)
+    return f"{number} {SHORT[unit]}"
 
 
 def _flat_findings(item, offer, hits):
@@ -331,28 +341,32 @@ def _flat_findings(item, offer, hits):
         per_divine = float(rules._data().get("exalted_per_divine") or 0)
         bonus = market_bonus(evidence.factor, evidence.confidence, _top(evidence.rule or {}, per_divine))
         return [{"text": evidence.text("de"), "text_en": evidence.text("en"), "bonus": bonus - hit.bonus,
-                 "market": bonus, "general": True}]
+                 "market": bonus, "general": True, "combo": "flat"}]
     minimums = rules.flat_minimums(item.category)
     least = minimums.get(new_id)
     # Below a good tier: the night run found no rise for weak flat modifiers (rings, 19.12.2026), so the combination
     # counts nothing; the same where the item's own flat modifiers are weak.
+    # In words, not "T3" (Fabi, 20.12.2026: "Wer soll das bitte verstehen?"). `weak`: whose flat modifiers are too low.
     if least is not None and value is not None and value < least:
         value, least = f"{round(value, 1):g}", f"{round(least, 1):g}"
-        return [{"text": f"die Trade-Recherche zählt Flat-Angriffsmods erst ab T3 (hier Mittelwert ab "
-                         f"{least.replace('.', ',')}), dieser hat {value.replace('.', ',')}",
-                 "text_en": f"the trade research counts flat attack modifiers from tier 3 (here an average of {least} "
-                            f"or more), this one has {value}",
-                 "bonus": -hit.bonus, "market": 0.0}]
+        german = (f"erst ab der drittbesten Stufe (hier Mittelwert ab {least.replace('.', ',')}), dieser hat "
+                  f"{value.replace('.', ',')}")
+        return [{"text": f"die Trade-Recherche zählt Zusatzschaden für Angriffe {german}",
+                 "text_hybrid": f"die Trade-Recherche zählt Flat-Angriffsmods {german}",
+                 "text_en": f"the trade research counts flat attack modifiers from the third best tier on (here an "
+                            f"average of {least} or more), this one has {value}",
+                 "bonus": -hit.bonus, "market": 0.0, "weak": "offer"}]
     weak = sum(1 for ident, have_value in have.items() if ident in rules.FLAT_ATTACK and ident in minimums
                and have_value is not None and have_value < minimums[ident])
     if not weak:
         return []
     flats = sum(1 for ident in have if ident in rules.FLAT_ATTACK)
-    return [{"text": f"die Trade-Recherche zählt Flat-Angriffsmods erst ab T3, {weak} von {flats} des Items "
-                     f"{'liegt' if weak == 1 else 'liegen'} darunter",
-             "text_en": f"the trade research counts flat attack modifiers from tier 3, {weak} of the item's {flats} "
-                        f"{'is' if weak == 1 else 'are'} below",
-             "bonus": -hit.bonus, "market": 0.0}]
+    german = f"erst ab der drittbesten Stufe, {weak} von {flats} des Items {'liegt' if weak == 1 else 'liegen'} darunter"
+    return [{"text": f"die Trade-Recherche zählt Zusatzschaden für Angriffe {german}",
+             "text_hybrid": f"die Trade-Recherche zählt Flat-Angriffsmods {german}",
+             "text_en": f"the trade research counts flat attack modifiers from the third best tier on, {weak} of the "
+                        f"item's {flats} {'is' if weak == 1 else 'are'} below",
+             "bonus": -hit.bonus, "market": 0.0, "weak": "item"}]
 
 
 def _gain_findings(item, offer):
@@ -395,7 +409,8 @@ def _gain_findings(item, offer):
             texts["hybrid"] = f"{unique} mit mindestens {have + 1}× Gain as {start} ({source})"
     bonus = market_bonus(rule["factor"], rule.get("confidence"), _top(rule, per_divine))
     finding = {"text": texts["de"], "text_hybrid": texts["hybrid"], "text_en": texts["en"], "bonus": bonus,
-               "market": bonus, "group": rule.get("against", ""), "key": rule.get("key", ""), "merge": {}}
+               "market": bonus, "group": rule.get("against", ""), "key": rule.get("key", ""), "merge": {},
+               "combo": "gain"}
     # Beside other offers searched against the same Hearts: "Am Markt startet Herz des Abgrunds mit A bei 1 Div, …".
     listings = min(rule.get("count", 0), rule.get("count_against", 0))
     for language in ("de", "hybrid", "en"):
@@ -536,16 +551,20 @@ def _offer_finding(item, rule, least):
                         + (f" with your {need} modifiers" if need else "") + f" {verb}")
             else:
                 lead = f"Am Markt {verb} {subject}" + (f" mit deinen {need} Mods" if need else "")
+            # `subject`, `verb` and `against` make the tip's short line of one offer: "Am Markt starten Handschuhe
+            # mit und ohne A bei 1 Ex".
             finding["merge"][language] = {"lead": lead, "with": floor, "date": date, "listings": listings,
                                           "top": _top(rule, per_divine),
                                           "floors": (rule["floor"], rule["floor_against"]),
-                                          "other": f"all from {against}" if english else f"alle ab {against}"}
+                                          "other": f"all from {against}" if english else f"alle ab {against}",
+                                          "subject": subject if unique or not english else subject.lower(),
+                                          "verb": verb, "against": against}
     return finding
 
 
-def merged_findings(advice, letters, language):
-    """{comparison: sentence} over the offers that share one ("Am Markt starten Handschuhe mit deinen 2 Mods mit A
-    bei 1 Ex, mit B bei 1 Ex, mit C bei 1 Ex, alle ab 1 Ex (…)."): one sentence instead of one per offer."""
+def _market_groups(advice, letters, language):
+    """{comparison: [(letter, piece)]} of the offers that share one, each piece with the offer's own roll where that
+    refines the search."""
     groups = {}
     for index, judged in enumerate(advice.judged):
         for finding in judged.findings:
@@ -560,21 +579,70 @@ def merged_findings(advice, letters, language):
                 piece = dict(piece, top=refined["top"], floors=(refined["floor"], *piece["floors"][1:]),
                              **{"with": refined["with"]})
             groups.setdefault(finding["group"], []).append((letters[index], piece))
+    return {group: pieces for group, pieces in groups.items() if len(pieces) >= 2}
+
+
+def _low_pieces(pieces):
+    """Prices that differ, but only at the bottom of the market (JUNK_EXALTED)."""
+    return (all(piece["top"] is not None and piece["top"] <= JUNK_EXALTED for _, piece in pieces)
+            and len({price for _, piece in pieces for price in piece["floors"]}) > 1)
+
+
+def _prices(pieces, english):
+    return ", ".join(f"at {piece['with']} with {letter}" if english else f"mit {letter} bei {piece['with']}"
+                     for letter, piece in pieces)
+
+
+def merged_findings(advice, letters, language):
+    """{comparison: sentence} over the offers that share one ("Am Markt starten Handschuhe mit deinen 2 Mods mit A
+    bei 1 Ex, mit B bei 1 Ex, mit C bei 1 Ex, alle ab 1 Ex (…)."): one sentence instead of one per offer."""
     english = language == "en"
     found = {}
-    for group, pieces in groups.items():
-        if len(pieces) < 2:
-            continue
+    for group, pieces in _market_groups(advice, letters, language).items():
         first = pieces[0][1]
-        prices = ", ".join(f"at {piece['with']} with {letter}" if english else f"mit {letter} bei {piece['with']}"
-                           for letter, piece in pieces)
         source = _source(first["date"], min(piece["listings"] for _, piece in pieces), english)
-        # Prices that differ, but only at the bottom of the market: say why the tip does not count them.
-        low = (all(piece["top"] is not None and piece["top"] <= JUNK_EXALTED for _, piece in pieces)
-               and len({price for _, piece in pieces for price in piece["floors"]}) > 1)
-        note = LOW_NOTE[english] if low else ""
-        found[group] = f"{first['lead']} {prices}, {first['other']} ({source}){note}."
+        note = LOW_NOTE[english] if _low_pieces(pieces) else ""
+        found[group] = _capital(f"{first['lead']} {_prices(pieces, english)}, {first['other']} ({source}){note}.")
     return found
+
+
+def _span(low, high):
+    """"1–3 Ex" of "1 Ex" and "3 Ex"; both whole where their units differ."""
+    (first, _, unit), (last, _, other) = low.rpartition(" "), high.rpartition(" ")
+    return low if low == high else f"{first}–{last} {unit}" if unit == other else f"{low}–{high}"
+
+
+def market_line(pieces, language):
+    """The tip's short line of a comparison over several offers (Fabi's choice, variant 2, 20.12.2026): at the bottom
+    of the market "Am Markt liegen alle drei bei 1–3 Ex, kein echter Unterschied.", else the comparison without its
+    source, which the tooltip names."""
+    english = language == "en"
+    if _low_pieces(pieces):
+        ordered = sorted(pieces, key=lambda entry: entry[1]["floors"][0])
+        span = _span(ordered[0][1]["with"], ordered[-1][1]["with"])
+        many = {2: ("beide", "both"), 3: ("alle drei", "all three")}.get(len(pieces), ("alle", "all"))
+        return _say(language, f"Am Markt liegen {many[0]} bei {span}, kein echter Unterschied.",
+                    f"On the market {many[1]} sit at {span}, no real gap.")
+    first = pieces[0][1]
+    return _capital(f"{first['lead']} {_prices(pieces, english)}, {first['other']}.")
+
+
+def offer_line(finding, letter, language):
+    """The tip's short line of one offer's market finding: "Am Markt starten Gloves mit und ohne A bei 1 Ex." where
+    the searches compared items with and without it, else its comparison; "" without one."""
+    piece = (finding.get("merge") or {}).get(language)
+    if not piece:
+        return ""
+    english = language == "en"
+    subject = piece.get("subject")
+    if subject:
+        verb, floor, against = piece["verb"], piece["with"], piece["against"]
+        if floor == against:
+            return _say(language, f"Am Markt {verb} {subject} mit und ohne {letter} bei {floor}.",
+                        f"On the market, {subject} {verb} at {floor} with or without {letter}.")
+        return _say(language, f"Am Markt {verb} {subject} mit {letter} bei {floor}, ohne ab {against}.",
+                    f"On the market, {subject} {verb} at {floor} with {letter}, from {against} without.")
+    return _capital(f"{piece['lead']} {_prices([(letter, piece)], english)}, {piece['other']}.")
 
 
 def poe2_class_names(category):
@@ -638,29 +706,138 @@ def combo_text(hit, letter, language):
                 f"{letter} adds another resistance ({kinds})", f"{letter} bringt eine weitere Resistance ({kinds})")
 
 
-def tier_text(offer, place, outlook, language):
-    """"T4 von T1–T9" for an offer of a modifier with several tiers; "53 von 40–60" for a read roll of a modifier of
-    one tier; "" else."""
-    entry = next((entry for entry in outlook if entry["group"] == offer.group), None)
-    if place is not None and entry is not None:
-        first, last = entry["tiers"][0]["t"], entry["tiers"][-1]["t"]
-        weakest = place[0] == place[1]
-        text = _say(language, f"T{offer.tier} von T{first}–T{last}", f"T{offer.tier} of T{first}–T{last}")
-        if weakest:
-            text += _say(language, ", die schwächste Stufe", ", the weakest tier")
-        return text
-    if roll_share(offer) is not None:
-        number = f"{offer.rolled[0]:g}"
-        low, high = f"{offer.low[0]:g}", f"{offer.high[0]:g}"
-        if language != "en":
-            number, low, high = (value.replace(".", ",") for value in (number, low, high))
-        return _say(language, f"{number} von {low}–{high}", f"{number} of {low}–{high}")
-    return ""
+def _capital(text):
+    return text[:1].upper() + text[1:]
+
+
+def _number(value, language):
+    text = f"{value:g}"
+    return text if language == "en" else text.replace(".", ",")
+
+
+def rank_text(place, language):
+    """A tier's place in words, not "T4 von T1–T10" (Fabi, 20.12.2026: "Wer soll das bitte verstehen?"): (3, 9) is
+    "3. beste von 9", the first "beste von 9", the last "schwächste von 9"."""
+    index, count = place
+    if index == 1:
+        return _say(language, f"beste von {count}", f"best of {count}")
+    if index == count:
+        return _say(language, f"schwächste von {count}", f"weakest of {count}")
+    suffix = {1: "st", 2: "nd", 3: "rd"}.get(index % 10 if index > 20 else index, "th")
+    return _say(language, f"{index}. beste von {count}", f"{index}{suffix} best of {count}")
+
+
+def roll_text(offer, language):
+    """"53 (möglich 40–60)": the read roll of a modifier of one tier; "" without one."""
+    if roll_share(offer) is None:
+        return ""
+    value, low, high = (_number(number, language) for number in (offer.rolled[0], offer.low[0], offer.high[0]))
+    return _say(language, f"{value} (möglich {low}–{high})", f"{value} (range {low}–{high})")
+
+
+# Names of the modifiers' themes (poe2_trade_interest.THEMES) in the tip's words: (German, English, plural in German,
+# plural in English); hybrid takes the game's English words.
+MOD_NAMES = {
+    "light": ("Lichtradius", "Light Radius", False, False),
+    "requirements": ("Attributsanforderungen", "Attribute Requirements", True, True),
+    "leech": ("Absaugung", "Leech", False, False), "on_kill": ("Effekte bei Tötung", "On Kill", True, False),
+    "skill_levels": ("Fertigkeitsstufen", "Skill Levels", True, True), "spirit": ("Geist", "Spirit", False, False),
+    "movement": ("Bewegungsgeschwindigkeit", "Movement Speed", False, False),
+    "resistance": ("Widerstand", "Resistance", False, False), "life": ("Leben", "Life", False, False),
+    "mana": ("Mana", "Mana", False, False), "regen": ("Regeneration", "Regeneration", False, False),
+    "energy_shield": ("Energieschild", "Energy Shield", False, False), "block": ("Blocken", "Block", False, False),
+    "attack_speed": ("Angriffsgeschwindigkeit", "Attack Speed", False, False),
+    "cast_speed": ("Zaubergeschwindigkeit", "Cast Speed", False, False),
+    "crit": ("Kritische Treffer", "Critical Hits", True, True), "minion": ("Diener", "Minions", True, True),
+    "spell": ("Zauberschaden", "Spell Damage", False, False),
+    "physical": ("Physischer Schaden", "Physical Damage", False, False),
+    "chaos": ("Chaosschaden", "Chaos Damage", False, False),
+    "projectile": ("Projektile", "Projectiles", True, True), "accuracy": ("Treffgenauigkeit", "Accuracy", False, False),
+    "attributes": ("Attribute", "Attributes", True, True), "rarity": ("Seltenheit", "Rarity", False, False),
+    "flask": ("Phiolen", "Flasks", True, True), "ailment": ("Statusveränderungen", "Ailments", True, True),
+    "thorns": ("Dornen", "Thorns", True, True),
+}
+# Themes that hold several kinds: the first word of the English line that names one.
+MOD_KINDS = {
+    "defence": (("evasion", ("Ausweichwert", "Evasion", False, False)), ("armour", ("Rüstung", "Armour", False, False)),
+                ("deflect", ("Ablenkung", "Deflection", False, False))),
+    "elemental": (("as extra", ("„als extra …“", "Gain as", False, False)),
+                  ("penetrat", ("Durchdringung", "Penetration", False, False)),
+                  ("fire", ("Feuerschaden", "Fire Damage", False, False)),
+                  ("cold", ("Kälteschaden", "Cold Damage", False, False)),
+                  ("lightning", ("Blitzschaden", "Lightning Damage", False, False)),
+                  ("elemental", ("Elementarschaden", "Elemental Damage", False, False))),
+}
+WORTH_WORDS = {3: ("viel", "a lot"), 2: ("mittel", "some"), 1: ("wenig", "little"), 0: ("nicht", "nothing")}
+LESS_WORDS = {2: ("weniger", "less"), 1: ("wenig", "little"), 0: ("nicht", "nothing")}
+
+
+def mod_name(offer, language):
+    """(name, plural) of the offer's modifier by its theme, "Life" in hybrid and English, "Leben" in German; None for
+    a modifier of no theme."""
+    from poe2_trade_interest import theme
+    english = " ".join(offer.english)
+    key = theme(english)
+    names = MOD_NAMES.get(key)
+    if key in MOD_KINDS:
+        low = english.lower()
+        names = next((names for word, names in MOD_KINDS[key] if word in low), None)
+    if names is None:
+        return None
+    german = language == "de"
+    return names[0 if german else 1], names[2 if german else 3]
+
+
+def _counts(name, plural, language, rest):
+    """"Life zählt …", "Minions count …"."""
+    verb = (("zählen" if plural else "zählt") if language != "en" else ("count" if plural else "counts"))
+    return f"{name} {verb} {rest}"
+
+
+def class_words(category, language):
+    """(„auf Helmen“, „Helme“) of an item class the price rules name (hybrid „auf Helmets“, English "on helmets");
+    a class without a name "auf dieser Itemklasse"."""
+    from poe2_price_rules import CLASS_NAMES
+    names = CLASS_NAMES.get(category)
+    if names is None:
+        return _say(language, "auf dieser Itemklasse", "on this item class"), ""
+    german, english = names
+    if language == "de":
+        # Dative plural: "Helme" → "auf Helmen", "Stiefel" → "auf Stiefeln"; "Bögen", "Klauen" stay.
+        return f"auf {german if german.endswith(('n', 's')) else german + 'n'}", german
+    if language == "hybrid":
+        return f"auf {english}", english
+    return f"on {english.lower()}", english.lower()
+
+
+RES_NAMES = {"Doppel-Res": "Double Res", "Dreifach-Res": "Triple Res", "Vierfach-Res": "Quad Res"}
+
+
+def combo_name(hit, language):
+    """(name, plural) of a combination for the chip: "Triple Flat" in hybrid and English, "3 Arten Zusatzschaden" in
+    German, which names the kinds without the players' English words."""
+    count = len(hit.after)
+    if hit.key == "flat":
+        return (f"{count} Arten Zusatzschaden", True) if language == "de" else (hit.name, False)
+    if hit.key == "gain":
+        return (f"{count} Mods „als extra …“", True) if language == "de" else (hit.name, False)
+    return (RES_NAMES.get(hit.name, hit.name) if language == "en" else hit.name), False
+
+
+COMBO_RULES = {
+    "flat": ("Mehrere Arten Zusatzschaden für Angriffe zählen zusammen mehr, eine Faustregel des Runbooks.",
+             "Flat attack damage of several kinds counts more together, a rule of thumb of the Runbook.",
+             "Flat-Mods mehrerer Arten zählen zusammen mehr, eine Faustregel des Runbooks."),
+    "res": ("Mehrere Widerstände zählen zusammen mehr, eine Faustregel des Runbooks.",
+            "Several resistances count more together, a rule of thumb of the Runbook.",
+            "Mehrere Resistances zählen zusammen mehr, eine Faustregel des Runbooks."),
+}
 
 
 def unique_notes(steps, side, outlook, offers, language):
-    """Facts of a unique's own pool beside the tip (Heart of the Well): whether a "Gain as" modifier can still come,
-    as they are prefixes only. () for other items."""
+    """(short, full) facts of a unique's own pool beside the tip (Heart of the Well): whether a "Gain as" modifier can
+    still come, as they are prefixes only. The short one is the tip's line, the full one says why in its tooltip; ()
+    for other items."""
     if not outlook or not outlook[0].get("unique") or steps is None:
         return ()
     gain = COMBOS[1].pattern
@@ -675,77 +852,192 @@ def unique_notes(steps, side, outlook, offers, language):
     after = (_say(language, f"danach ist noch {left} {name} verdeckt", f"{left} more {name} stays hidden after this one")
              if left else _say(language, f"danach ist kein {name} mehr verdeckt", "no prefix stays hidden after this "
                                                                                   "one"))
-    return (_say(language, f"Keiner der drei ist ein Mod „… des Schadens als extra …“; die gibt es nur als "
-                           f"{name}, {after}.",
-                 f"None of them is a Gain as; those are prefixes only, {after}.",
-                 f"Keiner der drei ist ein Gain as; die gibt es nur als {name}, {after}."),)
+    short = _say(language, f"Kein Mod „… des Schadens als extra …“ dabei; {after}.",
+                 f"No Gain as among them; {after}.", f"Kein Gain as dabei; {after}.")
+    full = _say(language, f"Keiner der drei ist ein Mod „… des Schadens als extra …“; die gibt es nur als {name}, "
+                          f"{after}.",
+                f"None of them is a Gain as; those are prefixes only, {after}.",
+                f"Keiner der drei ist ein Gain as; die gibt es nur als {name}, {after}.")
+    return short, full
 
 
-def tip_text(advice, picks, outlook, letters, language, *, guessed=False, brief=False, notes=None, extra=()):
-    """(bold line, sentence) of the tip without listings: the pick and its reasons, the others' tiers, and on what
-    the pick rests. The bold line is the letter of a clear pick, "Eher B" for an unclear one. `brief`: the pick's own
-    reasons only (beside the listings). `notes`: further facts by pick ("hebt den Ausweichwert …")."""
+class Tip(NamedTuple):
+    """The tip as the helper shows it (Fabi's choice, variant 2, 20.12.2026: „Die Zeile hier ist immer noch Mist. Wer
+    soll das bitte verstehen?“): the bold `head` ("A", "Eher B", "A ist eingetragen"), the reason the tip decided by
+    as a quiet `chip` beside it ("Life zählt am meisten"), at most one short `line` below, and behind the i its
+    `title` and `body`: the rule the reason rests on, the market findings with their source, each offer's tier in
+    words. Every word names what poe2_well_advice knows, nothing more (Fabi, 19.12.2026: no reason without data)."""
+    head: str
+    chip: str
+    line: str
+    title: str
+    body: str
+
+
+def _finding_text(finding, language):
+    return (finding.get(f"text_{language}") or finding.get("text_en" if language == "en" else "text")
+            or finding.get("text") or "").rstrip(".")
+
+
+def _reason(advice, picks, best, runner):
+    """What the tip decided by: "combo" (a combination that counts, by its rule of thumb or the market), "market" (a
+    market finding), "worth" (the rule of thumb of what counts on the item class), "tier" or "roll" (the better tier
+    or roll), "" (nothing tells the two apart)."""
+    me, other = advice.judged[best], advice.judged[runner]
+    if _boost(me) > max(_boost(other), 0):
+        counted = (any(hit.bonus > 0 for hit in me.combos)
+                   or any(finding.get("combo") and finding.get("bonus", 0) > 0 for finding in me.findings))
+        return "combo" if me.combos and counted else "market"
+    if me.worth > other.worth:
+        return "worth"
+    if me.quality > other.quality:
+        return "tier" if me.place is not None else "roll" if roll_share(picks[best].offer) is not None else ""
+    return ""
+
+
+def _weak(judged):
+    """The flat finding that takes a combination's rule of thumb away: "offer" or "item" too weak; None else."""
+    return next((finding["weak"] for finding in judged.findings if finding.get("weak")), None)
+
+
+def well_tip(advice, picks, outlook, letters, language, *, guessed=False, notes=None, unique=()):
+    """The Tip without listings: why the best pick, in a chip and at most one short line, the rest behind the i.
+    `notes`: further facts by pick ("hebt den Ausweichwert …"), `unique`: unique_notes."""
     notes = notes or {}
     if advice.best is None:
-        return "", ""
+        return Tip("", "", "", "", "")
     best = advice.best
     letter = letters[best]
-    judged = advice.judged[best]
-    parts = [combo_text(hit, letter, language) for hit in judged.combos]
-    tier = tier_text(picks[best].offer, judged.place, outlook, language)
-    if tier:
-        parts.append(tier if parts else _say(language, f"{letter} hat {tier}", f"{letter} has {tier}"))
-    for note in notes.get(best, ()):
-        parts.append(note if parts else f"{letter} {note}")
-    merged = {} if brief else merged_findings(advice, letters, language)
-    market_below = False
-    for finding in judged.findings:
-        if finding.get("group") in merged:
-            market_below = market_below or finding.get("bonus", 0) > 0
-            continue
-        text = (finding.get(f"text_{language}") or finding.get("text_en" if language == "en" else "text")
-                or finding.get("text") or "").rstrip(".")
-        if text:
-            parts.append(text if parts else f"{letter}: {text}")
-    others = []
-    for index, pick in enumerate(picks):
-        if index == best:
-            continue
-        other = tier_text(pick.offer, advice.judged[index].place, outlook, language)
-        hits = [combo_text(hit, letters[index], language) for hit in advice.judged[index].combos]
-        fragment = ", ".join(hits) if hits else f"{letters[index]} {other}" if other else ""
-        for note in notes.get(index, ()):
-            fragment = f"{fragment}, {note}" if fragment else f"{letters[index]} {note}"
-        if fragment:
-            others.append(fragment)
-    if not parts and market_below:
-        parts.append(_say(language, f"für {letter} spricht der Marktvergleich unten",
-                          f"the market comparison below speaks for {letter}"))
-    elif not parts and len(picks) > 1:
-        # Nothing of the item or the data speaks for it: only the matrix of what counts on the item class does.
-        parts.append(_say(language, f"für {letter} spricht nur die Faustregel des Runbooks, welche Mods auf dieser "
-                                    f"Itemklasse zählen",
-                          f"only the Runbook's rule of thumb on which modifiers count on this item class speaks for "
-                          f"{letter}"))
-    sentences = []
-    if parts:
-        sentences.append(", ".join(parts) + ".")
-    if brief:
-        return letter, " ".join(sentence[0].upper() + sentence[1:] for sentence in sentences)
-    if others:
-        sentences.append(_say(language, "Zum Vergleich: ", "For comparison: ") + "; ".join(others) + ".")
-    sentences.extend(extra)
-    sentences.extend(merged.values())
-    if not guessed and len(picks) > 1:
-        if any(finding for item in advice.judged for finding in item.findings):
-            sentences.append(_say(language, "Die Marktbelege stammen aus Trade-Recherchen; „Preise schätzen“ sucht "
-                                            "die drei Fassungen dieses Items.",
-                                  "The market notes come from trade research; \"Estimate prices\" searches this item's "
-                                  "three versions."))
+    me = advice.judged[best]
+    single = len(picks) == 1
+    order = _order(advice.judged)
+    runner = order[1] if not single else None
+    kind = "" if single else _reason(advice, picks, best, runner)
+    on_class, plural_class = class_words(advice.category, language)
+    names = [mod_name(pick.offer, language) for pick in picks]
+    worths = [judged.worth for judged in advice.judged]
+    if single:
+        head = _say(language, f"{letter} ist eingetragen", f"{letter} is entered")
+        title = _say(language, f"Was {letter} bringt", f"What {letter} brings")
+    elif advice.clear:
+        head, title = letter, _say(language, f"Warum {letter}?", f"Why {letter}?")
+    else:
+        head = _say(language, f"Eher {letter}", f"Rather {letter}")
+        title = _say(language, f"Warum eher {letter}?", f"Why rather {letter}?")
+
+    # The chip: the reason in a few words.
+    chip = ""
+    hit = max(me.combos, key=lambda found: found.bonus, default=None)
+    weak = _weak(me)
+    if kind == "combo" or single and hit is not None and _boost(me) > 0:
+        chip = combo_name(hit, language)[0]
+    elif hit is not None and weak and (single or kind in ("", "tier", "roll")):
+        name = combo_name(hit, language)[0]
+        chip = (_say(language, f"{name}, zu schwach", f"{name}, too low") if weak == "offer" else
+                _say(language, f"{name} zählt nicht", f"{name} counts nothing"))
+        if not single and kind:
+            chip = ""
+    if not chip and kind == "market":
+        chip = _say(language, "am Markt teurer", "pricier on the market")
+    elif not chip and kind == "worth":
+        most = all(worths[best] > worths[index] for index in range(len(picks)) if index != best)
+        if names[best]:
+            name, plural = names[best]
+            chip = _counts(name, plural, language, _say(language, "am meisten", "most") if most
+                           else _say(language, "mehr", "more"))
         else:
-            sentences.append(_say(language, "Das folgt dem Aufbau des Items und den Stufen, nicht Marktpreisen: "
-                                            "„Preise schätzen“ prüft es.",
-                                  "This follows the item's make-up and the tiers, not market prices: \"Estimate "
-                                  "prices\" checks it."))
-    head = letter if advice.clear or len(picks) == 1 else _say(language, f"Eher {letter}", f"Rather {letter}")
-    return head, " ".join(sentence[0].upper() + sentence[1:] for sentence in sentences)
+            chip = _say(language, "zählt hier mehr", "counts more here")
+    elif not chip and kind == "tier":
+        chip = _say(language, "bessere Stufe", "better tier")
+    elif not chip and kind == "roll":
+        chip = _say(language, "besser gerollt", "rolled better")
+
+    # The line: at most one short sentence, the first of these that has something to say.
+    groups = _market_groups(advice, letters, language)
+    lines = [market_line(pieces, language) for group, pieces in groups.items()
+             if any(finding.get("group") == group for finding in me.findings)]
+    lines += [offer_line(finding, letter, language) for finding in me.findings
+              if finding.get("group") not in groups]
+    if hit is not None and weak and not single and kind != "combo":
+        name, plural = combo_name(hit, language)
+        lines.append(_counts(name, plural, language, _say(language, "hier nicht", "nothing here")) + (
+            _say(language, f", {letter} ist dafür zu schwach.", f", {letter} is too low for it.")
+            if weak == "offer" else
+            _say(language, ", die Zusatzschaden-Mods des Items sind dafür zu schwach.",
+                 ", the item's flat modifiers are too low for it.",
+                 ", die Flat-Mods des Items sind dafür zu schwach.")))
+    if kind == "worth":
+        better = sorted((index for index in range(len(picks)) if index != best
+                         and advice.judged[index].quality > me.quality and worths[index] < worths[best]),
+                        key=lambda index: index != runner)
+        if better:
+            other = better[0]
+            what = (_say(language, "hat die bessere Stufe", "has the better tier") if advice.judged[other].place
+                    else _say(language, "ist besser gerollt", "rolled better"))
+            word = LESS_WORDS[min(2, worths[other])][language == "en"]
+            if names[other]:
+                name, plural = names[other]
+                lines.append(_say(language, f"{letters[other]} {what}, ", f"{letters[other]} {what}, but ")
+                             + _counts(name, plural, language, _say(language, f"{on_class} aber {word}.",
+                                                                    f"{word} {on_class}.")))
+            else:
+                lines.append(_say(language, f"{letters[other]} {what}, zählt {on_class} aber {word}.",
+                                  f"{letters[other]} {what}, but counts {word} {on_class}."))
+    if unique:
+        lines.append(unique[0])
+    line = next((text for text in lines if text), "")
+
+    # Behind the i: the reason in full, what it rests on, the market, each offer's tier.
+    paragraphs = []
+    if not single and not advice.clear:
+        paragraphs.append(_say(language, "Keine Option liegt klar vorn.", "No option is clearly ahead."))
+    reason = [_capital(combo_text(found, letter, language)) + "." for found in me.combos]
+    if kind == "combo" and hit.key in COMBO_RULES and hit.bonus > 0:
+        german, english, hybrid = COMBO_RULES[hit.key]
+        reason.append(_say(language, german, english, hybrid))
+    if kind in ("tier", "roll"):
+        reason.append(_say(language, f"{letter} hat die bessere Stufe als {letters[runner]}.",
+                           f"{letter} has a better tier than {letters[runner]}.") if kind == "tier" else
+                      _say(language, f"{letter} ist besser gerollt als {letters[runner]}.",
+                           f"{letter} rolled better than {letters[runner]}."))
+    if kind in ("worth", "tier", "roll", "") and not single:
+        weights = ", ".join(
+            f"{(names[index] or (letters[index], False))[0]} {WORTH_WORDS[min(3, worths[index])][language == 'en']}"
+            for index in sorted(range(len(picks)), key=lambda index: -worths[index]))
+        reason.append(_say(language, f"Welche Mods {on_class} zählen, sagt eine Faustregel des Runbooks: {weights}. "
+                                     f"Keine Marktpreise.",
+                           f"What counts {on_class} is a rule of thumb of the Runbook: {weights}. No market prices."))
+    if reason:
+        paragraphs.append(" ".join(reason))
+    market = [_capital(_finding_text(finding, language)) + "." for finding in me.findings
+              if finding.get("group") not in groups and _finding_text(finding, language)]
+    market += [sentence for group, sentence in merged_findings(advice, letters, language).items()]
+    if market:
+        paragraphs.append("\n".join(market))
+    if unique:
+        paragraphs.append(unique[1])
+
+    def standing(index):
+        judged = advice.judged[index]
+        parts = [rank_text(judged.place, language) if judged.place else roll_text(picks[index].offer, language)]
+        if index != best:
+            parts += [combo_name(found, language)[0] for found in judged.combos]
+        parts += list(notes.get(index, ()))
+        text = ", ".join(part for part in parts if part)
+        return f"{letters[index]}   {text}" if text else ""
+
+    rows = [row for row in (standing(index) for index in range(len(picks))) if row]
+    if rows:
+        caption = (_say(language, "Stufen (T1 ist die beste):", "Tiers (T1 is the best):")
+                   if any(judged.place for judged in advice.judged) else _say(language, "Gerollt:", "Rolled:"))
+        paragraphs.append("\n".join([caption, *rows]))
+    if not guessed and not single:
+        paragraphs.append(
+            _say(language, "Die Marktbelege stammen aus Trade-Recherchen; „Preise schätzen“ sucht die drei Fassungen "
+                           "dieses Items.",
+                 "The market notes come from trade research; \"Estimate prices\" searches this item's three "
+                 "versions.")
+            if any(judged.findings for judged in advice.judged) else
+            _say(language, "„Preise schätzen“ prüft es mit echten Angeboten.",
+                 "\"Estimate prices\" checks it against real listings."))
+    return Tip(head, chip, line, title, "\n\n".join(paragraphs))

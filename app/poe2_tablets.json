@@ -1864,6 +1864,73 @@
     "floor": 11.98,
     "median": 11.98
    }
-  }
+  },
+  "budgets": {
+   "checked": "2026-12-21",
+   "league": "Conquerors of Wraeclast",
+   "method": "je Budget die 10 billigsten Sofortkauf-Tafeln (Trade-API), Median in Exalted",
+   "complete": true,
+   "values": {
+    "abyss|TowerAbyssDepthsChance|TowerDroppedItemRarityIncrease1+TowerMonsterEffectiveness1+TowerMonsterRarityIncrease1+TowerRarePackIncrease1|0": {
+     "total": 10000,
+     "floor": 50.0,
+     "median": 66.17
+    },
+    "abyss|TowerAbyssDepthsChance|TowerDroppedItemRarityIncrease1+TowerMonsterEffectiveness1+TowerMonsterRarityIncrease1+TowerRarePackIncrease1|1": {
+     "total": 10000,
+     "floor": 50.0,
+     "median": 78.21
+    },
+    "abyss|TowerAbyssDepthsChance|TowerDroppedItemRarityIncrease1+TowerMonsterEffectiveness1+TowerMonsterRarityIncrease1+TowerRarePackIncrease1|2": {
+     "total": 4952,
+     "floor": 60.16,
+     "median": 138.36
+    },
+    "irradiated|TowerAdditionalExile1|TowerDroppedItemRarityIncrease1+TowerMapAdditionalModifier+TowerMonsterEffectiveness1+TowerMonsterRarityIncrease1+TowerRarePackIncrease1|0": {
+     "total": 2199,
+     "floor": 36.09,
+     "median": 36.09
+    },
+    "irradiated|TowerAdditionalExile1|TowerDroppedItemRarityIncrease1+TowerMapAdditionalModifier+TowerMonsterEffectiveness1+TowerMonsterRarityIncrease1+TowerRarePackIncrease1|1": {
+     "total": 942,
+     "floor": 36.09,
+     "median": 96.25
+    },
+    "irradiated|TowerAdditionalExile1|TowerDroppedItemRarityIncrease1+TowerMapAdditionalModifier+TowerMonsterEffectiveness1+TowerMonsterRarityIncrease1+TowerRarePackIncrease1|2": {
+     "total": 32,
+     "floor": 596.66,
+     "median": 1193.32
+    },
+    "delirium|TowerAdditionalExile1|TowerDroppedItemRarityIncrease1+TowerMapAdditionalModifier+TowerMonsterEffectiveness1+TowerMonsterRarityIncrease1+TowerRarePackIncrease1|0": {
+     "total": 345,
+     "floor": 180.47,
+     "median": 204.54
+    },
+    "delirium|TowerAdditionalExile1|TowerDroppedItemRarityIncrease1+TowerMapAdditionalModifier+TowerMonsterEffectiveness1+TowerMonsterRarityIncrease1+TowerRarePackIncrease1|1": {
+     "total": 92,
+     "floor": 180.47,
+     "median": 409.08
+    },
+    "delirium|TowerAdditionalExile1|TowerDroppedItemRarityIncrease1+TowerMapAdditionalModifier+TowerMonsterEffectiveness1+TowerMonsterRarityIncrease1+TowerRarePackIncrease1|2": {
+     "total": 0
+    },
+    "any|TowerAdditionalExile1|TowerDroppedItemRarityIncrease1+TowerMapAdditionalModifier+TowerMonsterEffectiveness1+TowerMonsterRarityIncrease1+TowerRarePackIncrease1|0": {
+     "total": 10000,
+     "floor": 12.03,
+     "median": 12.03
+    },
+    "any|TowerAdditionalExile1|TowerDroppedItemRarityIncrease1+TowerMapAdditionalModifier+TowerMonsterEffectiveness1+TowerMonsterRarityIncrease1+TowerRarePackIncrease1|1": {
+     "total": 6672,
+     "floor": 12.03,
+     "median": 12.03
+    },
+    "any|TowerAdditionalExile1|TowerDroppedItemRarityIncrease1+TowerMapAdditionalModifier+TowerMonsterEffectiveness1+TowerMonsterRarityIncrease1+TowerRarePackIncrease1|2": {
+     "total": 71,
+     "floor": 596.66,
+     "median": 894.99
+    }
+   }
+  },
+  "chaos": 12.032
  }
 }

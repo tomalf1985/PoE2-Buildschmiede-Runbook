@@ -837,7 +837,12 @@ class HideoutViewMixin:
                 art = tablet_art(base, data)
             except (KeyError, TypeError):
                 art = HUD_ICON_ART["atlas_tablets"][0]
-            self.hideout_row(part, title, lambda: self.open_atlas_tab("device"), art=art)
+            self.hideout_row(part, title, self._open_farm_tablets, art=art)
+
+    def _open_farm_tablets(self):
+        """The Farm with its tablets unfolded: what goes into the Map Device for the chosen strategy."""
+        self.endgame.farm_tablets_open = self.endgame.farm_tablets_jump = True
+        self.open_atlas_tab("farm")
 
     def _open_hideout_planner(self):
         opener = getattr(self.endgame, "open_atlas_planner", None)

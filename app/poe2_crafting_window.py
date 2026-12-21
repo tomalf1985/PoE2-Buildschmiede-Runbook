@@ -18,10 +18,9 @@ from poe2_build_items import SECTIONS, ItemCard, _display_line, _items, item_art
 from poe2_build_values_ui import STAT_COLORS
 import poe2_crafting_engine as engine
 from poe2_crafting_import import ImportProblem, read_item
-from poe2_overlay_controls import watch
+from poe2_overlay_controls import BrandTitle, brand_sand, brand_title, title_close, watch
 from poe2_overlay_theme_art import mix_color
 from poe2_round_art import pill_image
-from poe2_overlay_version import APP_NAME
 
 ACCENT = "#e7bc83"  # the crafting accent of the website's rulebook
 GOOD, NEW, LOST = "#afd391", "#c3e89b", "#ffa994"
@@ -219,7 +218,7 @@ class CraftingWindow:
         self.search_job = None
         self.marked = None
         self.window = tk.Toplevel(app.root)
-        self.window.title(f"{self.text('Crafting-Werkbank', 'Crafting workbench')} · {APP_NAME}")
+        self.window.title(brand_title(self.text("Crafting-Werkbank", "Crafting workbench")))
         scale = max(1.0, self.window.winfo_fpixels("1i") / 96)
         self.looks = PlanLooks.of(self.window, self.palette, chrome_family(app), scale,
                                   heading_family=chrome_family(app, heading=True), native=getattr(app, "native", None))
@@ -363,8 +362,11 @@ class CraftingWindow:
         self.notice = Notice(content, self.looks)
         bar = tk.Frame(content, bg=colors.bar, padx=px(12), pady=px(8))
         bar.pack(fill="x")
-        tk.Label(bar, text=self.text("Crafting-Werkbank", "Crafting workbench"), bg=colors.bar, fg=ACCENT,
-                 font=(self.looks.heading_family, 15, "bold")).pack(side="left")
+        # The brand in place of the window's name (Fabi, 20.12.2026): icon, "Buildschmiede Runbook", sand dot, name.
+        self.brand = BrandTitle(bar, self.text("Crafting-Werkbank", "Crafting workbench"), px=px, family=self.family,
+                                heading_family=self.looks.heading_family, text=colors.text,
+                                sand=brand_sand(self.app.theme))
+        self.brand.pack(side="left")
         self.mode_pills = {}
         track = RoundCard(bar, self.looks, fill=colors.rail, edge=mix_color(colors.line, colors.rail, .35),
                           ground=colors.bar, padx=4, pady=4, radius=px(12))
@@ -374,6 +376,10 @@ class CraftingWindow:
                         ground=colors.rail, tone="track", pady=2)
             pill.pack(side="left", padx=(0 if key == "helper" else px(2), 0))
             self.mode_pills[key] = pill
+        # Windows: the brand line is the title bar, its X at the right end (poe2_overlay_controls.title_close).
+        self.close_mark = title_close(self.window, bar, self.brand, looks=self.looks, points=10, pady=5)
+        if self.close_mark is not None:
+            self.close_mark.pack(side="right", padx=(px(12), 0))
         self.redo_pill = Pill(bar, self.text("Wiederholen", "Redo"), self.redo_step, looks=self.looks, ground=colors.bar)
         self.redo_pill.pack(side="right")
         self.undo_pill = Pill(bar, self.text("Rückgängig", "Undo"), self.undo_step, looks=self.looks, ground=colors.bar)

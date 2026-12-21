@@ -25,7 +25,8 @@ from poe2_round_art import PILL_RADIUS, disc_icon, pill_image
 class MarketViewMixin:
     """Methods of GuideWindow, kept apart to keep the HUD module readable."""
 
-    def _open_market_item_check(self, item_text=None):
+    def _open_market_item_check(self, item_text=None, *, missed=False):
+        """missed: the key in game copied no item, and "Item prüfen" says so (open_trade_dialog)."""
         from poe2_item_actions_ui import open_trade_dialog
         from poe2_map_tips_ui import remember_waystone
 
@@ -33,7 +34,7 @@ class MarketViewMixin:
             # A copied Waystone tells the map card the tier of the next map (Fabi, 18.12.2026).
             remember_waystone(self.app, item_text)
         open_trade_dialog(self.window, self.theme, self.display_language, self.layout.px, self.app,
-                          item_text=item_text)
+                          item_text=item_text, missed=missed)
 
     def _market_item_check_tile(self, language):
         return ("Check item" if language == "en" else "Item prüfen", "lookup", None, self._open_market_item_check)
@@ -522,7 +523,8 @@ class MarketViewMixin:
             if show_trends:
                 chart, hint = render_row_trend(
                     self, row, item, trends.get(item.id, ()), quotes.fill, language,
-                    lambda item=item, quote=quote: self._open_market_history(item, quote, history))
+                    lambda item=item, quote=quote: self._open_market_history(item, quote, history),
+                    unit=self.market_unit)
                 if hint:
                     trend_actions.append((chart, hint))
             artwork = tk.Label(row, bg=quotes.fill, bd=0)

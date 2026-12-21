@@ -1,0 +1,1033 @@
+{
+ "schema": 1,
+ "source": {
+  "label": "Spielclient",
+  "steam_index": "2026-12-17T01:19:48.038Z",
+  "client": "1.0.0.5.3",
+  "patch": "1.0.0c",
+  "tables": [
+   "AtlasClassPassiveClasses",
+   "AtlasClassPassives",
+   "Stats"
+  ],
+  "texts": [
+   "data/statdescriptions/atlas_stat_descriptions.csd",
+   "data/statdescriptions/endgame_map_stat_descriptions.csd",
+   "data/statdescriptions/map_stat_descriptions.csd",
+   "data/statdescriptions/tablet_stat_descriptions.csd",
+   "data/statdescriptions/stat_descriptions.csd"
+  ],
+  "export": "Arbeitsfassung/Spieldaten/1.0-atlasmeister (auftrag-1.0-atlasmeister.json)",
+  "tool": "tools/import_atlas_masters.py",
+  "written": "2026-12-20"
+ },
+ "rules": {
+  "active": 4,
+  "active_source": {
+   "kind": "poe2db",
+   "url": "https://poe2db.tw/Atlas_Masters",
+   "note": "Each master has 12 nodes of which 4 can be selected at the same time"
+  },
+  "rows": 4,
+  "per_row": 3,
+  "row_note": "Reihe 1-4 aus einer unbenannten Spalte von AtlasClassPassives. Steves Doryani-Bild (1.0) zeigt zwei aktive Wahlen in Reihe 2: keine Grenze je Reihe. Punkte und Reihen schalten die Atlas-Meister-Quests frei (Fabi, 20.12.2026); das Spiel zeigt je Meister „Punkte: frei (insgesamt)“. Die Spaltenfolge wie im Spiel steht in app/poe2_atlas_master_grid.json."
+ },
+ "masters": [
+  {
+   "id": "Doryani",
+   "person": "Doryani",
+   "name": {
+    "en": "Doryani's Science",
+    "de": "Doryanis Wissenschaft"
+   },
+   "quest": "atlas-doryani",
+   "art": "Art/2DArt/UIImages/InGame/AtlasScreen/KeystonesUI/Master1Normal",
+   "options": [
+    {
+     "id": "DoryaniKeystone1",
+     "row": 1,
+     "name": {
+      "en": "Stitch the Flesh",
+      "de": "Das Fleisch zusammennähen"
+     },
+     "stats": {
+      "en": [
+       "Your Maps have an additional Revival, up to 6"
+      ],
+      "de": [
+       "Eure Karten erlauben eine zusätzliche Wiederbelebung, bis zu 6"
+      ]
+     },
+     "values": {
+      "map_contains_+_portals": 1
+     },
+     "flavour": {
+      "en": "Did you think I would let a simple thing like dying interfere with our work?",
+      "de": "Glaubt Ihr etwa, ich würde zulassen, dass so etwas Banales wie der Tod unsere Arbeit beeinträchtigt?"
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/DoryaniKeystone1.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/DoryaniKeystoneActive1.dds"
+    },
+    {
+     "id": "DoryaniKeystone2",
+     "row": 1,
+     "name": {
+      "en": "Archaic Corruption",
+      "de": "Archaische Verderbtheit"
+     },
+     "stats": {
+      "en": [
+       "13% chance when Corrupting Essences to Corrupt them an additional time",
+       "Monsters released from Essences are Corrupted"
+      ],
+      "de": [
+       "13% Chance, dass Essenzen beim Verderben ein zusätzliches Mal verderbt werden",
+       "Monster, die aus Essenzen befreit werden, sind verderbt"
+      ]
+     },
+     "values": {
+      "map_essence_monsters_are_corrupt": 1,
+      "map_essence_%_chance_double_corrupted": 13
+     },
+     "flavour": {
+      "en": "Trapped within, Corruption endlessly matured.",
+      "de": "Darin gefangen reifte die Verderbtheit unaufhörlich heran."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/DoryaniKeystone2.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/DoryaniKeystoneActive2.dds"
+    },
+    {
+     "id": "DoryaniKeystone3",
+     "row": 1,
+     "name": {
+      "en": "Evolutionary Pressure",
+      "de": "Evolutionärer Druck"
+     },
+     "stats": {
+      "en": [
+       "1% increased Rarity of Items Dropped by Monsters per Explicit Modifier on the Map",
+       "2% increased Effectiveness of Monsters per Explicit Modifier on the Map",
+       "Rare Monsters have a 3% increased chance of Monster Modifiers per Explicit Modifier on the Map"
+      ],
+      "de": [
+       "1% erhöhte Seltenheit fallen gelassener Gegenstände von Monstern pro explizitem Modifikator auf der Karte",
+       "2% erhöhte Schlagkraft von Monstern pro explizitem Modifikator auf der Karte",
+       "Seltene Monster haben 3% erhöhte Chance auf Monster-Modifikatoren pro explizitem Modifikator auf der Karte"
+      ]
+     },
+     "values": {
+      "map_monster_dropped_item_rarity_+%_per_explicit_map_mod_affecting_area": 1,
+      "map_monster_potency_+%_per_explicit_map_mod_affecting_area": 2,
+      "map_rare_monster_modifiers_chance_%_per_explicit_map_mod_affecting_area": 3
+     },
+     "flavour": {
+      "en": "The leylines can affect more than just the terrain... curious...",
+      "de": "Die Ley-Linien können mehr beeinflussen als nur das Gelände ... interessant ..."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/DoryaniKeystone3.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/DoryaniKeystoneActive3.dds"
+    },
+    {
+     "id": "DoryaniKeystone4",
+     "row": 2,
+     "name": {
+      "en": "Improved Calibration",
+      "de": "Verbesserte Kalibrierung"
+     },
+     "stats": {
+      "en": [
+       "Waystones have 25% more effect of Prefix Modifiers or 25% more effect of Suffix Modifiers when opening Maps"
+      ],
+      "de": [
+       "Wegsteine haben 25% mehr Wirkung von Präfix-Modifikatoren oder 25% mehr Wirkung von Suffix-Modifikatoren beim Öffnen von Karten"
+      ]
+     },
+     "values": {
+      "atlas_keystone_prefix_or_suffix_mod_effect_+%_final": 25
+     },
+     "flavour": {
+      "en": "The more we work with these leylines, the more I feel I... understand them...",
+      "de": "Je öfter wir mit diesen Ley-Linien arbeiten, desto größer ist mein Gefühl, dass ich sie … verstehe …"
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/DoryaniKeystone4.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/DoryaniKeystoneActive4.dds"
+    },
+    {
+     "id": "DoryaniKeystone5",
+     "row": 2,
+     "name": {
+      "en": "Disengaged Safeties",
+      "de": "Deaktivierte Sicherheitsvorrichtungen"
+     },
+     "stats": {
+      "en": [
+       "Map Areas are Irradiated"
+      ],
+      "de": [
+       "Kartengebiete sind bestrahlt"
+      ]
+     },
+     "values": {
+      "map_opened_maps_are_irradiated": 1
+     },
+     "flavour": {
+      "en": "Our long-term survival no longer matters. We are already dead men walking.",
+      "de": "Unser langfristiges Überleben spielt keine Rolle mehr. Wir sind bereits wandelnde Tote."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/DoryaniKeystone5.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/DoryaniKeystoneActive5.dds"
+    },
+    {
+     "id": "DoryaniKeystone6",
+     "row": 2,
+     "name": {
+      "en": "Careful Procurement",
+      "de": "Sorgfältige Beschaffung"
+     },
+     "stats": {
+      "en": [
+       "Magic Monster Packs have 35% chance to have an additional Modifier"
+      ],
+      "de": [
+       "Magische Monstergruppen haben 35% Chance auf einen zusätzlichen Modifikator"
+      ]
+     },
+     "values": {
+      "map_magic_monster_additional_modifier_chance_%": 35
+     },
+     "flavour": {
+      "en": "We will need quite a few resources if we are to succeed. I will teach you.",
+      "de": "Für den Erfolg werden wir eine ganze Menge Ressourcen benötigen. Ich werde es Euch zeigen."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/DoryaniKeystone6.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/DoryaniKeystoneActive6.dds"
+    },
+    {
+     "id": "DoryaniKeystone7",
+     "row": 3,
+     "name": {
+      "en": "Volatile Connection",
+      "de": "Instabile Verbindung"
+     },
+     "stats": {
+      "en": [
+       "15% chance areas are Cleansed or Corrupted"
+      ],
+      "de": [
+       "15% Chance, dass Gebiete gereinigt oder verderbt sind"
+      ]
+     },
+     "values": {
+      "map_additional_corrupt_or_cleansed_mod_chance_%": 15
+     },
+     "flavour": {
+      "en": "I need more data on a new process. Please, do what you do best.",
+      "de": "Ich brauche mehr Daten über einen neuen Prozess. Bitte tut, was Ihr am besten könnt."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/DoryaniKeystone7.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/DoryaniKeystoneActive7.dds"
+    },
+    {
+     "id": "DoryaniKeystone8",
+     "row": 3,
+     "name": {
+      "en": "Mechanical Guardians",
+      "de": "Mechanische Wächter"
+     },
+     "stats": {
+      "en": [
+       "Non-Unique Strongboxes are guarded by a dormant Construct",
+       "These Strongboxes only roll Modifiers which apply to the Construct",
+       "Opening the Strongbox activates the Construct",
+       "Strongboxes have 2% increased Item Quantity per Modifier"
+      ],
+      "de": [
+       "Tresore (einzigartige ausgenommen) werden von einem inaktiven Konstrukt bewacht",
+       "Diese Tresore würfeln nur Modifikatoren, die für Konstrukte gelten",
+       "Das Öffnen des Tresors aktiviert das Konstrukt",
+       "Tresore haben 2% erhöhte Gegenstandsmenge pro Modifikator"
+      ]
+     },
+     "values": {
+      "map_strongbox_robot_rare_guard_enabled": 1,
+      "map_strongboxes_have_+%_quantity_per_mod": 2
+     },
+     "flavour": {
+      "en": "Their creators are long since dust, but their duty remains.",
+      "de": "Ihre Schöpfer sind schon längst zu Staub zerfallen, aber ihre Pflicht ruft noch immer."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/DoryaniKeystone8.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/DoryaniKeystoneActive8.dds"
+    },
+    {
+     "id": "DoryaniKeystone9",
+     "row": 3,
+     "name": {
+      "en": "Hidden Patterns",
+      "de": "Verborgene Muster"
+     },
+     "stats": {
+      "en": [
+       "10% chance when completing a Map to make nearby Maps accessible"
+      ],
+      "de": [
+       "10% Chance, dass beim Abschluss einer Karte Karten im Umkreis zugänglich gemacht werden"
+      ]
+     },
+     "values": {
+      "map_nearby_maps_accessible_on_completion_chance_%": 10
+     },
+     "flavour": {
+      "en": "It's all connected. The Grand Project... I can almost see its intent...",
+      "de": "Alles ist verbunden. Das große Projekt ... Ich kann seinen Zweck beinahe verstehen ..."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/DoryaniKeystone9.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/DoryaniKeystoneActive9.dds"
+    },
+    {
+     "id": "DoryaniKeystone10",
+     "row": 4,
+     "name": {
+      "en": "Dam the River",
+      "de": "Den Fluss aufstauen"
+     },
+     "stats": {
+      "en": [
+       "Azmeri Spirits may Influence Rare monsters",
+       "Azmeri Spirits only Possess monsters after reaching maximum empowerment"
+      ],
+      "de": [
+       "Azmeri-Geister können seltene Monster beeinflussen",
+       "Azmeri-Geister besitzen Monster nur, nachdem sie maximale Verstärkung erreicht haben"
+      ]
+     },
+     "values": {
+      "map_azmeri_spirits_only_possess_at_full_power": 1,
+      "map_azmeri_spirits_can_touch_rares": 1,
+      "map_tormented_spirits_touched_rare_monster_+%_power_when_slain": 100
+     },
+     "flavour": {
+      "en": "There's some sort of energy flow underneath reality. Could it be...?",
+      "de": "Es gibt unterhalb der Realität eine Art von Energiefluss. Könnte es sein ...?"
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/DoryaniKeystone10.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/DoryaniKeystoneActive10.dds"
+    },
+    {
+     "id": "DoryaniKeystone11",
+     "row": 4,
+     "name": {
+      "en": "Remnants of Greatness",
+      "de": "Überreste von Größe"
+     },
+     "stats": {
+      "en": [
+       "Map Bosses have 20% chance to be guarding a Precursor Terraformer which can be used to change the biome of a group of maps nearby"
+      ],
+      "de": [
+       "Kartenbosse haben 20% Chance, einen Wegbereiter-Weltenformer zu bewachen, mit dem sich das Biom einer Gruppe von Karten im Umkreis ändern lässt"
+      ]
+     },
+     "values": {
+      "map_spawn_precursor_terraformer_chance_%": 20
+     },
+     "flavour": {
+      "en": "They are drawn to the power of the Grand Project. They know not why.",
+      "de": "Sie werden von der Macht des großen Projektes angezogen. Sie wissen nicht ,warum."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/DoryaniKeystone11.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/DoryaniKeystoneActive11.dds"
+    },
+    {
+     "id": "DoryaniKeystone12",
+     "row": 4,
+     "name": {
+      "en": "Head of the Snake",
+      "de": "Der Kopf der Schlange"
+     },
+     "stats": {
+      "en": [
+       "Pinnacle Bosses have 25% chance to drop an additional Unique item",
+       "Players may not Revive during Pinnacle Boss Encounters",
+       "Powerful Map Bosses have 5% chance when defeated to reveal a nearby Citadel"
+      ],
+      "de": [
+       "Endbosse haben 25% Chance, einen zusätzlichen einzigartigen Gegenstand fallen zu lassen",
+       "Spieler können während Endboss-Begegnungen nicht wiederbelebt werden",
+       "Mächtige Kartenbosse haben 5% Chance, bei ihrer Tötung eine Zitadelle im Umkreis aufzudecken"
+      ]
+     },
+     "values": {
+      "map_pinnacles_have_1_portal": 1,
+      "map_pinnacle_boss_additional_unique_drop_chance_%": 25,
+      "map_powerful_map_boss_chance_to_reveal_citadel_nearby_%": 5
+     },
+     "flavour": {
+      "en": "We need a smarter strategy. We must aim for the top.",
+      "de": "Wir brauchen eine klügere Strategie. Wir müssen auf den Kopf zielen."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/DoryaniKeystone12.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/DoryaniKeystoneActive12.dds"
+    }
+   ]
+  },
+  {
+   "id": "Hilda",
+   "person": "Hilda",
+   "name": {
+    "en": "Hilda's Hunting",
+    "de": "Hildas Jagd"
+   },
+   "quest": "atlas-hilda",
+   "art": "Art/2DArt/UIImages/InGame/AtlasScreen/KeystonesUI/Master2Normal",
+   "options": [
+    {
+     "id": "HildaKeystone1",
+     "row": 1,
+     "name": {
+      "en": "Breeding Season",
+      "de": "Brutzeit"
+     },
+     "stats": {
+      "en": [
+       "15% increased Rare Monsters",
+       "Rare Monsters have 25% increased chance of Monster Modifiers"
+      ],
+      "de": [
+       "15% erhöhte seltene Monster",
+       "Seltene Monster haben 25% erhöhte Chance auf Monster-Modifikatoren"
+      ]
+     },
+     "values": {
+      "map_rare_monster_modifiers_chance_%": 25,
+      "map_number_of_rare_packs_+%": 15
+     },
+     "flavour": {
+      "en": "What's gotten into this lot, I wonder?",
+      "de": "Ich frage mich, was in diesen Haufen gefahren ist."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/HildaKeystone1.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/HildaKeystoneActive1.dds"
+    },
+    {
+     "id": "HildaKeystone2",
+     "row": 1,
+     "name": {
+      "en": "Mighty Prey",
+      "de": "Mächtige Beute"
+     },
+     "stats": {
+      "en": [
+       "25% chance to upgrade Map Bosses to Powerful Map Bosses"
+      ],
+      "de": [
+       "25% Chance, Kartenbosse zu mächtigen Kartenbossen aufzuwerten"
+      ]
+     },
+     "values": {
+      "map_powerful_boss_chance_%": 25
+     },
+     "flavour": {
+      "en": "Some days you're the spear, some days you're the boar!",
+      "de": "An manchen Tagen ist man der Speer, an anderen Tagen ist man der Eber!"
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/HildaKeystone2.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/HildaKeystoneActive2.dds"
+    },
+    {
+     "id": "HildaKeystone3",
+     "row": 1,
+     "name": {
+      "en": "Contagious Carrion",
+      "de": "Infiziertes Aas"
+     },
+     "stats": {
+      "en": [
+       "Essences have 25% chance to transfer to a random Unique Monster when the Essence Monster is slain"
+      ],
+      "de": [
+       "Essenzen haben 25% Chance, sich auf ein zufälliges einzigartiges Monster zu übertragen, wenn das Essenz-Monster getötet wird"
+      ]
+     },
+     "values": {
+      "map_essence_passes_to_random_unique_monster_when_slain_chance_%": 25
+     },
+     "flavour": {
+      "en": "Unnatural power, spreadin' from beast to beast like an infection.",
+      "de": "Unnatürliche Kraft, die sich wie eine Infektion von Tier zu Tier ausbreitet."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/HildaKeystone3.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/HildaKeystoneActive3.dds"
+    },
+    {
+     "id": "HildaKeystone4",
+     "row": 2,
+     "name": {
+      "en": "Dangerous Game",
+      "de": "Gefährliches Wild"
+     },
+     "stats": {
+      "en": [
+       "Rogue Exiles have 20% chance to Flee to an adjacent Map and upgrade their Equipment"
+      ],
+      "de": [
+       "Abtrünnige Verbannte haben 20% Chance, in eine angrenzende Karte zu fliehen und ihre Ausrüstung aufzuwerten"
+      ]
+     },
+     "values": {
+      "map_rogue_exile_flee_to_adjacent_map_on_death_chance_%": 20
+     },
+     "flavour": {
+      "en": "They're not gonna make it easy.",
+      "de": "Sie werden es uns nicht leicht machen."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/HildaKeystone4.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/HildaKeystoneActive4.dds"
+    },
+    {
+     "id": "HildaKeystone5",
+     "row": 2,
+     "name": {
+      "en": "Soul Eaters",
+      "de": "Seelenfresser"
+     },
+     "stats": {
+      "en": [
+       "Map Bosses have 2% increased Effectiveness per 100 Power of Monsters slain in the Area"
+      ],
+      "de": [
+       "Kartenbosse haben 2% erhöhte Schlagkraft pro 100 Stärkegrad vom im Gebiet getöteten Monster"
+      ]
+     },
+     "values": {
+      "map_unique_monsters_gain_effectiveness_from_slain_power_+%": 2
+     },
+     "flavour": {
+      "en": "Some days, the hunt is thankless and brutal.",
+      "de": "An manchen Tagen ist die Jagd undankbar und brutal."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/HildaKeystone5.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/HildaKeystoneActive5.dds"
+    },
+    {
+     "id": "HildaKeystone6",
+     "row": 2,
+     "name": {
+      "en": "Will of the Draíocht",
+      "de": "Wille der Draíocht"
+     },
+     "stats": {
+      "en": [
+       "Azmeri Spirits cannot Possess Rare Monsters"
+      ],
+      "de": [
+       "Azmeri-Geister können keine seltenen Monster besitzen"
+      ]
+     },
+     "values": {
+      "map_azmeri_spirit_cannot_possess_rare_monsters": 1
+     },
+     "flavour": {
+      "en": "Sometimes, they hold out for bigger prey. I ken there's a reason.",
+      "de": "Manchmal warten sie auf größere Beute. Ich schätze, es gibt dafür einen Grund."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/HildaKeystone6.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/HildaKeystoneActive6.dds"
+    },
+    {
+     "id": "HildaKeystone7",
+     "row": 3,
+     "name": {
+      "en": "Call of the Spirits",
+      "de": "Ruf der Geister"
+     },
+     "stats": {
+      "en": [
+       "Possessed Unique Monsters have 0.5% chance per empowerment to Release Spirits on death"
+      ],
+      "de": [
+       "Besessene einzigartige Monster haben pro Verstärkung 0,5% Chance, bei Tod Geister zu entfesseln"
+      ]
+     },
+     "values": {
+      "map_unique_tormented_spirit_release_chance_%": 50
+     },
+     "flavour": {
+      "en": "All you've got do is listen, aye, and they'll guide you on.",
+      "de": "Du musst nur gut zuhören, ja, und sie werden dich weiterführen."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/HildaKeystone7.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/HildaKeystoneActive7.dds"
+    },
+    {
+     "id": "HildaKeystone8",
+     "row": 3,
+     "name": {
+      "en": "Ancient Inscriptions",
+      "de": "Uralte Inschriften"
+     },
+     "stats": {
+      "en": [
+       "8% increased effect of Explicit Modifiers on Tablets for each type of Tablet affecting Map area"
+      ],
+      "de": [
+       "8% erhöhte Wirkung von expliziten Modifikatoren auf Tafeln für jeden Tafel-Typ, der auf das Kartengebiet wirkt"
+      ]
+     },
+     "values": {
+      "tablet_effect_+%_when_opening_a_map_per_different_tablet_affecting_area": 8
+     },
+     "flavour": {
+      "en": "Got no idea what they say, but they seem to fit together.",
+      "de": "Ich habe keine Ahnung, was darin steht, aber sie scheinen zusammenzupassen."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/HildaKeystone8.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/HildaKeystoneActive8.dds"
+    },
+    {
+     "id": "HildaKeystone9",
+     "row": 3,
+     "name": {
+      "en": "Lethal Adaptation",
+      "de": "Tödliche Anpassung"
+     },
+     "stats": {
+      "en": [
+       "40% increased Effectiveness of Unique Monsters with Modifiers"
+      ],
+      "de": [
+       "40% erhöhte Schlagkraft von einzigartigen Monstern mit Modifikatoren"
+      ]
+     },
+     "values": {
+      "map_unique_monster_potency_+%_if_modified": 40
+     },
+     "flavour": {
+      "en": "Something's changin' 'em. Be ready to get bloody.",
+      "de": "Etwas verändert sie. Macht Euch auf ein Blutbad gefasst."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/HildaKeystone9.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/HildaKeystoneActive9.dds"
+    },
+    {
+     "id": "HildaKeystone10",
+     "row": 4,
+     "name": {
+      "en": "Patient Battue",
+      "de": "Geduldige Treibjagd"
+     },
+     "stats": {
+      "en": [
+       "25% chance 1 Rare Monster is replaced by a random Map Boss",
+       "5% chance 3 additional Rare Monsters are replaced by a random Map Boss"
+      ],
+      "de": [
+       "25% Chance, dass 1 seltenes Monster durch einen zufälligen Kartenboss ersetzt wird",
+       "5% Chance, dass 3 zusätzliche seltene Monster durch einen zufälligen Kartenboss ersetzt werden"
+      ]
+     },
+     "values": {
+      "map_1_rare_monster_replaced_by_random_map_boss_chance_%": 25,
+      "map_3_rare_monster_replaced_by_random_map_boss_chance_%": 5
+     },
+     "flavour": {
+      "en": "I'll make some noise and holler. Let's see if I can drive them your way!",
+      "de": "Ich mache ein bisschen Lärm. Mal sehen, ob ich sie in Eure Richtung treiben kann!"
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/HildaKeystone10.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/HildaKeystoneActive10.dds"
+    },
+    {
+     "id": "HildaKeystone11",
+     "row": 4,
+     "name": {
+      "en": "Gutting and Skinning",
+      "de": "Ausnehmen und Häuten"
+     },
+     "stats": {
+      "en": [
+       "Pinnacle Bosses may be scavenged for 5% chance to drop an additional Unique item",
+       "1% chance Unique Monsters may be scavenged for a Unique item"
+      ],
+      "de": [
+       "Endbosse können für 5% Chance, einen zusätzlichen einzigartigen Gegenstand fallen zu lassen, geplündert werden",
+       "1% Chance, dass einzigartige Monster für einen einzigartigen Gegenstand geplündert werden können"
+      ]
+     },
+     "values": {
+      "map_pinnacle_can_get_bonus_loot_from_corpse_chance_%": 5,
+      "map_unique_monster_can_get_guaranteed_unique_from_corpse_chance_%": 1
+     },
+     "flavour": {
+      "en": "Use every part of what you kill. To do otherwise is disrespectful.",
+      "de": "Verwertet jeden Teil des Tieres, das Ihr tötet. Alles andere wäre respektlos."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/HildaKeystone11.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/HildaKeystoneActive11.dds"
+    },
+    {
+     "id": "HildaKeystone12",
+     "row": 4,
+     "name": {
+      "en": "Claimed Territories",
+      "de": "Revieransprüche"
+     },
+     "stats": {
+      "en": [
+       "Overlord's Influence and Overlord's Domain Atlas Passive Skills have 45% chance to add twice as much content"
+      ],
+      "de": [
+       "Die Atlas-Passive 'Einfluss des Schreckenswächters' und 'Reich des Schreckenswächters' haben 45% Chance, doppelt so viele Inhalte hinzuzufügen"
+      ]
+     },
+     "values": {
+      "map_powerful_map_boss_added_content_adds_extra_content_+%": 45
+     },
+     "flavour": {
+      "en": "You really wanna challenge their claim? Alright then... Let's see how this goes.",
+      "de": "Ihr wollt wirklich ihren Anspruch anfechten? Na schön ... mal sehen, was passiert."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/HildaKeystone12.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/HildaKeystoneActive12.dds"
+    }
+   ]
+  },
+  {
+   "id": "Jado",
+   "person": "Jado",
+   "name": {
+    "en": "Jado's Spycraft",
+    "de": "Jados Spionagekunst"
+   },
+   "quest": "atlas-jado",
+   "art": "Art/2DArt/UIImages/InGame/AtlasScreen/KeystonesUI/Master3Normal",
+   "options": [
+    {
+     "id": "JadoKeystone1",
+     "row": 1,
+     "name": {
+      "en": "Trove Seekers",
+      "de": "Schatzsucher"
+     },
+     "stats": {
+      "en": [
+       "100% increased amount of Rare Chests",
+       "Strongboxes have 100% increased chance to be Unique"
+      ],
+      "de": [
+       "100% erhöhte Anzahl seltener Truhen",
+       "Tresore haben 100% erhöhte Chance, einzigartig zu sein"
+      ]
+     },
+     "values": {
+      "map_rare_chest_amount_+%": 100,
+      "map_strongboxes_chance_to_be_unique_+%": 100
+     },
+     "flavour": {
+      "en": "The Order hunts and secures artefacts too powerful for the world to handle.",
+      "de": "Der Orden spürt Artefakte auf und sichert jene, die für die Welt zu mächtig sind."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/JadoKeystone1.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/JadoKeystoneActive1.dds"
+    },
+    {
+     "id": "JadoKeystone2",
+     "row": 1,
+     "name": {
+      "en": "In The Wrong Hands",
+      "de": "In den falschen Händen"
+     },
+     "stats": {
+      "en": [
+       "Powerful Map Bosses drop an additional unique item"
+      ],
+      "de": [
+       "Mächtige Kartenbosse lassen einen zusätzlichen einzigartigen Gegenstand fallen"
+      ]
+     },
+     "values": {
+      "map_powerful_boss_has_guaranteed_unique_item": 1
+     },
+     "flavour": {
+      "en": "...There is no telling what damage could be wrought by such relics.",
+      "de": "Man kann nicht vorhersagen, welchen Schaden solche Relikte anrichten könnten ..."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/JadoKeystone2.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/JadoKeystoneActive2.dds"
+    },
+    {
+     "id": "JadoKeystone3",
+     "row": 1,
+     "name": {
+      "en": "Unexpected Missions",
+      "de": "Unerwartete Missionen"
+     },
+     "stats": {
+      "en": [
+       "Corrupted Waystones open Maps with 1 additional random Modifier",
+       "Corrupted Waystones open a Random Map Area when used on Basic Maps"
+      ],
+      "de": [
+       "Verderbte Wegsteine öffnen Karten mit 1 zusätzlichen zufälligen Modifikator",
+       "Verderbte Wegsteine öffnen ein zufälliges Kartengebiet, wenn sie auf Basiskarten angewendet werden"
+      ]
+     },
+     "values": {
+      "map_corrupted_waystone_world_area_is_random_map": 1,
+      "map_corrupted_waystone_additional_mods_+": 1
+     },
+     "flavour": {
+      "en": "We go where our duty demands.",
+      "de": "Wir folgen unserer Pflicht, wohin sie uns auch führt."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/JadoKeystone3.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/JadoKeystoneActive3.dds"
+    },
+    {
+     "id": "JadoKeystone4",
+     "row": 2,
+     "name": {
+      "en": "Unforeseen Threats",
+      "de": "Unvorhergesehene Gefahren"
+     },
+     "stats": {
+      "en": [
+       "5% chance on completing Maps for a nearby Anomaly Map to be revealed"
+      ],
+      "de": [
+       "5% Chance, dass beim Abschluss von Karten eine Anomalie-Karte im Umkreis aufgedeckt wird"
+      ]
+     },
+     "values": {
+      "map_completion_reveal_hidden_map_type_chance_%": 5
+     },
+     "flavour": {
+      "en": "We must remain vigilant.",
+      "de": "Wir müssen wachsam bleiben."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/JadoKeystone4.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/JadoKeystoneActive4.dds"
+    },
+    {
+     "id": "JadoKeystone5",
+     "row": 2,
+     "name": {
+      "en": "Mysterious Gifts",
+      "de": "Geheimnisvolle Geschenke"
+     },
+     "stats": {
+      "en": [
+       "Rare Strongbox Monsters have 5% chance to drop a Cryptic Key",
+       "Unique Monsters have 1% chance to drop a Cryptic Key"
+      ],
+      "de": [
+       "Seltene Tresor-Monster haben 5% Chance, einen Kryptischen Schlüssel fallen zu lassen",
+       "Einzigartige Monster haben 1% Chance, einen Kryptischen Schlüssel fallen zu lassen"
+      ]
+     },
+     "values": {
+      "map_strongbox_keys_drop_from_unique_monsters_chance_%": 1,
+      "map_strongbox_keys_drop_from_strongbox_rare_monsters_chance_%": 5
+     },
+     "flavour": {
+      "en": "I have no answers for you. Some things... simply exist.",
+      "de": "Ich habe keine Antworten für Euch. Manche Dinge ... existieren einfach."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/JadoKeystone5.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/JadoKeystoneActive5.dds"
+    },
+    {
+     "id": "JadoKeystone6",
+     "row": 2,
+     "name": {
+      "en": "Secrets of the Azmeri",
+      "de": "Geheimnisse der Azmeri"
+     },
+     "stats": {
+      "en": [
+       "Players that kill Possessed monsters are Possessed by one Non-Released Spirit for 2 seconds per 10 empowerment of the Azmeri Spirit",
+       "Players may only be Possessed by one Azmeri Spirit this way",
+       "50% reduced maximum empowerment of Azmeri Spirits"
+      ],
+      "de": [
+       "Spieler, die besessene Monster töten, werden pro 10 Verstärkung des Azmeri-Geists für 2 Sekunden von einem nicht entfesselten Geist besessen",
+       "Spieler können auf diese Weise nur von einem Azmeri-Geist besessen werden",
+       "50% verringerte maximale Verstärkung von Azmeri-Geistern"
+      ]
+     },
+     "values": {
+      "map_azmeri_spirit_possess_player_when_not_releasing_x_seconds_scaled_by_empowerment": 20,
+      "map_tormented_spirits_maximum_power_+%": -50
+     },
+     "flavour": {
+      "en": "They have failed the test of strength, and now we claim their spirit.",
+      "de": "Sie haben die Bewährungsprobe nicht bestanden, und nun fordern wir ihren Geist ein."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/JadoKeystone6.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/JadoKeystoneActive6.dds"
+    },
+    {
+     "id": "JadoKeystone7",
+     "row": 3,
+     "name": {
+      "en": "Partial Translations",
+      "de": "Unvollständige Übersetzungen"
+     },
+     "stats": {
+      "en": [
+       "Randomly gain between 0 and 40% increased effect of Explicit Modifiers on Tablets"
+      ],
+      "de": [
+       "Erhaltet zufällig zwischen 0 und 40% erhöhte Wirkung von expliziten Modifikatoren auf Tafeln"
+      ]
+     },
+     "values": {
+      "tablet_effect_+%_when_opening_a_map_random_chance_up_to_X": 40
+     },
+     "flavour": {
+      "en": "We have spent centuries deciphering Precursor writings. We know... a little.",
+      "de": "Wir haben Jahrhunderte damit verbracht, die Schriften der Wegbereiter zu entschlüsseln. Wir wissen … recht wenig."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/JadoKeystone7.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/JadoKeystoneActive7.dds"
+    },
+    {
+     "id": "JadoKeystone8",
+     "row": 3,
+     "name": {
+      "en": "Stolen Relics",
+      "de": "Gestohlene Relikte"
+     },
+     "stats": {
+      "en": [
+       "Unique Strongboxes may be the Legacy of the Order, dropping a Twilight Reliquary Key"
+      ],
+      "de": [
+       "Einzigartige Tresore  könnten das 'Vermächtnis des Ordens' sein, die einen Schlüssel zur Zwielicht-Reliquienkammer fallen lassen"
+      ]
+     },
+     "values": {
+      "map_strongbox_can_find_reliquary_box": 1
+     },
+     "flavour": {
+      "en": "Twenty years ago, the Order lost much. We will recover it.",
+      "de": "Vor zwanzig Jahren hat der Orden vieles verloren. Wir werden es zurückbringen."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/JadoKeystone8.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/JadoKeystoneActive8.dds"
+    },
+    {
+     "id": "JadoKeystone9",
+     "row": 3,
+     "name": {
+      "en": "Long Days",
+      "de": "Lange Tage"
+     },
+     "stats": {
+      "en": [
+       "20% more chance of Random Extra Content"
+      ],
+      "de": [
+       "20% mehr Chance auf zufällige extra Inhalte"
+      ]
+     },
+     "values": {
+      "atlas_keystone_extra_content_chance_+%_final": 20
+     },
+     "flavour": {
+      "en": "We do not have the benefit of rest. Our task is never complete.",
+      "de": "Wir können es uns nicht leisten, auszuruhen. Unsere Aufgabe ist niemals beendet."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/JadoKeystone9.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/JadoKeystoneActive9.dds"
+    },
+    {
+     "id": "JadoKeystone10",
+     "row": 4,
+     "name": {
+      "en": "Keen Appraisal",
+      "de": "Scharfsinnige Einschätzung"
+     },
+     "stats": {
+      "en": [
+       "50% increased Exceptional Items found"
+      ],
+      "de": [
+       "50% erhöhte gefundene außergewöhnliche Gegenstände"
+      ]
+     },
+     "values": {
+      "map_items_drop_exceptional_chance_+%": 50
+     },
+     "flavour": {
+      "en": "As a seeker of powerful artefacts, I know how to spot master works.",
+      "de": "Als jemand, der nach mächtigen Artefakten sucht, weiß ich, woran man Meisterwerke erkennt."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/JadoKeystone10.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/JadoKeystoneActive10.dds"
+    },
+    {
+     "id": "JadoKeystone11",
+     "row": 4,
+     "name": {
+      "en": "Untold Histories",
+      "de": "Ungeschriebene Geschichten"
+     },
+     "stats": {
+      "en": [
+       "35% increased chance to find Lineage Supports",
+       "Pinnacle Bosses take 35% less Damage",
+       "Pinnacle Bosses have an 50% increased chance to drop Lineage Supports"
+      ],
+      "de": [
+       "35% erhöhte Chance, Abstammungs-Unterstützungsgemmen zu finden",
+       "Endbosse erleiden 35% weniger Schaden",
+       "Endbosse haben 50% erhöhte Chance, Abstammungs-Unterstützungsgemmen fallen zu lassen"
+      ]
+     },
+     "values": {
+      "map_pinnacle_second_lineage_support_drop_chance_+%": 50,
+      "map_pinnacle_damage_taken_+%_final_from_master_keystone": -35,
+      "map_lineage_support_drop_chance_+%": 35
+     },
+     "flavour": {
+      "en": "We are keepers of a world lost to the marches of time.",
+      "de": "Wir sind die Hüter einer Welt, die im Laufe der Zeit verloren gegangen ist."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/JadoKeystone11.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/JadoKeystoneActive11.dds"
+    },
+    {
+     "id": "JadoKeystone12",
+     "row": 4,
+     "name": {
+      "en": "Ancient Activations",
+      "de": "Urzeitliche Kräfte"
+     },
+     "stats": {
+      "en": [
+       "Powerful Map Bosses have 5% chance to add an Ancient Modifier to a nearby Map"
+      ],
+      "de": [
+       "Mächtige Kartenbosse haben 5% Chance, einer Karte im Umkreis einen uralten Modifikator hinzuzufügen"
+      ]
+     },
+     "values": {
+      "map_powerful_map_boss_chance_to_add_atlas_event_when_killed_%": 5
+     },
+     "flavour": {
+      "en": "There is a great mystery all around us. Be careful what you disturb.",
+      "de": "Wir sind von einem großen Mysterium umgeben. Seid Euch dessen allezeit bewusst."
+     },
+     "art": "Art/2DArt/SkillIcons/passives/AtlasMasters/JadoKeystone12.dds",
+     "art_active": "Art/2DArt/SkillIcons/passives/AtlasMasters/JadoKeystoneActive12.dds"
+    }
+   ]
+  }
+ ],
+ "gaps": [
+  "Spaltenfolge innerhalb einer Reihe steht nicht in der Tabelle; das Spiel zeigt sie anders als die Client-Reihenfolge (Doryani Reihe 1: Keystone 3, 1, 2). Sie steht von Hand in app/poe2_atlas_master_grid.json (Screenshots Fabi 20.12.2026).",
+  "Freischaltung über die Atlas-Meister-Quests (Fabi); in AtlasClassPassiveClasses stehen vier Verweise je Meister, deren Zieltabelle unbekannt ist.",
+  "Werte ohne Spieltext bleiben in values, aber nicht in stats: map_tormented_spirits_touched_rare_monster_+%_power_when_slain"
+ ]
+}

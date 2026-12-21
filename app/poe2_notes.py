@@ -10,6 +10,7 @@ import tkinter as tk
 from uuid import uuid4
 
 from poe2_files import replace_file
+from poe2_overlay_controls import brand_title
 
 
 PNG_HEADER = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
@@ -275,7 +276,7 @@ class ImageViewer:
         self.on_close = on_close
         self.window = window = tk.Toplevel(master, bg=colors["bg"])
         window.withdraw()
-        window.title(labels["title"])
+        window.title(brand_title(labels["title"]))
         window.attributes("-topmost", True)
         self.source = tk.PhotoImage(master=window, data=data, format="png")
         self.size = self.source.width(), self.source.height()

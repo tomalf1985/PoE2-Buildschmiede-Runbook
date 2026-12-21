@@ -21,6 +21,10 @@ ITEM_CHECK_OLD_DEFAULT = "Strg+D"
 ITEM_COPY_ACTION = 20
 # How long the item check in game waits for the player to let go of its keys before it copies.
 ITEM_COPY_WAIT = 2.0
+# The second Ctrl+C, sent when the game missed the first, holds its keys longer, and its answer is awaited this long
+# (s, the first one's .45): at a vendor with both inventories open the game missed both quick tries in nine of ten
+# presses (HotteMaxx, 20.12.2026).
+ITEM_COPY_RETRY_WAIT = .9
 # Opens the search and lets the player type right away, even while the HUD is locked.
 SEARCH_FOCUS_ACTION = 21
 # Internal: Escape, or B alone on a controller, closes the newest price check window, also with the game in front.
@@ -361,6 +365,28 @@ class HideoutHotkey:
         elif self.released(key) and (self.ready is None or self.ready.is_set()):
             self.pending = None
             self.send(target)
+
+
+def copied_text(sequence, read_sequence, read_text, previous):
+    """The text a copy in game put on the clipboard, or None while there is none.
+
+    sequence: the clipboard's copy counter noted before the copy, None without one (X11); read_sequence() reads it
+    now, read_text() the clipboard. With a counter only a changed counter counts, and the text must lie between two
+    equal readings of it: read just before a copy that lands meanwhile, it is the item before. Without a counter only
+    a changed text counts. The item before is never handed out as the copied one (HotteMaxx, 20.12.2026: at a vendor
+    the game copied nothing, and the item checked before showed again)."""
+    if sequence is not None:
+        counter = read_sequence()
+        if counter == sequence:
+            return None
+        text = read_text()
+        if read_sequence() != counter:
+            return None
+    else:
+        text = read_text()
+        if text == previous:
+            return None
+    return text if text.strip() else None
 
 
 def _parts(text):

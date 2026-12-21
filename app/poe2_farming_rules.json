@@ -1,0 +1,339 @@
+{
+ "schema": 1,
+ "patch": "1.0.0c",
+ "checked": "2026-12-20",
+ "note": "Regelbasis für Farming-Strategien: was Waystone- und Tafel-Werte am Loot ändern. Jede Regel nennt ihre Quelle und wie sicher sie ist. Spieltexte stammen aus dem Client 1.0.0.5.2 (KeywordPopups, Atlasbaum, Tafel- und Meister-Texte). Vieles legt GGG nicht offen; solche Regeln sind Erfahrungswerte der Community (confidence community) und tragen in remark, wie umstritten sie sind.",
+ "confidence": {
+  "client": {"de": "Spielclient", "en": "Game client"},
+  "offiziell": {"de": "GGG offiziell", "en": "GGG official"},
+  "daten": {"de": "Daten (PoE2DB/Wiki)", "en": "Data (PoE2DB/wiki)"},
+  "community": {"de": "Community (Erfahrungswert)", "en": "Community (experience)"},
+  "fabi": {"de": "von Fabi erklärt", "en": "Explained by Fabi"},
+  "unklar": {"de": "unklar", "en": "Unclear"}
+ },
+ "stat_kinds": {
+  "effectiveness": {"de": "Monster-Schlagkraft", "hybrid": "Monster Effectiveness", "en": "Monster Effectiveness", "rule": "effectiveness", "tablet_mods": ["TowerMonsterEffectiveness1"], "art": "atlas/tree/52", "stash": "eff"},
+  "item_rarity": {"de": "Gegenstandsseltenheit", "hybrid": "Item Rarity", "en": "Item Rarity", "rule": "item_rarity", "tablet_mods": ["TowerDroppedItemRarityIncrease1"], "art": "atlas/tree/16", "stash": "rarity"},
+  "monster_rarity": {"de": "Monsterseltenheit", "hybrid": "Monster Rarity", "en": "Monster Rarity", "rule": "monster_rarity", "tablet_mods": ["TowerMonsterRarityIncrease1"], "art": "atlas/tree/65", "stash": "mr"},
+  "rare_monsters": {"de": "Seltene Monster", "hybrid": "Rare Monsters", "en": "Rare Monsters", "rule": "monster_modifiers", "tablet_mods": ["TowerRarePackIncrease1"], "art": "atlas/tree/93"},
+  "magic_monsters": {"de": "Magische Monster", "hybrid": "Magic Monsters", "en": "Magic Monsters", "rule": "monster_rarity", "tablet_mods": ["TowerMagicPackIncrease1"], "art": "atlas/tree/108"},
+  "pack_size": {"de": "Gruppengröße", "hybrid": "Pack Size", "en": "Pack Size", "rule": "pack_size", "tablet_mods": ["TowerPackSizeIncrease1"], "art": "atlas/tree/108", "stash": "pack"},
+  "waystone_chance": {"de": "Wegstein-Chance", "hybrid": "Waystone Chance", "en": "Waystone chance", "rule": "waystone_chance", "tablet_mods": ["TowerMapDroppedMapsIncrease"], "art": "topics/waystones.webp", "stash": "drop"},
+  "random_modifier": {"de": "Zufälliger Kartenmodifikator", "hybrid": "Random Map Modifier", "en": "Random map modifier", "rule": null, "tablet_mods": ["TowerMapAdditionalModifier"], "art": "atlas/tree/58"}
+ },
+ "rules": [
+  {
+   "id": "effectiveness",
+   "topic": "loot",
+   "title": {"de": "Monster-Schlagkraft = Menge", "en": "Monster Effectiveness = quantity"},
+   "text": {
+    "de": "Je 2 % erhöhte Schlagkraft bekommen Monster 2 % mehr Hartnäckigkeit, 1 % mehr Erfahrung und 1 % mehr Gegenstandsmenge. Schlagkraft entscheidet also, wie viel ein Monster fallen lässt.",
+    "en": "Every 2% increased Effectiveness gives monsters 2% more Toughness, 1% more experience and 1% more quantity of items dropped. Effectiveness decides how much a monster drops."
+   },
+   "confidence": "client",
+   "sources": [
+    {"kind": "client", "label": "KeywordPopups MonsterEffectiveness (Client 1.0.0.5.2)", "quote": "1% more quantity of items dropped"},
+    {"kind": "offiziell", "label": "Patchnotes 0.4.0 (eingeführt) und 0.5.0 (Menge und Erfahrung halbiert)", "url": "https://poe2db.tw/Version_0.5.0"}
+   ]
+  },
+  {
+   "id": "item_rarity",
+   "topic": "loot",
+   "title": {"de": "Gegenstandsseltenheit = Wert, nicht Menge", "en": "Item Rarity = value, not quantity"},
+   "text": {
+    "de": "Seltenheit macht Drops wertvoller, nicht zahlreicher. Währung hat je Sorte eine eigene Seltenheit: Mit mehr Seltenheit fallen eher seltene Sorten, dafür weniger Gold und einfache Währung.",
+    "en": "Rarity makes drops more valuable, not more numerous. Each currency has its own rarity: more rarity favours the rarer kinds over gold and basic currency."
+   },
+   "confidence": "client",
+   "sources": [
+    {"kind": "client", "label": "KeywordPopups ItemRarity (Client 1.0.0.5.2)", "quote": "Currency, have individual rarity for each item"},
+    {"kind": "offiziell", "label": "GGG, Patch 0.2.0g", "url": "https://www.pathofexile.com/forum/view-thread/3774647", "quote": "Monster Item Rarity on the other hand determines how good the items are"}
+   ]
+  },
+  {
+   "id": "rarity_upgrade",
+   "topic": "loot",
+   "title": {"de": "Seltenheit wertet Stufe für Stufe auf", "en": "Rarity upgrades step by step"},
+   "text": {
+    "de": "Gegenstandsseltenheit wertet einen Drop Stufe für Stufe auf, bis sie aufgebraucht ist: Über 100 % hinaus („Surpassing“) ist jede volle 100 % eine sichere Stufe, der Rest eine Chance auf die nächste. So wird aus einfacher Währung eher seltene.",
+    "en": "Item Rarity upgrades a drop step by step until it is used up: beyond 100% (Surpassing) each full 100% is a sure step and the rest a chance of the next one. Basic currency thus turns into rarer kinds."
+   },
+   "confidence": "community",
+   "remark": {"de": "von GGG nicht offengelegt", "en": "not disclosed by GGG"},
+   "sources": [
+    {"kind": "fabi", "label": "Fabi, 20.12.2026: Erfahrungswert der Community, GGG legt das Modell nicht offen"},
+    {"kind": "client", "label": "KeywordPopups Surpassing und ItemRarity (Client 1.0.0.5.2): Surpassing als allgemeine Regel für Chancen über 100 %"}
+   ]
+  },
+  {
+   "id": "surpassing",
+   "topic": "loot",
+   "title": {"de": "Chance über 100 % (Surpassing)", "en": "Surpassing chance"},
+   "text": {
+    "de": "Manche Chancen dürfen 100 % übersteigen: Je volle 100 % tritt das Ereignis einmal sicher ein, der Rest ist eine normale Chance. 215 % heißt zweimal sicher und 15 % auf ein drittes Mal.",
+    "en": "Some chances may exceed 100%: each full 100% makes the event happen once, the rest is a normal chance. 215% means twice for sure and 15% for a third time."
+   },
+   "confidence": "client",
+   "sources": [
+    {"kind": "client", "label": "KeywordPopups Surpassing (Client 1.0.0.5.2)"}
+   ]
+  },
+  {
+   "id": "monster_rarity",
+   "topic": "loot",
+   "title": {"de": "Monsterseltenheit = mehr magische und seltene Monster", "en": "Monster Rarity = more magic and rare monsters"},
+   "text": {
+    "de": "Monsterseltenheit erhöht die Chance auf magische und seltene Monster und bei seltenen Monstern die Chance auf Modifikatoren.",
+    "en": "Monster Rarity raises the chance of magic and rare monsters and, for rare monsters, the chance of modifiers."
+   },
+   "confidence": "client",
+   "sources": [
+    {"kind": "client", "label": "KeywordPopups MonsterRarity (Client 1.0.0.5.2)"},
+    {"kind": "offiziell", "label": "Patchnotes 0.5.0 (Monsterseltenheit eingeführt)", "url": "https://poe2db.tw/Version_0.5.0"}
+   ]
+  },
+  {
+   "id": "monster_modifiers",
+   "topic": "loot",
+   "title": {"de": "Jeder Monster-Modifikator = mindestens +100 % Seltenheit", "en": "Each monster modifier = at least +100% rarity"},
+   "text": {
+    "de": "Jeder Modifikator eines Monsters gibt mindestens 100 % erhöhte Seltenheit seiner Drops. Seltene Monster haben normal bis zu 4; jeder weitere braucht doppelt so viel Modifikator-Chance, der Überschuss macht volle Modifikatoren wahrscheinlicher.",
+    "en": "Each monster modifier grants at least 100% increased rarity of the items that monster drops. Rares have up to 4 by default; each one above needs twice the modifier chance, and the excess makes maximum modifiers more likely."
+   },
+   "confidence": "client",
+   "sources": [
+    {"kind": "client", "label": "KeywordPopups MonsterModifiers (Client 1.0.0.5.2)", "quote": "Each Monster Modifier grants at least 100% increased Rarity"}
+   ],
+   "doubt": {
+    "de": "Ob ein zusätzlicher Modifikator auch die Menge erhöht (ein eigener Wurf), sagt der Client nicht.",
+    "en": "Whether an extra modifier also adds quantity (a roll of its own) is not stated in the client."
+   }
+  },
+  {
+   "id": "pack_size",
+   "topic": "loot",
+   "title": {"de": "Gruppengröße = mehr Monster", "en": "Pack Size = more monsters"},
+   "text": {
+    "de": "Gruppengröße bringt mehr Monster je Gruppe und seit 0.5 eine Chance auf ein weiteres seltenes Monster in seltenen Gruppen.",
+    "en": "Pack Size adds monsters per pack and, since 0.5, a chance of another rare in rare packs."
+   },
+   "confidence": "offiziell",
+   "sources": [
+    {"kind": "offiziell", "label": "Patchnotes 0.5.0", "url": "https://poe2db.tw/Version_0.5.0"}
+   ],
+   "doubt": {
+    "de": "Für Abgründige Tiefen empfiehlt Fabi alle Werte außer Gruppengröße. Warum Gruppengröße dort wenig bringt, ist nicht belegt.",
+    "en": "For Abyssal Depths Fabi recommends every stat except Pack Size. Why it does little there is not documented."
+   }
+  },
+  {
+   "id": "waystone_chance",
+   "topic": "loot",
+   "title": {"de": "Wegstein-Chance", "en": "Waystone chance"},
+   "text": {
+    "de": "Waystone-Modifikatoren geben je nach Art Schlagkraft, Gruppengröße, Seltenheit, Monsterseltenheit oder Wegstein-Chance; sie multiplizieren sich mit Atlas und Tafeln. Seit 1.0 skalieren Krisenfragmente und Ursprungs-Gegenstände nicht mehr mit der Wegstein-Menge von Tafeln, wohl aber mit der des Wegsteins selbst.",
+    "en": "Waystone modifiers give Effectiveness, Pack Size, Rarity, Monster Rarity or Waystone chance; they multiply with the Atlas and Tablets. Since 1.0 Crisis Fragments and Origin items no longer scale with Tablets' increased Waystones found, but still with the Waystone's own."
+   },
+   "confidence": "offiziell",
+   "sources": [
+    {"kind": "offiziell", "label": "Patchnotes 0.5.0 und 1.0.0 (Endgame)", "url": "https://poe2db.tw/Version_1.0.0"}
+   ]
+  },
+  {
+   "id": "waystone_chance_omens",
+   "topic": "loot",
+   "title": {"de": "Wegstein-Chance bringt auch Omen", "en": "Waystone chance also brings Omens"},
+   "text": {
+    "de": "Wegstein-Chance erhöht auch, wie viele Omen fallen. In den Abgründigen Tiefen lohnt sie sich wieder, weil ein Monster mehrere Omen des Lichts fallen lassen kann.",
+    "en": "Waystone chance also raises how many Omens drop. In the Abyssal Depths it pays off again, as one monster can drop several Omens of Light."
+   },
+   "confidence": "community",
+   "remark": {"de": "umstritten, eher zutreffend", "en": "disputed, likely true"},
+   "sources": [
+    {"kind": "fabi", "label": "Fabi, 20.12.2026: relativ sicher, aber umstritten; in den Tiefen wieder interessant, weil ein Monster mehrere Omen des Lichts fallen lassen kann"},
+    {"kind": "offiziell", "label": "Patchnotes 1.0.0: Abgrund-Omen skalieren mit Mengen-Modifikatoren", "url": "https://poe2db.tw/Version_1.0.0"}
+   ]
+  },
+  {
+   "id": "waystone_chance_lineage",
+   "topic": "loot",
+   "title": {"de": "Wegstein-Chance bringt auch Abstammungs-Unterstützungen", "en": "Waystone chance also brings Lineage Supports"},
+   "text": {
+    "de": "Wegstein-Chance erhöht auch die Chance auf Abstammungs-Unterstützungsgemmen.",
+    "en": "Waystone chance also raises the chance of Lineage Support gems."
+   },
+   "confidence": "community",
+   "remark": {"de": "umstritten, eher zutreffend", "en": "disputed, likely true"},
+   "sources": [
+    {"kind": "fabi", "label": "Fabi, 20.12.2026: wie bei den Omen relativ sicher, aber umstritten"}
+   ]
+  },
+  {
+   "id": "area_level",
+   "topic": "waystone",
+   "title": {"de": "Gebietsstufe: Stufe 15 = 79, Stufe 16 = 80", "en": "Area level: tier 15 = 79, tier 16 = 80"},
+   "text": {
+    "de": "Ein Wegstein öffnet ein Gebiet der Stufe 64 + Wegsteinstufe: Stufe 15 ist 79, Stufe 16 ist 80. Seit 1.0 zeigt der Wegstein die Monsterstufe an.",
+    "en": "A Waystone opens an area of level 64 + tier: tier 15 is 79, tier 16 is 80. Since 1.0 the Waystone shows the monster level."
+   },
+   "confidence": "daten",
+   "sources": [
+    {"kind": "daten", "label": "PoE2DB Waystones", "url": "https://poe2db.tw/Waystones"}
+   ]
+  },
+  {
+   "id": "irradiated",
+   "topic": "waystone",
+   "title": {"de": "Bestrahlt = +1 Monsterstufe", "en": "Irradiated = +1 monster level"},
+   "text": {
+    "de": "Bestrahlte Gebiete haben +1 Monsterstufe. Bestrahlt wird eine Karte über eine Bestrahlte Tafel oder Doryanis „Deaktivierte Sicherheitsvorrichtungen“. Ein Wegstein der Stufe 16 bestrahlt ergibt Monsterstufe 81.",
+    "en": "Irradiated areas have +1 monster level. A map becomes Irradiated through an Irradiated Tablet or Doryani's Disengaged Safeties. A tier 16 Waystone irradiated gives monster level 81."
+   },
+   "confidence": "client",
+   "sources": [
+    {"kind": "client", "label": "KeywordPopups IrradiatedNonAtlas, Meister DoryaniKeystone5 (Client 1.0.0.5.2)"}
+   ],
+   "doubt": {
+    "de": "Bestrahlt ist ein Zustand: Tafel und Doryani zusammen geben vermutlich nicht +2. Nicht geprüft.",
+    "en": "Irradiated is a state: Tablet and Doryani together probably do not give +2. Not checked."
+   }
+  },
+  {
+   "id": "abyss_depths_waystone",
+   "topic": "abyss",
+   "title": {"de": "Wegstein-Mods in den Tiefen nur mit „Nah an der Oberfläche“", "en": "Waystone mods in the Depths only with Close to the Surface"},
+   "text": {
+    "de": "Die expliziten Modifikatoren des Wegsteins gelten in Abgründigen Tiefen nur mit dem Abgrund-Notable „Nah an der Oberfläche“. Dann lohnt es, den Wegstein aufzuwerten.",
+    "en": "The Waystone's explicit modifiers apply to Abyssal Depths only with the Abyss notable Close to the Surface. Then juicing the Waystone pays off."
+   },
+   "confidence": "client",
+   "sources": [
+    {"kind": "client", "label": "Abgrund-Baum, Knoten 3570 Close to the Surface (Client 1.0.0.5.2)", "quote": "Explicit Modifiers on your Waystones apply to Abyssal Depths"},
+    {"kind": "community", "label": "Steve, 1.0 Cheat Sheet: Since Modifiers from your Waystones apply in Depths, you can juice waystones here"}
+   ]
+  },
+  {
+   "id": "abyss_depths_tablets",
+   "topic": "abyss",
+   "title": {"de": "Was Abgrund-Tafeln in die Tiefen mitnehmen", "en": "What Abyss Tablets carry into the Depths"},
+   "text": {
+    "de": "Mit „Nah an der Oberfläche“ geben Abgrund-Tafeln den Tiefen 25 % erhöhte Chance auf Abgrund-Modifikatoren, 25 % auf Lichgeborenen-Modifikatoren und 4 % Gruppengröße. Das meint Fabi mit „25 % der Tafelwerte“; die übrigen Tafel-Werte wirken auf der Karte, nicht in den Tiefen.",
+    "en": "With Close to the Surface, Abyss Tablets also grant the Depths 25% increased chance of Abyssal Modifiers, 25% of Lichborn Modifiers and 4% Pack Size. This is what Fabi calls 25% of the Tablet values; the other Tablet values work on the map, not in the Depths."
+   },
+   "confidence": "fabi",
+   "confirmed": "2026-12-20",
+   "sources": [
+    {"kind": "client", "label": "Abgrund-Baum, Knoten 3570 Close to the Surface (Client 1.0.0.5.2)"},
+    {"kind": "fabi", "label": "Fabi, 20.12.2026: „25 % der Tafelwerte“ = „Nah an der Oberfläche“ (bestätigt)"},
+    {"kind": "community", "label": "EZG-Guide 0.5.5: explizite Tafel-Mods wirken nicht in den Tiefen", "url": "https://www.ezg.com/blog/poe-2-0-5-5-abyss-farming-omen-of-light-abyssal-depths"}
+   ]
+  },
+  {
+   "id": "abyss_depths_chance",
+   "topic": "abyss",
+   "title": {"de": "Wege in die Abgründigen Tiefen", "en": "Ways into the Abyssal Depths"},
+   "text": {
+    "de": "Tiefen öffnen sich manchmal nach dem letzten Abgrund einer Karte. Die Chance steigt mit dem Tafel-Mod „Abgründe in der Karte haben (10–20) % erhöhte Chance, in Abgründige Tiefen zu führen“ und mit 17 kleinen Knoten zu je 10 %. „Abgründiger Zorn“ gibt Tiefen ab Gebietsstufe 78 25 % Chance auf einen Boss.",
+    "en": "Depths sometimes open after the last Abyss of a map. The chance grows with the Tablet mod (10-20)% increased chance to lead to an Abyssal Depths and with 17 small nodes of 10% each. Abyssal Ire gives Depths in level 78+ areas a 25% chance of a boss."
+   },
+   "confidence": "client",
+   "sources": [
+    {"kind": "client", "label": "KeywordPopups AbyssalDepths, Tafel-Mod TowerAbyssDepthsChance, Abgrund-Baum (Client 1.0.0.5.2)"}
+   ]
+  },
+  {
+   "id": "abyss_omens",
+   "topic": "abyss",
+   "title": {"de": "Omen aus Abgründen in 1.0", "en": "Omens from Abysses in 1.0"},
+   "text": {
+    "de": "Seit 1.0 fallen Amanamus Leere-Omen nur noch mit einer Chance statt sicher. Alle Abgrund-Omen skalieren jetzt mit Mengen-Modifikatoren, haben aber eine geringere Grundchance. Die Truhen am Ende der Tiefen können selten exklusive Omen geben.",
+    "en": "Since 1.0 Amanamu's Void Omens only have a chance to drop instead of always. All Abyssal Omens now scale with quantity modifiers but have a lower base chance. The chests at the end of the Depths can rarely give exclusive Omens."
+   },
+   "confidence": "offiziell",
+   "sources": [
+    {"kind": "offiziell", "label": "Patchnotes 1.0.0 (Abyss)", "url": "https://poe2db.tw/Version_1.0.0", "quote": "now only have a chance to drop, rather than being 100% chance"},
+    {"kind": "client", "label": "KeywordPopups AbyssalDepths (Client 1.0.0.5.2)"}
+   ]
+  },
+  {
+   "id": "abyss_depths_all_omens",
+   "topic": "abyss",
+   "title": {"de": "Alle Monster in den Tiefen können Omen fallen lassen", "en": "Every monster in the Depths can drop Omens"},
+   "text": {
+    "de": "In den Abgründigen Tiefen können alle Monster Omen fallen lassen, nicht nur Amanamus. Das kam vermutlich schon mit 0.5.5. Ein Folgepatch in 1.0 hat die allgemeine Omen-Chance gesenkt, weil sie zu häufig fielen; das zeigen die deutlich höheren Preise.",
+    "en": "In the Abyssal Depths every monster can drop Omens, not only Amanamu's. This probably came with 0.5.5 already. A follow-up patch in 1.0 lowered the general Omen chance as they dropped too often; the clearly higher prices show it."
+   },
+   "confidence": "fabi",
+   "sources": [
+    {"kind": "fabi", "label": "Fabi, 20.12.2026: alle Monster in den Tiefen droppen Omen, evtl. seit 0.5.5; 1.0-Folgepatch senkte die Omen-Chance, die Preise sind deutlich gestiegen"},
+    {"kind": "offiziell", "label": "Patchnotes 1.0.0 (Abyss): Abgrund-Omen mit geringerer Grundchance", "url": "https://poe2db.tw/Version_1.0.0"}
+   ],
+   "doubt": {
+    "de": "Den Patch, der alle Monster in den Tiefen Omen fallen lässt, und den Folgepatch haben wir nicht in Patchnotes gefunden.",
+    "en": "We found neither the patch that lets every monster in the Depths drop Omens nor the follow-up patch in patch notes."
+   }
+  },
+  {
+   "id": "abyss_faction",
+   "topic": "abyss",
+   "title": {"de": "Ulaman statt Amanamu", "en": "Ulaman instead of Amanamu"},
+   "text": {
+    "de": "„Gleichgewicht der Macht“ im Abgrund-Baum wählt die Fraktion. Für Omen in 1.0 Ulaman: Seine Monster skalieren in den Tiefen besser, und Omen fallen nicht mehr nur bei Amanamu.",
+    "en": "Balance of Power in the Abyss tree picks the faction. For Omens in 1.0 take Ulaman: his monsters scale better in the Depths, and Omens no longer drop only from Amanamu."
+   },
+   "confidence": "fabi",
+   "sources": [
+    {"kind": "client", "label": "Abgrund-Baum, Knoten 965 Balance of Power: Amanamu, Kurgal, Ulaman, jede Fraktion"},
+    {"kind": "fabi", "label": "Fabi, 20.12.2026"},
+    {"kind": "community", "label": "Steve, 1.0 Cheat Sheet: Abgrund-Baum mit Wahl 3 (Ulaman)"}
+   ]
+  },
+  {
+   "id": "rogue_exile_lich",
+   "topic": "abyss",
+   "title": {"de": "Herz des Abgrunds von lichgeborenen Verbannten", "en": "Heart of the Well from Lichborn exiles"},
+   "text": {
+    "de": "Das Herz des Abgrunds (Diamant-Juwel) fällt von lichgeborenen Abtrünnigen Verbannten in Abgrund-Begegnungen. Mehr Verbannte bringen mehr Chancen: Tafel-Mod „1 zusätzlicher Abtrünniger Verbannter“, Atlas-Knoten für Verbannte und „Schatten des Untoten“ (+50 % Chance, dass Verbannte vom Abgrund beeinflusst werden).",
+    "en": "The Heart of the Well (Diamond jewel) drops from Lichborn Rogue Exiles in Abyss encounters. More exiles mean more chances: the Tablet mod 1 additional Rogue Exile, the Atlas exile nodes and Shadow of Undeath (+50% chance of exiles being influenced by Abysses)."
+   },
+   "confidence": "daten",
+   "sources": [
+    {"kind": "daten", "label": "PoE2DB Heart of the Well", "url": "https://poe2db.tw/Heart_of_the_Well", "quote": "Drops from Lichborn exiles in Abyss encounters"},
+    {"kind": "client", "label": "Tafel-Mod TowerAdditionalExile1, Abgrund-Knoten 4357 Shadow of Undeath (Client 1.0.0.5.2)"},
+    {"kind": "fabi", "label": "Fabi, 20.12.2026: ein zusätzlicher Verbannter kann als Lich erscheinen"}
+   ],
+   "doubt": {
+    "de": "Wie ein Verbannter zum Lich wird (Tod im Abgrund-Einfluss?), steht nur in Community-Guides. Laut 1.0-Patchnotes werden Verbannte nahe einem Abgrund nicht mehr zwingend lichgeboren.",
+    "en": "How an exile becomes a Lich (dying under Abyss influence?) is only in community guides. Per the 1.0 notes, exiles near an Abyss are no longer necessarily Lichborn."
+   }
+  },
+  {
+   "id": "masters",
+   "topic": "master",
+   "title": {"de": "Atlas-Meister: 4 von 12 Wahlen", "en": "Atlas masters: 4 of 12 choices"},
+   "text": {
+    "de": "Doryani, Hilda und Jado haben je 12 Wahlen in 4 Reihen zu 3. Gleichzeitig wirken 4; Steves Doryani-Bild zeigt zwei in einer Reihe, also keine Grenze je Reihe. Die Punkte je Meister schalten die Atlas-Meister-Quests frei; das Spiel zeigt sie als „Punkte: frei (insgesamt)“.",
+    "en": "Doryani, Hilda and Jado each have 12 choices in 4 rows of 3. Four are active at once; Steve's Doryani picture shows two in one row, so there is no limit per row. The Atlas master quests unlock each master's points; the game shows them as Points: free (total)."
+   },
+   "confidence": "client",
+   "sources": [
+    {"kind": "client", "label": "AtlasClassPassiveClasses, AtlasClassPassives (Client 1.0.0.5.3)"},
+    {"kind": "fabi", "label": "Fabi, 20.12.2026: Freischaltung über die Atlas-Meister-Quests; Screenshots der drei Meister (Doku/Feedback-Fabi/2.2/atlasmeister-*.webp)"},
+    {"kind": "daten", "label": "PoE2DB Atlas Masters", "url": "https://poe2db.tw/Atlas_Masters", "quote": "Each master has 12 nodes of which 4 can be selected"}
+   ]
+  },
+  {
+   "id": "city_fourth_tablet",
+   "topic": "location",
+   "title": {"de": "Vierte Tafel nur in Stadtkarten", "en": "Fourth Tablet only in city maps"},
+   "text": {
+    "de": "„Geschichte der Wegbereiter“ erlaubt in Stadtgebieten eine zusätzliche Tafel, dafür wirken explizite Tafel-Mods 25 % schwächer.",
+    "en": "History of the Precursors allows one more Tablet in city areas, at 25% reduced effect of explicit Tablet modifiers."
+   },
+   "confidence": "client",
+   "sources": [
+    {"kind": "client", "label": "Atlasbaum, Knoten 45829 Wahl 22776 (Client 1.0.0.5.2)"}
+   ]
+  }
+ ]
+}

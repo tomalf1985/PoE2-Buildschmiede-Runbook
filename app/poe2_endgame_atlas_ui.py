@@ -35,12 +35,16 @@ ATLAS_TABS = {
     "quests": (("Atlas-Quests", "Atlas-Quests", "Atlas quests"), "atlas_quests"),
     # The tree tab opens what is now the Atlas planner, so it carries its name (Fabi, 18.12.2026).
     "tree": (("Atlas-Planer", "Atlas-Planer", "Atlas planner"), "atlas_tree"),
-    "device": (("Kartenapparat", "Map Device", "Map Device"), "endgame"),
+    # The chosen farming strategy with its tablets takes the Map Device's place (Fabi, 20.12.2026; poe2_farm_page).
+    "farm": (("Farm", "Farm", "Farm"), "endgame"),
 }
+# Fabi, 20.12.2026: the planner's tab keeps "Atlas-Planer" also in the narrow HUD where it fits; the tiny forms stand
+# in only where the short ones do not fit in one row (English at 400 px: "Planner").
 ATLAS_SHORT_TABS = {"progression": ("Fortschritt", "Fortschritt", "Progression"),
                     "quests": ("Quests", "Quests", "Quests"),
-                    "tree": ("Planer", "Planer", "Planner"),
-                    "device": ("Apparat", "Device", "Device")}
+                    "tree": ("Atlas-Planer", "Atlas-Planer", "Atlas planner"),
+                    "farm": ("Farm", "Farm", "Farm")}
+ATLAS_TINY_TABS = {"tree": ("Planer", "Planer", "Planner")}
 # The tier path names where each Waystone stage leads.
 STAGE_GOALS = {
     "early": ("Wegbereiter-Festung", "Precursor Fortress", "Precursor Fortress"),
@@ -85,11 +89,12 @@ WAYSTONE_ART = "topics/waystones.webp"
 TABLET_ART = "atlas/tablet-generic.webp"
 # Game art instead of drawn signs on the four tabs (Fabi, 18.12.2026: "bessere Icons, die wir recyceln können"): the
 # Waystone, a quest book, the Atlas tree's own button emblem from the game (AtlasButtonMain, Fabi: "hier ist das Icon
-# aus dem Originalspiel") and a Precursor Tablet for the Map Device.
+# aus dem Originalspiel") and a Precursor Tablet for the Farm with its tablets.
 ATLAS_TAB_ART = {"progression": WAYSTONE_ART, "quests": "topics/book-of-specialisation.webp",
-                 "tree": "topics/atlas-tree-button.png", "device": TABLET_ART}
-# The Tablets tab lives in the Map Device since Fabi's design D (18.12.2026): old links and favourites go there.
-ATLAS_TAB_ALIASES = {"tablets": "device"}
+                 "tree": "topics/atlas-tree-button.png", "farm": TABLET_ART}
+# The Tablets tab went into the Map Device (design D, 18.12.2026), the Map Device into the Farm (20.12.2026): old links,
+# favourites and preferences go there.
+ATLAS_TAB_ALIASES = {"tablets": "farm", "device": "farm"}
 # White, yellow and red Waystone tiers from the Website Atlas guide.
 TIER_COLORS = {"early": "#ebecef", "mid": "#ecd474", "late": "#f39a96"}
 TABLET_ART_ROOT = "market/modules/site/images/topics"
@@ -512,9 +517,17 @@ class EndgamePanel(tk.Frame):
         self.atlas_tree_store = None
         self.open_atlas_planner = None
         self.wheel_zoom_views = None
-        # The Map Device page (poe2_device_page): its last render and the base its affix list shows.
-        self.device_page = None
+        # The Farm page (poe2_farm_page): its last render, the base its affix list shows, whether its tablets are
+        # unfolded and whether the card is folded by hand (None: folded in a map, open elsewhere).
+        self.farm_page = None
         self.device_explore = ""
+        self.farm_tablets_open = False
+        self.farm_folded = None
+        # The steps folded by hand, the tablets' budget picked below them ("" for the strategy's own) and whether
+        # the next render goes to the unfolded Tablets (Fabi, 21.12.2026).
+        self.farm_steps_folded = set()
+        self.farm_budget = ""
+        self.farm_tablets_jump = False
         self.stage_cards = []
         self.metric_frame = None
         self.deferred_switch = None
@@ -774,7 +787,8 @@ class EndgamePanel(tk.Frame):
             color = self.tab_colors.get(tab, palette["gold"])
             label = display_label(labels, language)
             short = display_label(ATLAS_SHORT_TABS.get(tab, labels), language)
-            labels_and_weights.append((label, short, "bold" if selected else "normal"))
+            tiny = display_label(ATLAS_TINY_TABS[tab], language) if tab in ATLAS_TINY_TABS else short
+            labels_and_weights.append((label, short, tiny, "bold" if selected else "normal"))
             surface, button = self._card_button(self.nav, label, color, selected,
                                                 lambda tab=tab: self._select_tab(tab), ATLAS_TAB_ART.get(tab), icon,
                                                 nav=True)
@@ -829,10 +843,19 @@ class EndgamePanel(tk.Frame):
         for size in (9, 8, 7):
             choices = []
             bold = self.make_font(self.ui_font, size, "bold")
-            for long, short, weight in labels_and_weights:
+            for long, short, tiny, weight in labels_and_weights:
                 font = self.make_font(self.ui_font, size, weight)
-                choices.append(((long, measure(bold, long)), (short, measure(bold, short)), font))
+                choices.append(((long, measure(bold, long)), (short, measure(bold, short)),
+                                (tiny, measure(bold, tiny)), font))
             variants[size] = choices
+
+        def caption(choice, form, limit):
+            """The longest form of a tab's caption up to form ("long", "short", "tiny") that fits the limit."""
+            long, short, tiny, _font = choice
+            for name, value in (("long", long), ("short", short), ("tiny", tiny)):
+                if value[1] <= limit or name == form:
+                    return value
+            return tiny
 
         def resize(event=None):
             width = event.width if event else self.nav.winfo_width()
@@ -840,24 +863,25 @@ class EndgamePanel(tk.Frame):
                 width = max(self.winfo_width(), self.master.winfo_width(), self.px(270))
             # Keep tab captions on one line. The selected caption is bold, so fit it
             # as well rather than assuming it occupies the same width as its neighbors.
-            # When even the short captions overflow, the tabs move into two rows.
+            # The short captions come first, the tiny ones (the planner's "Planer") only when the short ones would
+            # need the smallest letters; when even they overflow, the tabs move into two rows.
             inset = self.px(20) + (self.px(26) if self.flat_tiles() else 0)
             for rows in (1, 2) if count > 2 else (1,):
                 limit = max(self.px(16), width // math.ceil(count / rows) - inset)
-                for size, prefer_short in ((9, False), (8, False), (9, True), (8, True), (7, True)):
-                    captions = [(short if prefer_short and long[1] > limit else long, font)
-                                for long, short, font in variants[size]]
-                    fits = all(caption[1] <= limit for caption, _ in captions)
+                for size, form in ((9, "long"), (8, "long"), (9, "short"), (8, "short"), (9, "tiny"), (8, "tiny"),
+                                   (7, "tiny")):
+                    captions = [(caption(choice, form, limit), choice[3]) for choice in variants[size]]
+                    fits = all(found[1] <= limit for found, _ in captions)
                     if fits:
                         break
                 if fits:
                     break
             self._grid_tabs(rows)
-            for button, ((caption, length), font) in zip(buttons, captions):
+            for button, ((label, length), font) in zip(buttons, captions):
                 wrap = 0 if length <= limit else limit
-                if (str(button["text"]) != caption or str(button["font"]) != str(font)
+                if (str(button["text"]) != label or str(button["font"]) != str(font)
                         or button.winfo_pixels(button["wraplength"]) != wrap):
-                    button.configure(text=caption, font=font, wraplength=wrap)
+                    button.configure(text=label, font=font, wraplength=wrap)
             self._schedule_fit()
 
         if binding := getattr(self.nav, "atlas_wrap_binding", None):
@@ -1331,7 +1355,7 @@ class EndgamePanel(tk.Frame):
         scoped_names = tuple(term_matches(value, ATLAS_TERM_ROLES))
         if self.term_tips and glossary:
             references = ATLAS_GLOSSARY_REFS
-            if self.tab == "device" and self.preset_index is not None:
+            if self.tab == "farm" and self.preset_index is not None:
                 if self.data["tablets"]["presets"][self.preset_index]["id"] == "ritual-farming":
                     references = RITUAL_STRATEGY_REFS
             for start, end, entry in self.term_tips.term_entries(value, references, prefer_longer_inferred=True):
@@ -2658,11 +2682,23 @@ class EndgamePanel(tk.Frame):
     def _atlas_tree(self):
         self.atlas_tree_page = AtlasTreePage(self, self.atlas_state(), on_change=self.save_atlas_state)
 
-    def _device(self):
-        """The Map Device (design D): the slots for the Atlas goal, own tablets, affixes, strategies, crafting."""
-        from poe2_device_page import DevicePage
+    def _farm(self):
+        """The Farm (Fabi, 20.12.2026): the chosen farming strategy with its tablets and the check of own ones."""
+        from poe2_farm_page import FarmPage
         self.atlas_tree_page = None
-        DevicePage(self, self.atlas_state(), on_change=self.save_atlas_state)
+        FarmPage(self, self.atlas_state(), on_change=self.save_atlas_state)
+
+    def farm_map_changed(self, in_map):
+        """The player went into a map or out of it: in a map the Farm's card folds and the ticks of Kaufen and
+        Öffnen start again for the next map; outside it opens again."""
+        from poe2_farm_page import clear_map_checks
+        self.farm_folded = None
+        if in_map:
+            clear_map_checks(self._preference, self._save_preferences)
+        if self.tab == "farm" and self.rendered_tab == "farm" and self.winfo_ismapped():
+            self.render(top_index=self.text.index("@0,0"))
+        elif self.tab == "farm":
+            self.invalidate()
 
     def _device_strategies(self, presets, tone):
         """The farming strategies of the Atlas guide, each opening its own detail."""
@@ -2707,19 +2743,21 @@ class EndgamePanel(tk.Frame):
             columns -= 1
         return columns
 
-    def _open_device(self, section=""):
+    def _open_farm(self, section="", *, tablets=False):
         if section:
-            self.guide_sections[("device",)] = section
-        self.on_tab_select("device")
+            self.guide_sections[("farm",)] = section
+        if tablets:
+            self.farm_tablets_open = self.farm_tablets_jump = True
+        self.on_tab_select("farm")
 
     def atlas_link(self, kind, target):
         """Name, art and action of a link of an Atlas tree goal (poe2_atlas_tree.goal_links) into the other Endgame
         tabs and the Lexicon; None when the Endgame data has no such entry or a setting hides it."""
         tablets = (self.data or {}).get("tablets", {})
         if kind == "device":
-            # The Map Device page for the shown goal (the planner's strip leads there).
-            name = display_label(("Kartenapparat", "Map Device", "Map Device"), self.get_language())
-            return name, TABLET_ART, lambda: self._open_device()
+            # The Farm with its tablets unfolded (the planner's Map Device strip leads there).
+            name = display_label(ATLAS_TABS["farm"][0], self.get_language())
+            return name, TABLET_ART, lambda: self._open_farm(tablets=True)
         if kind == "preset":
             entry = next((item for item in tablets.get("presets", ()) if item["id"] == target), None)
             if entry is None or not self._tablet_preset_available(entry):
@@ -2736,7 +2774,7 @@ class EndgamePanel(tk.Frame):
     def _open_tablet_strategy(self, preset_id):
         presets = self.data["tablets"]["presets"]
         self.preset_index = next((index for index, item in enumerate(presets) if item["id"] == preset_id), None)
-        self._open_device("strategies")
+        self._open_farm("strategies")
 
     def _load(self):
         try:
@@ -2934,7 +2972,7 @@ class EndgamePanel(tk.Frame):
             elif placement == "progression":
                 self.progression_topic = "entry"
             elif placement == "tablets":
-                self.guide_sections[("device",)] = "strategies"
+                self.guide_sections[("farm",)] = "strategies"
                 if self.preset_index is None:
                     self.preset_index = 0
                 preset = self.data["tablets"]["presets"][self.preset_index]
@@ -2950,7 +2988,7 @@ class EndgamePanel(tk.Frame):
             "progression": (("stage_index", self.data["progression"]["stages"], {}),),
             "crafting": (("slot_index", crafting["slots"], {"craft_view": "steps"}),
                          ("layer_index", crafting["special_layers"], {"craft_view": "layers"})),
-            "device": (("preset_index", tablets["presets"], {}),),
+            "farm": (("preset_index", tablets["presets"], {}),),
         }
         for field, rows, view in selectors.get(self.tab, ()):
             for index, row in enumerate(rows):
@@ -2961,10 +2999,10 @@ class EndgamePanel(tk.Frame):
                     for key, value in view.items():
                         setattr(self, key, value)
                     if field == "preset_index":
-                        self.guide_sections[("device",)] = "strategies"
+                        self.guide_sections[("farm",)] = "strategies"
                     self.page = 0
                     return
-        if self.tab == "device":
+        if self.tab == "farm":
             # A tablet base from the search: its affixes.
             from poe2_tablets import base_name, load_tablets
             bases = load_tablets()["bases"]
@@ -2972,7 +3010,7 @@ class EndgamePanel(tk.Frame):
                          None)
             if found:
                 self.device_explore = found
-                self.guide_sections[("device",)] = "explore"
+                self.guide_sections[("farm",)] = "explore"
 
     def render(self, *, scroll=0, top_index=None):
         if self.variant_resize_job is not None:
@@ -2983,6 +3021,8 @@ class EndgamePanel(tk.Frame):
             self.after_cancel(self.fit_job)
             self.fit_job = None
         self.layout_pending = self.layout_delay() if self.fit_height else 0
+        # A tab of an older Runbook (the Map Device, the Tablets) opens the Farm in its place.
+        self.tab = ATLAS_TAB_ALIASES.get(self.tab, self.tab)
         self._cover_content()
         if self.scroll_target_job is not None:
             self.after_cancel(self.scroll_target_job)
@@ -3048,7 +3088,7 @@ class EndgamePanel(tk.Frame):
                 "progression": self._progression, "crafting": self._crafting,
                 "affixes": lambda: self._crafting(affix_only=True),
                 "boss": self._boss, "quests": self._quests,
-                "device": self._device, "tree": self._atlas_tree,
+                "farm": self._farm, "tree": self._atlas_tree,
             }[self.tab]()
         if self.selectors.winfo_children():
             self.selectors.pack(before=self.text.master, fill="x")

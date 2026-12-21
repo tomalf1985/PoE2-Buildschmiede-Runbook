@@ -13,13 +13,13 @@ import zlib
 from threading import Event, Thread
 from types import SimpleNamespace
 
-from plattform import (CLIPBOARD_IMAGE_MAX_BYTES, CLIPBOARD_IMAGE_MAX_PIXELS, PNG_SIGNATURE, clipboard_image_files,
-                        clipboard_image_png, game_boss_header_region, game_panel_header_height, is_poe2_window,
-                        is_poe_executable, panel_bitmap)
+from plattform import (CLIPBOARD_IMAGE_MAX_BYTES, CLIPBOARD_IMAGE_MAX_PIXELS, PNG_SIGNATURE, FocusGate,
+                        clipboard_image_files, clipboard_image_png, game_boss_header_region, game_panel_header_height,
+                        is_poe2_window, is_poe_executable, panel_bitmap, topmost_toplevels)
 from .windows_panel_ocr import WindowsPanelOCR
 from .windows_shell import CommandEvents, TrayIcon, set_jump_list
 from poe2_hotkeys import HUD_HOTKEYS, timer_bindings  # noqa: F401  (re-exported for older imports)
-from poe2_hotkeys import (HIDEOUT_ACTION, HIDEOUT_COMMAND, ITEM_COPY_ACTIONS, ITEM_COPY_WAIT,
+from poe2_hotkeys import (HIDEOUT_ACTION, HIDEOUT_COMMAND, ITEM_COPY_ACTIONS, ITEM_COPY_RETRY_WAIT, ITEM_COPY_WAIT,
                          HideoutHotkey, HotkeyRegistrationError, HotkeyUpdates, KEYPAD_ENTER, PAD_KEY, PAD_KNOWN,
                          PAD_MASK, PAD_TRIGGERS, PRICE_CLOSE_ACTION, PRICE_CLOSE_KEY, PadPresses, SYMBOL_KEY,
                          pad_close_pressed)
@@ -37,6 +37,15 @@ WINDOW_PIXELS_LIMIT = 3840 * 2160  # largest window the HUD's OBS browser source
 BOOK_MAX_WIDTH = 1920  # widest game picture the Runeshape book is read from (capture_game_book)
 # Hotkey id of Escape while a price window is open; the ids of the player's own shortcuts stay below it.
 PRICE_CLOSE_IDENT = 0xBFFF
+# "Overlays nur über PoE2 und Runbook": the hotkey thread names the window in front (FocusGate, focus_front), the Tk
+# thread that owns the windows lays them every OVERLAY_ROUND_MS (_keep_overlays): z-order only, and synchronous, so
+# every round starts from the order Windows really has.
+OVERLAY_FLAGS = 0x0001 | 0x0002 | 0x0010  # NOSIZE | NOMOVE | NOACTIVATE
+OVERLAY_ROUND_MS = 50
+HWND_TOPMOST, HWND_NOTOPMOST = -1, -2
+GW_HWNDNEXT = 2
+# The desktop takes the keyboard but stays at the bottom: the Runbook's windows only leave the topmost band there.
+DESKTOP_CLASSES = frozenset({"Progman", "WorkerW"})
 
 
 def _bind(dll, name, result, *args):
@@ -178,6 +187,9 @@ class ControllerReader:
 
 class WindowsOverlay:
     color_key = True  # the HUD's TRANSPARENT colour is invisible and lets clicks through
+    # positioned_at reads the window's rectangle from Windows at once, and place() goes past Tk: OverlayLayout
+    # checks the HUD's real width with both (OverlayLayout.repair_narrow).
+    real_window_rect = True
     COLOR_KEY = 0x00010101
     LAYERED = 0x00080000
     APP_WINDOW = 0x00040000
@@ -202,6 +214,13 @@ class WindowsOverlay:
     # Runbook sent its second one, and how often that one copied the item. Both go to overlay_fehler.txt.
     copy_misses = 0
     copy_rescues = 0
+    # (overlays, keys): only over and in PoE2 and the Runbook, see set_focus_rules. Off until the HUD sets them.
+    focus_rules = (False, False)
+    # (PoE2 or the Runbook in front, the window in front) as the hotkey thread last saw it; 0: none, a switch under way.
+    focus_front = (True, 0)
+    _overlay_root = None  # the Tk root whose thread lays the windows, and its pending round
+    _overlay_job = None
+    _overlay_failed = False  # a failed round is logged once
 
     def __init__(self):
         user = c.WinDLL("user32", use_last_error=True)
@@ -254,6 +273,7 @@ class WindowsOverlay:
         self.module_handle = _bind(kernel, "GetModuleHandleW", w.HMODULE, w.LPCWSTR)
         self.window_enum_proc = c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
         self.enum_windows = _bind(user, "EnumWindows", w.BOOL, self.window_enum_proc, w.LPARAM)
+        self.top_window = _bind(user, "GetTopWindow", w.HWND, w.HWND)
         self.window_pid = _bind(user, "GetWindowThreadProcessId", w.DWORD, w.HWND, c.POINTER(w.DWORD))
         self.window_visible = _bind(user, "IsWindowVisible", w.BOOL, w.HWND)
         self.class_name = _bind(user, "GetClassNameW", c.c_int, w.HWND, w.LPWSTR, c.c_int)
@@ -650,6 +670,148 @@ class WindowsOverlay:
         finally:
             self.close_handle(handle)
 
+    # Only over and in PoE2 and the Runbook ---------------------------------------------------------------------------
+
+    def set_focus_rules(self, window, *, overlays, keys):
+        """The hotkey thread names the window in front within a round (FocusGate) and applies the keys rule itself.
+        The overlays rule runs in the Tk thread of window, the Tk root: every OVERLAY_ROUND_MS while it is on, and
+        once more when it goes off, so every window Tk keeps -topmost is back in the topmost band."""
+        was = self.focus_rules[0]
+        self.focus_rules = (bool(overlays), bool(keys))
+        if window is not None:
+            self._overlay_root = window
+        if overlays and self._overlay_job is None:
+            self._overlay_round()
+        elif not overlays and was:
+            self._stop_overlay_rounds()
+
+    def _overlay_round(self):
+        self._overlay_job = None
+        root = self._overlay_root
+        if not self.focus_rules[0] or root is None:
+            return
+        try:
+            if not root.winfo_exists():
+                return
+        except Exception:  # the Tk root is gone
+            return
+        try:
+            self._keep_overlays(root)
+        except Exception:
+            if not self._overlay_failed:
+                self._overlay_failed = True
+                logging.exception("Overlays nur über PoE2 und Runbook: Fenster nicht gelegt.")
+        self._overlay_job = root.after(OVERLAY_ROUND_MS, self._overlay_round)
+
+    def _stop_overlay_rounds(self):
+        root, job = self._overlay_root, self._overlay_job
+        self._overlay_job = None
+        if root is None:
+            return
+        try:
+            if job is not None:
+                root.after_cancel(job)
+            if root.winfo_exists():
+                self._keep_overlays(root, front=(True, 0))
+        except Exception:
+            logging.exception("Overlays nur über PoE2 und Runbook: Fenster nicht zurückgelegt.")
+
+    def _front_kind(self, hwnd):
+        """FocusGate's name for the window in front: "runbook", "game" (title and process of PoE2, as for /hideout) or
+        "other". A window title alone is not the game: a browser tab may carry it."""
+        pid = w.DWORD()
+        if not self.window_pid(hwnd, c.byref(pid)) or not pid.value:
+            return None
+        if pid.value == os.getpid():
+            return "runbook"
+        title = c.create_unicode_buffer(128)
+        if (self.window_title(hwnd, title, len(title)) and is_poe2_window(title.value)
+                and self._game_process(hwnd) is not False):
+            return "game"
+        return "other"
+
+    def _class_of(self, hwnd):
+        name = c.create_unicode_buffer(64)
+        return name.value if self.class_name(hwnd, name, len(name)) else ""
+
+    def _keep_overlays(self, root, front=None):
+        """One round of "Overlays nur über PoE2 und Runbook", in the Tk thread. Which windows belong in the topmost
+        band says Tk's own -topmost (topmost_toplevels), not what Windows shows right now.
+
+        PoE2 or the Runbook in front: when one of them is out of the band, all go back, lowest first, so they keep
+        their order. Another program in front: the ones above it lie directly below it, lowest first; that program
+        covers them like any other window, over PoE2 behind it they stay visible (a second monitor). In front of the
+        desktop or a topmost window (taskbar, Alt+Tab) they only leave the topmost band.
+
+        Fabi, 20.12.2026: after a click into another program the HUD stayed invisible but clickable. Read on his PC
+        with PoE2 in front: the HUD and its backdrop out of the band below the game, the HUD's own click window
+        (alpha 1/255, owned by the HUD) back in the band above it. Before, the hotkey thread laid the windows from
+        outside, posted to the Tk thread and judged from z-orders read meanwhile, and gave the band back only to the
+        windows it had noted there itself. Returns how many windows moved."""
+        active, front = self.focus_front if front is None else front
+        windows = [self.ancestor(ident, 2) or ident for ident in topmost_toplevels(root)]
+        if not windows:
+            return 0
+        topmost = [bool(self.get_style(hwnd, -20) & self.TOPMOST) for hwnd in windows]
+        if active:
+            if all(topmost):
+                return 0
+            moving, after = windows, HWND_TOPMOST
+        elif not front:
+            return 0  # a switch under way
+        elif self.get_style(front, -20) & self.TOPMOST or self._class_of(front) in DESKTOP_CLASSES:
+            moving, after = [hwnd for hwnd, up in zip(windows, topmost) if up], HWND_NOTOPMOST
+        else:
+            above = self._windows_above(front)
+            if above is None:
+                return 0  # the window in front is gone
+            moving, after = [hwnd for hwnd in windows if hwnd in above], front
+        for hwnd in moving:
+            self.window_pos(hwnd, after, 0, 0, 0, 0, OVERLAY_FLAGS)
+        return len(moving)
+
+    def _windows_above(self, front):
+        """Every window above front, walking down from the top of the z-order; None when front is not found."""
+        above, hwnd = set(), self.top_window(None)
+        for _ in range(4096):
+            if not hwnd:
+                return None
+            if hwnd == front:
+                return above
+            above.add(hwnd)
+            hwnd = self.get_window(hwnd, GW_HWNDNEXT)
+        return None
+
+    def _suspend_hotkeys(self, registered):
+        """Another program is in front: its keys reach it unchanged. `registered` stays as it is for the return."""
+        for ident in registered:
+            self.unregister(None, ident)
+
+    def _resume_hotkeys(self, registered, fallback, down, lost):
+        """PoE2 or the Runbook came forward: the same registrations again. A key another program took meanwhile is
+        read from the keyboard instead, as at the start, and tried again at the next return (lost)."""
+        retry, kept = sorted(lost), {}
+        for ident, (action, binding) in registered.items():
+            modifiers, key = binding
+            if self.register(None, ident, modifiers | 0x4000, key):  # MOD_NOREPEAT
+                kept[ident] = action, binding
+            else:
+                fallback[action] = binding
+                down[action] = True  # a key still held does not count
+                lost.add(action)
+                logging.warning("Hotkey %s belegt. Tastenzustand wird als Ersatz gelesen.", action)
+        for action in retry:
+            binding = fallback.get(action)
+            if binding is None or binding[1] >= PAD_KEY:
+                lost.discard(action)
+                continue
+            ident = next(value for value in range(0x100, PRICE_CLOSE_IDENT) if value not in kept)
+            if self.register(None, ident, binding[0] | 0x4000, binding[1]):
+                kept[ident] = action, binding
+                del fallback[action]
+                lost.discard(action)
+        return kept
+
     def _window_view(self, hwnd):
         rect, point = w.RECT(), w.POINT()
         if not self.client_rect(hwnd, c.byref(rect)) or not self.client_to_screen(hwnd, c.byref(point)):
@@ -745,9 +907,9 @@ class WindowsOverlay:
     def item_copy_busy(self):
         return self.item_copy_state
 
-    def _copy_game_item(self, target, registered):
+    def _copy_game_item(self, target, registered, slow=False):
         """Ctrl+C to the focused game, which copies the item under the mouse. Returns the clipboard's copy counter
-        from before, or None when the game was not in front."""
+        from before, or None when the game was not in front. slow: the keys held longer (_press_copy)."""
         if self.foreground_window() != target:
             return None
         before = self.clipboard_number()
@@ -757,7 +919,7 @@ class WindowsOverlay:
         try:
             if self.foreground_window() != target:
                 return None
-            self._press_copy()
+            self._press_copy(slow)
         finally:
             for ident in skipped:
                 self.register(None, ident, 0x4000 | 2, 0x43)  # MOD_NOREPEAT | MOD_CONTROL
@@ -773,13 +935,18 @@ class WindowsOverlay:
         logging.info("Item-Kopie: Mit dem zweiten Strg+C kopiert (%d von %d seit dem Start).",
                      self.copy_rescues, self.copy_misses)
 
-    def _press_copy(self):
+    def _press_copy(self, slow=False):
         """Ctrl+C as four key events with scan codes, a few milliseconds apart. In a single batch the game can
-        read Ctrl as already released when it handles the C, and then copies nothing."""
-        for key, flags in ((0x11, 0), (0x43, 0), (0x43, 2), (0x11, 2)):
+        read Ctrl as already released when it handles the C, and then copies nothing. slow, for the second try: each
+        key held .12 s and Ctrl still down .12 s after the C, as a player's own Ctrl+C; at a vendor the game missed
+        both quick tries (HotteMaxx, 20.12.2026)."""
+        keys = ((0x11, 0), (0x43, 0), (0x43, 2), (0x11, 2))
+        for index, (key, flags) in enumerate(keys):
             event = (InputEvent * 1)(InputEvent(1, InputEvent.Payload(key=KeyInput(key, self.map_key(key, 0), flags))))
             self.send_input(1, event, c.sizeof(InputEvent))
-            if flags == 0:
+            if slow and index < len(keys) - 1:
+                time.sleep(.12)
+            elif flags == 0:
                 time.sleep(.03)
 
     def capture_game_panel_headers(self, view):
@@ -1183,6 +1350,10 @@ class WindowsOverlay:
         pads, pad_presses = None, PadPresses()
         # Escape while a price window is open: "hotkey" registered, "polled" when another program holds it.
         close_key, close_down = None, True
+        # Only over and in PoE2 and the Runbook (set_focus_rules): keys_on says whether the registrations are with
+        # Windows right now. The windows themselves are laid by the Tk thread (_keep_overlays, from focus_front).
+        gate, keys_on = FocusGate(self._front_kind), True
+        lost = set()  # keys another program registered while the Runbook's were away, see _resume_hotkeys
 
         def notify(action, key):
             if action == HIDEOUT_ACTION:
@@ -1206,9 +1377,18 @@ class WindowsOverlay:
                     elif hook:
                         self.unhook_mouse(hook)
                         hook = None
+                overlays_rule, keys_rule = self.focus_rules
+                if overlays_rule or keys_rule:
+                    gate.update(self.foreground_window())
+                    self.focus_front = gate.active, gate.front
+                # Keys act only with PoE2 or the Runbook in front; elsewhere they belong to the program in front.
+                keys_live = gate.active or not keys_rule
                 requested, result = self.hotkey_updates.take()
                 wanted = self.extra_hotkeys if result is None else requested
                 if wanted != bindings:
+                    if not keys_on:
+                        # A change starts from the real registrations; the step below takes them back again.
+                        registered, keys_on = self._resume_hotkeys(registered, fallback, down, lost), True
                     try:
                         registered, wanted_fallback = self._install_hotkeys(
                             wanted, bindings, registered, fallback, strict=result is not None)
@@ -1223,6 +1403,13 @@ class WindowsOverlay:
                 if result is not None:
                     self.extra_hotkeys = wanted
                     result.set_result(None)
+                if keys_live != keys_on:
+                    if keys_live:
+                        registered = self._resume_hotkeys(registered, fallback, down, lost)
+                        self.busy_hotkeys = frozenset(action for action, (_, key) in fallback.items() if key < PAD_KEY)
+                    else:
+                        self._suspend_hotkeys(registered)
+                    keys_on = keys_live
                 pad_masks = {action: key & PAD_MASK for action, (_, key) in fallback.items() if key >= PAD_KEY}
                 closing = self.price_close_active
                 if pad_masks or closing:
@@ -1230,8 +1417,9 @@ class WindowsOverlay:
                     pads = pads or ControllerReader()
                     last_pad, self.pad_buttons = self.pad_buttons, pads.buttons() or 0
                     for action in pad_presses.update(pad_masks, self.pad_buttons):
-                        notify(action, fallback[action][1])
-                    if closing and pad_close_pressed(last_pad, self.pad_buttons, pad_masks):
+                        if keys_live:
+                            notify(action, fallback[action][1])
+                    if closing and keys_live and pad_close_pressed(last_pad, self.pad_buttons, pad_masks):
                         queue.put(PRICE_CLOSE_ACTION)
                 elif self.pad_buttons or pad_presses.masks:
                     # Without controller bindings the last read buttons would hold a keyboard item check back.
@@ -1240,13 +1428,14 @@ class WindowsOverlay:
                     if key >= PAD_KEY:
                         continue
                     held = bool(self.key_state(key) & 0x8000)
-                    if held and not down[ident] and self._modifiers() == mods:
+                    if held and not down[ident] and keys_live and self._modifiers() == mods:
                         notify(ident, key)
                     down[ident] = held
                 # Escape closes the price window in the game or another program, and the game does not see it. In
-                # the Runbook's own windows Tk takes Escape, so a field or a dropdown closes first.
+                # the Runbook's own windows Tk takes Escape, so a field or a dropdown closes first. With "Tasten nur
+                # in PoE2 und Runbook" only the game's Escape: another program keeps its own.
                 wanted_close = (closing and (0, PRICE_CLOSE_KEY) not in bindings.values()
-                                and not self._own_foreground())
+                                and (gate.game if keys_rule else not self._own_foreground()))
                 if wanted_close and close_key is None:
                     close_key = "hotkey" if self.register(None, PRICE_CLOSE_IDENT, 0x4000, PRICE_CLOSE_KEY) else "polled"
                     close_down = True  # an Escape held from before does not count
@@ -1284,13 +1473,14 @@ class WindowsOverlay:
                         if retried:
                             copy_check = None
                         else:
-                            # The game missed the copy, for example during a frame hitch: one more try, and the
-                            # guide waits as long again for it. Kept for 2.0 so copying works as reliably as
-                            # possible; Fabi counts in the log whether a hint "press again" can replace it in 2.1
-                            # (GGG: one action per key press, 19.12.2026).
-                            copy_check = target, before, time.monotonic() + .45, True
+                            # The game missed the copy, for example during a frame hitch: one more try, its keys
+                            # held longer, and the guide waits for it (ITEM_COPY_RETRY_WAIT). Kept for 2.0 so copying
+                            # works as reliably as possible; Fabi counts in the log whether a hint "press again" can
+                            # replace it (GGG: one action per key press, 19.12.2026). At a vendor with both
+                            # inventories open the game missed both quick tries (HotteMaxx, 20.12.2026).
                             self._copy_missed()
-                            self._copy_game_item(target, registered)
+                            self._copy_game_item(target, registered, slow=True)
+                            copy_check = target, before, time.monotonic() + ITEM_COPY_RETRY_WAIT, True
                 self.item_copy_state = item_copy.pending is not None or copy_check is not None
                 if hook:
                     # Wake on sent mouse events rather than delaying them by the polling interval.
@@ -1304,6 +1494,7 @@ class WindowsOverlay:
                 self.unregister(None, ident)
             if close_key == "hotkey":
                 self.unregister(None, PRICE_CLOSE_IDENT)
+            self.focus_front = (True, 0)  # without the thread the Tk thread's next round brings the windows back
 
     def _modifiers(self):
         flags = sum(mask for key, mask in ((0x12, 1), (0x11, 2), (0x10, 4)) if self.key_state(key) & 0x8000)

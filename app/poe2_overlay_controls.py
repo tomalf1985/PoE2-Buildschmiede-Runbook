@@ -1,5 +1,6 @@
 """Shared controls and the clickable areas of a guide that lets other mouse input through."""
 
+from functools import lru_cache
 import logging
 import math
 from queue import Empty, SimpleQueue
@@ -8,7 +9,9 @@ import threading
 import tkinter as tk
 from tkinter import font as tkfont, ttk
 
-from poe2_build_import_interface_controls import photo, surface_grid, switch_grid
+from plattform import (drops_title_bar, forget_title_bar, hide_title_bar, in_window_procedure, move_with_mouse,
+                       title_double_click)
+from poe2_build_import_interface_controls import bind_split, ground_of, photo, surface_grid, switch_grid  # noqa: F401
 from poe2_overlay_theme_art import mix_color
 from poe2_round_art import arrow_disc, as_font, corner, disc, draw_box, safe_inset, solid, split_pill
 
@@ -541,29 +544,41 @@ def set_command(widget, command):
         widget.deletecommand(old)
 
 
+def bind_own(widget, sequence, callback):
+    """bind(sequence, add="+") for the events of `widget` itself, not those of the widgets inside it; `callback()`
+    gets no event. A toplevel's binding runs for every widget inside it as well (Tk's bindtags), each time with an
+    event parsed in Python: the 23 key traces with the options window as owner made closing it take half a second
+    (VM, 20.12.2026). Here Tcl checks the widget, so Python runs once."""
+    command = widget._register(callback)
+    widget.tk.call("bind", widget._w, sequence, f'+if {{"%W" eq "{widget._w}"}} {{{command}}}')
+    return command
+
+
 def watch(owner, variable, callback):
     """trace_add that ends with `owner`. Tcl holds a trace callback, and whatever it reaches, until the trace is
     removed: one left on a variable keeps its whole page in memory (Dauertest 19.12.2026)."""
     trace = variable.trace_add("write", callback)
 
-    def release(event):
-        if event.widget is owner:
-            try:
-                variable.trace_remove("write", trace)
-            except tk.TclError:
-                pass
+    def release():
+        try:
+            variable.trace_remove("write", trace)
+        except tk.TclError:
+            pass
 
-    owner.bind("<Destroy>", release, add="+")
+    bind_own(owner, "<Destroy>", release)
     return trace
 
 
-# Tk pictures, variables and fonts that a worker thread's garbage collection let go of: the Tk thread deletes them.
+# Tk pictures, variables and fonts that a worker thread's garbage collection let go of, or one that started inside a
+# window procedure (plattform.in_window_procedure): the Tk thread deletes them.
 _FREED = SimpleQueue()
 _TK_THREAD = None
 
 
 def _in_tk_thread():
-    return _TK_THREAD is None or threading.get_ident() == _TK_THREAD
+    """Whether a finalizer may call Tcl here: in the Tk thread, and not inside the pop-ups' window procedure, which
+    Windows calls in the middle of Tcl (a Tcl call from there ended Python in the night suite of 21.12.2026)."""
+    return (_TK_THREAD is None or threading.get_ident() == _TK_THREAD) and not in_window_procedure()
 
 
 def _image_del(self, original=tk.Image.__del__):
@@ -597,6 +612,17 @@ def _font_del(self, original=tkfont.Font.__del__):
         self.delete_font = False
 
 
+def guard_tk_finalizers():
+    """Let Tkinter's finalizers call Tcl only in this thread, the Tk thread; in any other one they queue the call for
+    defer_tk_finalizers' drain. Without a root that drains them, as in tests whose threads may collect the closed
+    windows of earlier tests (the market's requests, 20.12.2026: each picture waited a second for the main loop and
+    failed, and every gc.collect meanwhile did nothing), the queued names wait for the next root that drains."""
+    global _TK_THREAD
+    if _TK_THREAD is None:
+        _TK_THREAD = threading.get_ident()
+        tk.Image.__del__, tk.Variable.__del__, tkfont.Font.__del__ = _image_del, _variable_del, _font_del
+
+
 def defer_tk_finalizers(root, interval=500):
     """Free Tk objects in the Tk thread, whichever thread the garbage collector runs in.
 
@@ -604,11 +630,7 @@ def defer_tk_finalizers(root, interval=500):
     collection in the hotkey thread, while the main thread waited for that thread in HotkeyUpdates.apply, hung both
     for good (reproduced in the VM, 20.12.2026). Here a finalizer outside the Tk thread only queues the name, and the
     Tk thread deletes it within `interval` ms."""
-    global _TK_THREAD
-    if _TK_THREAD is None:
-        _TK_THREAD = threading.get_ident()
-        tk.Image.__del__, tk.Variable.__del__, tkfont.Font.__del__ = _image_del, _variable_del, _font_del
-
+    guard_tk_finalizers()
     job = None
 
     def drain():
@@ -996,6 +1018,312 @@ class FlowRow(tk.Frame):
             self.after_cancel(self.pending)
             self.pending = None
         super().destroy()
+
+
+# The Runbook's brand on its pop-ups (Fabi, 20.12.2026): "Wir brauchen unser Branding noch oben in den Titeln aller
+# Pop-up-Fenster ... Damit das immer auch, wenn das auf Twitch gezeigt wird, zu sehen ist. Weil sonst fragen die Leute
+# immer, hey, was ist das für ein Tool?" The icon, "Buildschmiede Runbook", a sand dot and the function. The sand is the
+# website's accent (colour direction B, the theme's `primary`); the dot is the only sand in the line.
+BRAND_SAND = "#b9a482"
+# The sand dot between brand and function, in logical pixels: a drawn disc, round and full at every font size (Fabi,
+# 20.12.2026: "etwas fettere Schriftart"; the "•" of the font stayed thin beside the bold words).
+BRAND_DOT_SIZE = 9
+BRAND_ICON = "topics/runbook-brand.png"
+# The icon beside the brand, in logical pixels: as high as the brand and the quiet line under it together (Fabi,
+# 20.12.2026: "Icon entsprechend auch etwas größer noch").
+BRAND_ICON_SIZE = 38
+# The writing of the brand line, in points (Fabi, 20.12.2026: "etwas fettere Schriftart ... wirkt etwas flach und dünn").
+BRAND_POINTS = 13
+# A font's heaviest cut, where the system has it as a family of its own ("Segoe UI Black" on Windows, "Noto Sans
+# Black" on Linux); Tk itself only knows normal and bold.
+HEAVY_CUTS = (" Black", " Heavy", " ExtraBold", " Extra Bold", " UltraBold")
+_heavy_families = {}
+
+
+def brand_title(name, *details):
+    """The system's title of a Runbook pop-up: "Buildschmiede Runbook · Preis-Check" in the taskbar, Alt+Tab and OBS's
+    window capture, the brand first. The HUD's own windows (plattform GUIDE_WINDOWS: the Runbook finds them by their
+    title) and the speedrun timer (OBS's window capture finds it by its title) keep theirs."""
+    from poe2_overlay_version import APP_NAME
+
+    return " · ".join(str(part) for part in (APP_NAME, name, *details) if part)
+
+
+def brand_icon(master, size):
+    """The Runbook's icon (the book of the HUD's brand) as a picture `size` pixels square; None without its art."""
+    from poe2_build_art import build_icon
+
+    return build_icon(master, BRAND_ICON, size)
+
+
+def brand_sand(theme):
+    """The sand of the brand's dot in the theme: its main button's colour where it has one, else the website's."""
+    return getattr(theme, "primary", None) or BRAND_SAND
+
+
+def heavy_font(widget, family, size):
+    """`family` in its heaviest cut at `size` (points, or pixels when negative): the Black family where the system has
+    one ("Segoe UI Black"), else Tk's bold a point larger, as Tk itself knows only normal and bold."""
+    if family not in _heavy_families:
+        names = {name.lower(): name for name in tkfont.families(widget)}
+        _heavy_families[family] = next((names[(family + cut).lower()] for cut in HEAVY_CUTS
+                                        if (family + cut).lower() in names), None)
+    heavy = _heavy_families[family]
+    return (heavy, size) if heavy else (family, _grown(size, 1), "bold")
+
+
+def _grown(size, points):
+    """A font size (points, or pixels when negative) `points` points larger; smaller for negative `points`."""
+    return size + points if size > 0 else size - round(points * 4 / 3)
+
+
+def _font_parts(font):
+    """Family and size of a font given as a tuple or a tkinter Font."""
+    if isinstance(font, tkfont.Font):
+        return font.cget("family"), font.cget("size")
+    return font[0], font[1]
+
+
+class BrandTitle(tk.Frame):
+    """The brand line on top of a Runbook pop-up: the icon, "Buildschmiede Runbook", a sand dot and the function
+    ("Preis-Check", "Atlas-Planer"). It is what the stream shows: the OBS page reads each window's content, not the
+    system's title bar (StandaloneOverlay._stream_frame). Grey ground, no frame or ring, the writing white.
+
+    What a window adds (its league, an item's name) goes into `detail`, a quiet second line under the name that shows
+    once show_detail() is called; the icon then spans both lines. font: a callable (points, weight) giving the
+    window's own fonts, such as the HUD's ui_font. The brand stands in the font's heaviest cut, the function bold.
+    fit() keeps the line inside a narrow window: up to STEPS points smaller, else the function moves to a line of its
+    own under the brand and `detail` one further down (stacked=True puts it there from the start).
+    """
+
+    STEPS = 2
+
+    def __init__(self, parent, name, *, px=round, family="TkDefaultFont", heading_family=None, text="#f0ede7",
+                 sand=BRAND_SAND, points=BRAND_POINTS, icon=BRAND_ICON_SIZE, bg=None, font=None, stacked=False):
+        from poe2_overlay_version import APP_NAME
+
+        bg = bg or parent.cget("bg")
+        super().__init__(parent, bg=bg, bd=0, highlightthickness=0)
+        self.px = px
+        if font:
+            family, points = _font_parts(font(points, "bold"))
+            heading_family = None
+        self.family, self.heading_family, self.size = family, heading_family or family, points
+        self.image = brand_icon(self, px(icon)) if icon else None
+        self.mark = tk.Label(self, image=self.image or "", bg=bg, bd=0, padx=0, pady=0)
+        if self.image is not None:
+            self.mark.grid(row=0, column=0, rowspan=3, sticky="w", padx=(0, px(9)))
+        line = self.line = tk.Frame(self, bg=bg)
+        line.grid(row=0, column=1, sticky="w")
+        self.sand = sand
+        self.brand = tk.Label(line, text=APP_NAME, bg=bg, fg=text, bd=0, padx=0, pady=0)
+        self.dot = tk.Label(line, bg=bg, bd=0, padx=0, pady=0)
+        self.name = tk.Label(line, text=name, bg=bg, fg=text, bd=0, padx=0, pady=0)
+        self.brand.pack(side="left")
+        # The function on a line of its own when it does not fit beside the brand.
+        lower = self.lower = tk.Frame(self, bg=bg)
+        self.low_dot = tk.Label(lower, bg=bg, bd=0, padx=0, pady=0)
+        self.low_name = tk.Label(lower, text=name, bg=bg, fg=text, bd=0, padx=0, pady=0)
+        self.low_dot.pack(side="left", padx=(px(1), px(7)))
+        self.low_name.pack(side="left")
+        self.detail = tk.Frame(self, bg=bg)
+        self.columnconfigure(1, weight=1)
+        self.detail_shown, self.only_stacked = False, stacked
+        self.step = self.stacked = None
+        self._apply(0, stacked)
+
+    def _fonts(self, step):
+        size = _grown(self.size, -step)
+        return heavy_font(self, self.heading_family, size), (self.family, size, "bold")
+
+    def _dot_size(self, step):
+        return max(4, self.px(BRAND_DOT_SIZE - step))
+
+    def _apply(self, step, stacked):
+        if (step, stacked) == (self.step, self.stacked):
+            return
+        self.step, self.stacked = step, stacked
+        brand, name = self._fonts(step)
+        self.brand.configure(font=brand)
+        self.dot_image = disc(self, self._dot_size(step), self.sand)
+        for label in (self.dot, self.low_dot):
+            label.configure(image=self.dot_image)
+        for label in (self.name, self.low_name):
+            label.configure(font=name)
+        if stacked:
+            self.dot.pack_forget()
+            self.name.pack_forget()
+            self.lower.grid(row=1, column=1, sticky="w")
+        else:
+            self.lower.grid_remove()
+            self.dot.pack(side="left", padx=self.px(8))  # an image label leaves its own padx out
+            self.name.pack(side="left")
+        self._show_detail()
+
+    def _show_detail(self):
+        if self.detail_shown:
+            self.detail.grid(row=2 if self.stacked else 1, column=1, sticky="w", pady=(self.px(1), 0))
+        else:
+            self.detail.grid_remove()
+
+    def width(self, step, stacked):
+        """The pixels the line asks for at `step` points smaller, with the function beside or under the brand."""
+        from poe2_overlay_version import APP_NAME
+
+        brand, name = self._fonts(step)
+
+        def measure(font, text):
+            return int(self.tk.call("font", "measure", font, text))
+
+        icon = self.image.width() + self.px(9) if self.image is not None else 0
+        function = measure(name, self.name.cget("text"))
+        dot = self._dot_size(step)
+        if stacked:
+            return icon + max(measure(brand, APP_NAME), self.px(1) + dot + self.px(7) + function)
+        return icon + measure(brand, APP_NAME) + dot + 2 * self.px(8) + function
+
+    def fit(self, room):
+        """The largest writing whose line fits `room` pixels; the function under the brand only when none does."""
+        tries = [(step, stacked) for stacked in (False, True) if stacked or not self.only_stacked
+                 for step in range(self.STEPS + 1)]
+        self._apply(*next((each for each in tries if self.width(*each) <= room), tries[-1]))
+
+    def set_name(self, name):
+        for label in (self.name, self.low_name):
+            label.configure(text=name)
+
+    def show_detail(self, shown=True):
+        """The second line under the name, with what the window packed into `detail`."""
+        self.detail_shown = shown
+        self._show_detail()
+
+    def grips(self):
+        """The parts of the line a press on moves the window (title_close): all but what a window packed into
+        `detail`, such as the price check's league link."""
+        return (self, self.mark, self.line, self.brand, self.dot, self.name, self.lower, self.low_dot, self.low_name,
+                self.detail)
+
+
+def close_window(window):
+    """Closes `window` as the system's X does: through its WM_DELETE_WINDOW handler, destroy() without one."""
+    command = window.protocol("WM_DELETE_WINDOW")
+    if command:
+        window.tk.call(command)
+    else:
+        window.destroy()
+
+
+def _stroke_distance(x, y, start, end):
+    (ax, ay), (bx, by) = start, end
+    dx, dy = bx - ax, by - ay
+    t = max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)))
+    return math.hypot(x - ax - t * dx, y - ay - t * dy)
+
+
+@lru_cache(maxsize=None)
+def cross_cover(width, height, arm, half):
+    """How much of each pixel a cross covers: two strokes over `arm` pixels, `half` a pixel thick to each side of
+    their middle, centred in a width × height box."""
+    left, top = (width - arm) / 2, (height - arm) / 2
+    strokes = (((left, top), (left + arm, top + arm)), ((left + arm, top), (left, top + arm)))
+    samples = tuple((step + .5) / 4 for step in range(4))
+    return tuple(tuple(sum(min(_stroke_distance(x + dx, y + dy, *stroke) for stroke in strokes) <= half
+                           for dx in samples for dy in samples) / 16 for x in range(width)) for y in range(height))
+
+
+def _close_image(master, width, height, radius, fill, ink, ground):
+    """The X as a picture: a pill of `fill` on `ground` with the cross in `ink`; one per look in an interpreter."""
+    root = master._root()
+    images = root.__dict__.setdefault("_close_images", {})
+    key = (width, height, radius, fill, ink, ground)
+    if key not in images:
+        surface = surface_grid(width, height, radius, fill, fill, ground)
+        cover = cross_cover(width, height, max(6, round(height * .34)), max(.7, height * .045))
+        images[key] = photo(root, tuple(tuple(mix_color(color, ink, hit) if hit else color
+                                              for color, hit in zip(row, hits)) for row, hits in zip(surface, cover)))
+    return images[key]
+
+
+class CloseButton(tk.Label):
+    """The X at the right end of a brand line in place of the system's title bar (title_close): a pill like the
+    bar's buttons with a drawn cross, lit under the pointer, without frame or ring. A click closes the window as the
+    title bar's X did (close_window)."""
+
+    def __init__(self, parent, window, *, fill, lit, ink, height, radius):
+        ground = ground_of(parent)
+        super().__init__(parent, bg=ground, bd=0, padx=0, pady=0, highlightthickness=0, cursor="hand2", takefocus=0)
+        width, radius = round(height * 1.3), min(radius, height // 2)
+        self.images = tuple(_close_image(self, width, height, radius, color, ink, ground) for color in (fill, lit))
+        self.configure(image=self.images[0])
+        self.window = window
+        self.bind("<Enter>", lambda _event: self.configure(image=self.images[1]))
+        self.bind("<Leave>", lambda _event: self.configure(image=self.images[0]))
+        self.bind("<ButtonRelease-1>", self._released)
+
+    def _released(self, event):
+        if 0 <= event.x < self.winfo_width() and 0 <= event.y < self.winfo_height():
+            self.invoke()
+
+    def invoke(self):
+        close_window(self.window)
+
+
+# Bind tags of title_close, bound once per interpreter (bind_class per window would leave a Tcl command each time):
+# the toplevels without the system's title bar, and the parts of their brand lines that move them.
+TITLE_BAR_TAG = "BrandTitleBar"
+TITLE_GRIP_TAG = "BrandTitleGrip"
+
+
+def _title_tags(widget):
+    root = widget._root()
+    if root.__dict__.get("_brand_title_tags"):
+        return
+    root.__dict__["_brand_title_tags"] = True
+    # Mapped, and again for a frame window Tk makes anew (the Blueprint planner's full screen and back).
+    widget.bind_class(TITLE_BAR_TAG, "<Map>", lambda event: hide_title_bar(event.widget))
+    widget.bind_class(TITLE_BAR_TAG, "<Configure>", lambda event: hide_title_bar(event.widget))
+    widget.bind_class(TITLE_BAR_TAG, "<Destroy>", lambda event: forget_title_bar(event.widget))
+    widget.bind_class(TITLE_GRIP_TAG, "<ButtonPress-1>", lambda event: move_with_mouse(event.widget.winfo_toplevel()))
+    widget.bind_class(TITLE_GRIP_TAG, "<Double-ButtonPress-1>",
+                      lambda event: title_double_click(event.widget.winfo_toplevel()))
+
+
+def _tagged(widget, tag):
+    tags = widget.bindtags()
+    if tag not in tags:
+        widget.bindtags((tag, *tags))
+
+
+def title_close(window, bar, *grips, looks=None, tone=None, family=None, px=None, points=9, pady=3):
+    """The brand line as the window's title bar (Fabi, 20.12.2026: "Doppelt muss es nicht sein, aber dann das obere
+    weg und der Platz eingespart werden, sofern das mit dem X-Button nicht sich beißt.").
+
+    Where the system's title bar can go (plattform.drops_title_bar: Windows), it goes once the window shows; a press
+    on `bar` or on `grips` (a BrandTitle stands for its writing and icon, BrandTitle.grips) moves the window as the
+    title bar did; and the returned X closes it as the title bar's X: the caller puts it at the right end of `bar`,
+    before the bar's other buttons. The X is as high as the bar's buttons, their writing `points` bold with `pady`
+    above and below, in their colours: those of `looks` (PlanLooks) or `tone` (fill, ink, lit) with `family` and
+    `px`. Elsewhere None: the title bar stays, with its own X.
+    """
+    if not drops_title_bar():
+        return None
+    # The window procedure that takes the title bar away runs in the middle of Tcl: no finalizer may call Tcl there.
+    guard_tk_finalizers()
+    _title_tags(window)
+    for grip in (bar, *grips):
+        for part in grip.grips() if isinstance(grip, BrandTitle) else (grip,):
+            _tagged(part, TITLE_GRIP_TAG)
+    _tagged(window, TITLE_BAR_TAG)
+    if window.winfo_ismapped():
+        hide_title_bar(window)
+    height = int(bar.tk.call("font", "metrics", (looks.family if looks else family, points, "bold"), "-linespace"))
+    if looks is not None:
+        fill, _edge, ink, lit = looks.palette.tones["plain"]
+        # A PlanLooks button is never lower than its two rounded ends (PlanLooks.image: radius and a pixel each).
+        height = max(height + 2 * looks.px(pady), 2 * looks.radius + 2)
+    else:
+        (fill, ink, lit), height = tone, height + 2 * px(pady)
+    return CloseButton(bar, window, fill=fill, lit=lit, ink=ink, height=height, radius=height // 2)
 
 
 class AttributeGradientButton(ttk.Button):

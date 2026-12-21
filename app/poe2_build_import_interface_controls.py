@@ -13,6 +13,7 @@ import tkinter as tk
 import zlib
 from tkinter import ttk
 
+from plattform import hide_title_bar
 from poe2_overlay_theme_art import mix_color
 
 SAMPLES = tuple((step + .5) / 4 for step in range(4))
@@ -25,6 +26,25 @@ SEGMENTS = {None: ((1, 1, 1, 1), (1, 1, 1, 1)), "start": ((1, 0, 0, 1), (1, 1, 1
             "middle": ((0, 0, 0, 0), (0, 1, 0, 1)), "end": ((0, 1, 1, 0), (1, 1, 1, 1))}
 DANGER = "#c9524a"
 WARNING = "#d9a441"
+
+
+def bind_split(widget, sequence, own, inside=None):
+    """bind(sequence, add="+") that parses the event in Python only for `widget` itself: `own(event)` runs for the
+    widget's own events, `inside()` without an event for those of every widget inside it, without `inside` nothing.
+    A toplevel's binding runs for each widget inside it (Tk's bindtags), and tkinter parses every such event in Python
+    (19 fields, the widget looked up by name) only for the callback to see that it is not the window's: opening the
+    price check parsed some 1,000 of them, a market page with all rows several thousand (VM, 21.12.2026). Here Tcl
+    tells them apart. Like bind, a "break" from `own` ends the event. The returned command names are not funcids for
+    `unbind`: that would leave the line behind with a deleted command."""
+    full = widget._register(own, widget._substitute)
+    path = widget._w
+    script = f'+if {{"%W" eq "{path}"}} {{if {{"[{full} {widget._subst_format_str}]" == "break"}} break}}'
+    light = None
+    if inside is not None:
+        light = widget._register(inside)
+        script += f" else {{{light}}}"
+    widget.tk.call("bind", path, sequence, script)
+    return full, light
 
 
 def rgb(color):
@@ -307,6 +327,10 @@ class PlanLooks:
             window.update_idletasks()
             colors = self.palette
             self.native.style_dialog(window, palette=(colors.line, caption or colors.shell, colors.text))
+        if "BrandTitleBar" in window.bindtags():
+            # The brand line in place of the title bar (poe2_overlay_controls.title_close): off before the window
+            # first paints, not only once its Map event comes.
+            hide_title_bar(window)
 
     # Styles -------------------------------------------------------------------------------------------------
 
@@ -693,7 +717,7 @@ class SteadyLayout:
         self.window, self.content, self.native, self.delay = window, content, native, delay
         self.job, self.size = None, None
         content.place(x=0, y=0, relwidth=1, relheight=1)
-        window.bind("<Configure>", self.resized, add="+")
+        bind_split(window, "<Configure>", self.resized)
         if native is not None:
             try:
                 window.update_idletasks()

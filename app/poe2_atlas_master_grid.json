@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "note": "Raster der Atlas-Meister wie im Spiel: je Meister 4 Reihen zu 3 Wahlen, Reihen von oben, Spalten von links, und die Farbe, in der gewählte Wahlen leuchten. Von Hand gepflegt: Der Client nennt nur die Reihe einer Wahl (tools/import_atlas_masters.py), nicht die Spalte. Eine andere Reihenfolge hier eintragen; tests/test_farming_strategies.py prüft, dass jede Wahl genau einmal in ihrer Reihe steht.",
+ "source": {
+  "label": "Screenshot Fabi 20.12.2026",
+  "files": [
+   "Doku/Feedback-Fabi/2.2/atlasmeister-doryani.webp",
+   "Doku/Feedback-Fabi/2.2/atlasmeister-hilda.webp",
+   "Doku/Feedback-Fabi/2.2/atlasmeister-jado.webp"
+  ],
+  "check": "Die 72 Client-Icons (normal und aktiv, Spieldaten/1.0-atlasmeister-bilder) Feld für Feld mit den Screenshots abgeglichen. Doryani passt auch zu Steves 1.0-Bild (Doku/Feedback-Fabi/2.2/steve-cheatsheet-abyss-1.0.webp).",
+  "colors": "Leuchtfarbe: Median der hellen Pixel der aktiven Client-Icons"
+ },
+ "masters": {
+  "Doryani": {
+   "color": "#ef2a22",
+   "rows": [
+    ["DoryaniKeystone3", "DoryaniKeystone1", "DoryaniKeystone2"],
+    ["DoryaniKeystone5", "DoryaniKeystone4", "DoryaniKeystone6"],
+    ["DoryaniKeystone8", "DoryaniKeystone9", "DoryaniKeystone7"],
+    ["DoryaniKeystone12", "DoryaniKeystone10", "DoryaniKeystone11"]
+   ]
+  },
+  "Hilda": {
+   "color": "#3b86ee",
+   "rows": [
+    ["HildaKeystone1", "HildaKeystone2", "HildaKeystone3"],
+    ["HildaKeystone5", "HildaKeystone4", "HildaKeystone6"],
+    ["HildaKeystone9", "HildaKeystone7", "HildaKeystone8"],
+    ["HildaKeystone11", "HildaKeystone12", "HildaKeystone10"]
+   ]
+  },
+  "Jado": {
+   "color": "#ffa431",
+   "rows": [
+    ["JadoKeystone3", "JadoKeystone2", "JadoKeystone1"],
+    ["JadoKeystone5", "JadoKeystone6", "JadoKeystone4"],
+    ["JadoKeystone7", "JadoKeystone9", "JadoKeystone8"],
+    ["JadoKeystone12", "JadoKeystone10", "JadoKeystone11"]
+   ]
+  }
+ }
+}

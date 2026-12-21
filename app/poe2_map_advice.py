@@ -501,7 +501,9 @@ def judge(map_id, goal_key, language, *, strategy=None, content=None, tips=(), r
     wanted = GOAL_REPORTS.get(goal_key, ())
     league_wanted, league_against = LEAGUE_REPORTS.get(goal.tree, ()), LEAGUE_AGAINST.get(goal.tree, ())
     for tip in tips:
-        if tip.get("badge") == "verified" and not tip.get("regions") and tip.get("supply") in wanted:
+        # A tip with a topic of its own (Castaway: Gold) is not about its supply.
+        if (tip.get("badge") == "verified" and not tip.get("regions") and tip.get("supply") in wanted
+                and not tip.get("topic")):
             tag = (tip.get("tag") or {}).get(language) or (tip.get("tag") or {}).get("en") or tip["text"][language]
             reasons.append(Reason("plus", "tips", text("tip", language, tag=tag,
                                                         source=(tip.get("source") or {}).get("label", "")), weight=2))

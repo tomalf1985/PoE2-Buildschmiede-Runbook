@@ -27,7 +27,7 @@ from poe2_price_verdict import TOTAL_NAMES, well_picks
 from poe2_price_views import STATUS_TONES, VerdictView, _Fold
 from poe2_prose import prose_label
 from poe2_round_art import as_font, disc, fit_pill, pill_image
-from poe2_well_advice import advise, tip_text, unique_notes
+from poe2_well_advice import advise, unique_notes, well_tip
 from poe2_well_reader import check_key, fresh_reading, read_well, remember_well_item
 from poe2_well_of_souls import (NOTE, POOL_SECTIONS, RANGE, SHOWN, WellChoices, breach_possible, offer_lines,
                                 pool_section, taken_raw, tier_color, tier_summary, tier_table, veiled_sides, well_pool,
@@ -104,9 +104,8 @@ class WellView(VerdictView):
         self.side_choice = None
         super().__init__(*args, **options)
         # Hybrid: German sentences, the game's English names (Fabi, 19.12.2026: the well's words in hybrid too).
-        title = self.terms("Brunnen der Seelen", "Well of Souls", "Well of Souls")
-        self.window.title(title)
-        self.window_title.configure(text=title)
+        # The brand line names the helper as the game names the place (Fabi's "Desecration Helper").
+        self._set_function(self.terms("Brunnen der Seelen", "Well of Souls", "Well of Souls"))
 
     # ---- the item and its offers
 
@@ -751,11 +750,16 @@ class WellView(VerdictView):
 
     def _draw_advice(self):
         """The tip at the foot of the item's card, under a rule: "Beste Wahl" with the offer's letter and its
-        estimate in one line, the others and the reason in a sentence (Fabi's choice C, 18.12.2026)."""
+        estimate in one line (Fabi's choice C, 18.12.2026), the reason as a quiet chip beside the letter, at most one
+        short line below and the rest behind an i (Fabi's choice, variant 2, 20.12.2026: „Die Zeile hier ist immer
+        noch Mist. Wer soll das bitte verstehen?“)."""
         box = self.advice_box
+        self._hide_tip()
         self._clear(box)
-        head, text, worth, best = self._advice_parts() if self.picks else ("", "", "", False)
-        if not head or len(self.picks) == 1 and not text and self.estimate is None and not self.estimate_error:
+        head, chip, text, worth, best, tip = self._advice_parts() if self.picks else ("", "", "", "", False, None)
+        self.advice_tip = tip
+        if not head or (len(self.picks) == 1 and not text and not chip and not (tip and tip[1])
+                        and self.estimate is None and not self.estimate_error):
             # One offer without a reason: the lead already says what is missing.
             return
         px, colors = self.px, self.colors
@@ -769,6 +773,16 @@ class WellView(VerdictView):
                             padx=10, pady=3).pack(side="left", padx=(0, px(10)))
         self.advice_head = self._label(line, head, color=colors.text, points=self.VERDICT, bold=True)
         self.advice_head.pack(side="left")
+        self.advice_chip = None
+        if chip:
+            # Quiet: the neutral tint of the cards, not a colour of its own (Fabi, 20.12.2026: Chips statt Freitext).
+            self.advice_chip = self._well_chip(line, chip, mix_color(self.panel, colors.text, .1), colors.text,
+                                               bold=False, points=self.SMALL, padx=9, pady=3)
+            self.advice_chip.pack(side="left", padx=(px(10), 0))
+        self.advice_dot = None
+        if tip and tip[1]:
+            self.advice_dot = self._info_dot(line, tip)
+            self.advice_dot.pack(side="right", padx=(px(6), 0))
         known = worth.startswith("≈")
         self.advice_worth = prose_label(line, self.app, self.language, text=worth, bg=self.panel,
                                         fg=colors.text if known else colors.muted,
@@ -816,24 +830,26 @@ class WellView(VerdictView):
         self.estimate_button.pack(side="right")
 
     def _advice_parts(self):
-        """(bold line, sentence, worth, recommended) of the tip. Once searched the listings decide and the bold line
-        is the letter beside "Beste Wahl" with its estimate; before, the item's make-up and the tiers do
-        (poe2_well_advice), the sentence names its facts and that prices would check it, and an offer not clearly
-        ahead is only "Eher B" (Fabi, 19.12.2026: no reason without data behind it)."""
+        """(bold line, chip, line, worth, recommended, (tooltip title, text)) of the tip. Once searched the listings
+        decide: the bold line is the letter beside "Beste Wahl" with its estimate, the line names the others'.
+        Before, the item's make-up, the tiers and the rule of thumb of what counts on the class do
+        (poe2_well_advice.well_tip): the reason as a chip, one short line, the rest behind the i; an offer not
+        clearly ahead is only "Eher B" (Fabi, 19.12.2026: no reason without data behind it)."""
         picks = self._estimated_picks()
         advice = self._advice(picks)
         if advice.best is None:
-            return "", "", "", False
+            return "", "", "", "", False, None
         best = advice.best
         pick = picks[best]
         name = LETTERS[best]
         notes = {index: [raised] for index, other in enumerate(picks) if (raised := self._raised(other))}
-        extra = unique_notes(self.steps, self.well.side, self.well.outlook, [other.offer for other in picks],
-                             self.language) if len(picks) == SHOWN else ()
-        head, facts = tip_text(advice, picks, self.well.outlook, LETTERS, self.language, guessed=self.guessed,
-                               notes=notes, extra=extra)
+        unique = unique_notes(self.steps, self.well.side, self.well.outlook, [other.offer for other in picks],
+                              self.language) if len(picks) == SHOWN else ()
+        tip = well_tip(advice, picks, self.well.outlook, LETTERS, self.language, guessed=self.guessed, notes=notes,
+                       unique=unique)
+        behind = (tip.title, tip.body)
         if len(picks) == 1:
-            return self.text(f"{name} ist eingetragen", f"{name} is entered"), facts, "", False
+            return tip.head, tip.chip, tip.line, "", False, behind
         known = [index for index, other in enumerate(picks) if other.offer in self.estimates]
         if advice.by_listings and pick.estimate is not None:
             others = [self._other_worth(LETTERS[index], picks[index].estimate) for index in known if index != best]
@@ -842,13 +858,45 @@ class WellView(VerdictView):
             if pick.estimate.level == "unsure":
                 text += self.text(f" Für {name} gibt es aber nur wenige vergleichbare Angebote.",
                                   f" There are only a few comparable listings for {name}, though.")
-            _, own = tip_text(advice, picks, self.well.outlook, LETTERS, self.language, brief=True, notes=notes)
-            return name, (text + (f" {own}" if own else "")).strip(), f"≈ {self._range_text(pick.estimate)}", True
+            # The listings decided: no chip of the item's make-up beside the price, its facts behind the i.
+            title = self.text(f"Warum {name}?", f"Why {name}?")
+            lead = self.text(f"Die Schätzung nach vergleichbaren Angeboten nennt {name} am höchsten.",
+                             f"The estimate from comparable listings puts {name} highest.")
+            return name, "", text.strip(), f"≈ {self._range_text(pick.estimate)}", True, (title, f"{lead}\n\n"
+                                                                                            f"{tip.body}".strip())
+        line = tip.line
         if known:
-            facts = self.text("Für keine Option gibt es vergleichbare Angebote. ",
-                              "No option has comparable listings. ") + facts
+            line = self.text("Für keine Option gibt es vergleichbare Angebote.", "No option has comparable listings.")
         # A made-up item: its header already says how the prices come (Fabi's screenshot, 18.12.2026: twice).
-        return head, facts.strip(), self.text("vermutlich", "likely") if advice.clear else "", advice.clear
+        return (tip.head, tip.chip, line, self.text("vermutlich", "likely") if advice.clear else "", advice.clear,
+                behind)
+
+    def _info_dot(self, parent, tip):
+        """A small i as the item filter draws it: over it, or pressed, the tip's tooltip (VerdictView._show_tip)."""
+        px, colors = self.px, self.colors
+        size = px(18)
+        dot = tk.Canvas(parent, width=size, height=size, bg=parent.cget("bg"), highlightthickness=0, bd=0,
+                        cursor="question_arrow")
+        ring = dot.create_oval(1, 1, size - 2, size - 2, outline=colors.muted, width=max(1, px(1.2)))
+        mark = dot.create_text(size / 2, size / 2, text="i", fill=colors.muted, font=(self.family, 9, "bold"))
+
+        def light(on):
+            color = colors.text if on else colors.muted
+            dot.itemconfigure(ring, outline=color)
+            dot.itemconfigure(mark, fill=color)
+
+        def enter(_event):
+            light(True)
+            self._tip_later(dot, tip)
+
+        def leave(_event):
+            light(False)
+            self._hide_tip()
+
+        dot.bind("<Enter>", enter)
+        dot.bind("<Leave>", leave)
+        dot.bind("<Button-1>", lambda _event: self._show_tip(dot, tip))
+        return dot
 
     def _other_worth(self, letter, found):
         """"mit A etwa 20–25 Erhabene", "für C keine Angebote": what another offer brings, for the tip's sentence."""

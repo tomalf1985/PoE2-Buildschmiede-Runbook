@@ -334,10 +334,12 @@ HUD_SETTINGS = (
     "shown_vertical_search_bars", "hud_quick_visible", "hud_icon_labels", "campaign_focus_mode",
     "campaign_live_tracker", "campaign_book", "campaign_context_tips", "campaign_height_limit", "late_act_guides",
     "focus_detail_mode", "focus_detail_checklist", "legacy_detail_mode", "level_visible", "auto_boss",
-    "endgame_map_visibility", "boss_fight_visibility", "game_panel_modes", "hotkeys", "second_character", "map_tier",
-    "item_trade_league", "item_trade_season", "item_check_view", "item_check_empty_affixes",
+    "endgame_map_visibility", "boss_fight_visibility", "game_panel_modes", "hotkeys", "hotkeys_follow_game",
+    "overlays_follow_game", "second_character", "map_tier",
+    "item_trade_league", "item_trade_season", "item_check_view", "item_check_price_style", "item_check_empty_affixes",
     "item_check_more_filters", "item_check_key_default", "item_check_key_alt", "item_check_intro_seen",
-    "item_check_close_on_leave", "item_check_heights", "experience_unlock",
+    "item_check_close_on_leave", "item_check_heights", "item_check_exact_searches", "experience_unlock",
+    "runeshape_names",
 )
 WINDOW_SETTINGS = (
     "x", "y", "width", "height", "scale", "detailed_zoom_initialized", "second_monitor_x", "second_monitor_y",

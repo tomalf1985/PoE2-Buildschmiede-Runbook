@@ -22,6 +22,7 @@ from types import SimpleNamespace
 from poe2_build_art import build_icon
 from poe2_build_import_interface_controls import Pill
 from poe2_market import market_unit_art
+from poe2_overlay_controls import BrandTitle, brand_sand
 from poe2_overlay_theme_art import mix_color
 from poe2_price_summary import price_text
 from poe2_runeshape import changed_share
@@ -278,11 +279,13 @@ class StashValueWindow(_PriceWindow):
         self.draw()
 
     def amount(self, parent, divines, *, color=None, points=12, weight="bold", exalted_per_divine=None):
-        """A value with its unit's icon: Divine Orbs from one, Exalted Orbs below when their rate is known."""
+        """A value with its unit's icon: Divine Orbs from one, Exalted Orbs below when their rate is known; as the HUD
+        writes prices, Divine Orbs with one decimal, Exalted Orbs whole (Fabi, 20.12.2026)."""
         unit, value = "Divine Orb", divines
         if divines < 1 and exalted_per_divine:
             unit, value = "Exalted Orb", divines * exalted_per_divine
-        label = self.label(parent, price_text(value, self.app.language), color=color, points=points, weight=weight)
+        label = self.label(parent, price_text(value, self.app.language, unit), color=color, points=points,
+                           weight=weight)
         if art := build_icon(label, market_unit_art(unit), self.px(PRICE_ICON if points >= 14 else 22)):
             label.configure(image=art, compound="right", padx=self.px(3))
             label.image = art
@@ -329,10 +332,17 @@ class StashValueWindow(_PriceWindow):
         # Heading: the tab, its total, how many stacks it was read from.
         head = self.card(self.body, padx=14, pady=10)
         head.pack(fill="x", padx=px(8), pady=(px(8), px(4)))
+        # The brand on top, the cross beside it: the stream names the tool (Fabi, 20.12.2026). The window is narrow,
+        # so the function stands under "Buildschmiede Runbook".
+        brand = tk.Frame(head.body, bg=head.body.cget("bg"))
+        brand.pack(fill="x", pady=(0, px(8)))
+        self.close_mark(brand).pack(side="right")
+        name = {"de": "Truhenwert", "hybrid": "Stash-Wert"}.get(self.app.language, "Stash value")
+        BrandTitle(brand, name, px=px, family=self.family, text=colors.text, sand=brand_sand(self.theme), points=12,
+                   icon=36, stacked=True).pack(side="left")
         top = tk.Frame(head.body, bg=head.body.cget("bg"))
         top.pack(fill="x")
         self.label(top, reading.placement.tab.label(language), points=12, weight="bold").pack(side="left")
-        self.close_mark(top).pack(side="right")
         Pill(top, self.text("Neu lesen", "Read again"), self.scanner.rescan, looks=self.looks, tone="plain", size=10,
              padx=8, pady=1, ground=top.cget("bg")).pack(side="right", padx=(0, px(10)))
         total = tk.Frame(head.body, bg=head.body.cget("bg"))
@@ -340,8 +350,8 @@ class StashValueWindow(_PriceWindow):
         if worth.rows:
             self.amount(total, worth.total, color=BEST, points=18).pack(side="left")
             if rate and worth.total >= 1:
-                exalted = self.label(total, f"≈ {price_text(worth.total * rate, self.app.language)}", color=muted,
-                                     points=11)
+                exalted = self.label(total, f"≈ {price_text(worth.total * rate, self.app.language, 'Exalted Orb')}",
+                                     color=muted, points=11)
                 if art := build_icon(exalted, market_unit_art("Exalted Orb"), px(20)):
                     exalted.configure(image=art, compound="right", padx=px(3))
                     exalted.image = art

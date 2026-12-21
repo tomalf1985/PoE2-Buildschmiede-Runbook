@@ -53,6 +53,8 @@ GEAR_GROUPS = (("defence", ("Life", "Mana", "Armour", "Evasion", "Energy Shield"
                ("style", ("Attack", "Caster", "Minion", "Critical", "Speed")),
                ("more", ("Resistance", "Aura", "Ailment", "Curse")))
 TEXT = {
+    # The function in the brand line on top (Fabi, 20.12.2026); affinities are a game word, English in hybrid.
+    "brand": ("Affinitäten", "Affinities", "Affinities"),
     "tab_pick": ("Frei wählen", "Frei wählen", "Pick"),
     "tab_gear": ("Nach Ausrüstung", "Nach Ausrüstung", "By gear"),
     "tab_search": ("Suchen", "Suchen", "Search"),
@@ -364,12 +366,16 @@ class AffinityPopup(_Looks):
         px, colors = self.px, self.colors
         card = self.card(self.head, padx=12, pady=10)
         card.pack(fill="x")
-        row = tk.Frame(card.body, bg=card.body.cget("bg"))
-        row.pack(fill="x")
-        close = self.label(row, "✕", color=colors.muted, points=13, side="right", anchor="n")
+        # The brand on top, the cross beside it: the stream names the tool (Fabi, 20.12.2026).
+        top = tk.Frame(card.body, bg=card.body.cget("bg"))
+        top.pack(fill="x", pady=(0, px(10)))
+        close = self.label(top, "✕", color=colors.muted, points=13, side="right")
         close.configure(cursor="hand2")
         close.bind("<Button-1>", lambda _event: self.close())
         self.close_button = close
+        self.brand(top, self.t("brand"), points=12, icon=32, side="left")
+        row = tk.Frame(card.body, bg=card.body.cget("bg"))
+        row.pack(fill="x")
         art = item_art_ref(self.unique)
         image = disc_icon(self.window, px(52), art=art or None, glyph=None if art else "inventory",
                           color=colors.text)
@@ -839,10 +845,12 @@ class AffinityPopup(_Looks):
             return self.label(frame, "…", points=points, weight="bold", side="left")
         if state[0] == "ok":
             from poe2_market import market_unit_art
-            from poe2_price_summary import price_text
+            from poe2_price_summary import price_text, shown_quote
 
-            quote = state[2].priced_in() if state[2] is not None else None
-            text = price_text(quote.value, self.language) if quote else "…"
+            # As the HUD writes prices (Fabi, 20.12.2026): whole Exalted and Chaos Orbs, one decimal in any other,
+            # in the currency whose number lies within a tenth of the price.
+            quote = shown_quote(state[2]) if state[2] is not None else None
+            text = price_text(quote.value, self.language, quote.unit) if quote else "…"
             label = self.label(frame, text + " ", points=points, weight="bold", side="left")
             if quote and (art := build_icon(label, market_unit_art(quote.unit), px(icon))):
                 label.configure(image=art, compound="right")
@@ -926,7 +934,9 @@ class AffinityPopup(_Looks):
         except ValueError:
             logging.warning("Affinitäten: keine Trade-Liga.", exc_info=True)
             return
-        webbrowser.open(url)
+        from poe2_trade_site import trade_site_url
+
+        webbrowser.open(trade_site_url(url, self.app))
 
     # ---------------------------------------------------------------------------------------- window
 

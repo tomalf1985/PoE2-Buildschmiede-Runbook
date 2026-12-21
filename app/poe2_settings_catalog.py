@@ -281,16 +281,45 @@ OPTIONS = (
             "How the window the price check hotkey opens looks."),
        words="ansicht fenster preisfenster verdikt groß klein", prefs=("item_check_view",),
        old=("price", "Preis-Check-Ansicht")),
+    # Variant C or the old range, both in whole numbers to list for (Fabi, 20.12.2026).
+    _o("price_style", "handeln", "price", ("Verkaufspreis", "Selling price"), "segments",
+       tip=("Im Verdikt: „Schnell weg“ (grün) und „Mit Geduld“ (gelb) als zwei Kacheln nebeneinander oder als "
+            "Spanne von–bis. Beide in ganzen Zahlen, die sich so einstellen lassen.", "In Verdict: “Sells fast” "
+            "(green) and “With patience” (yellow) as two tiles side by side or as one range. Both in whole numbers "
+            "you can list for."),
+       words="verkaufspreis spanne von bis schnell weg geduld zwei preise kacheln runden ganze zahlen einstellen "
+             "verkaufen",
+       prefs=("item_check_price_style",)),
     _o("close_on_leave", "handeln", "price", ("Beim Klick daneben schließen", "Close when clicking outside"),
        "switch", tip=("Ein Klick neben das Fenster, etwa zurück ins Spiel, schließt es. Ohne diese Option "
                       "schließen Escape und ×.", "A click beside the window, for example back into the game, closes "
                       "it. Without this, Escape and × close it."),
        words="preisfenster offen bleibt schließt zu klick daneben", prefs=("item_check_close_on_leave",),
        old=("price", "Fenster")),
+    # Off unless switched on: players ran into GGG's trade lock, a third of the checks spent two searches (Fabi,
+    # 21.12.2026). poe2_item_actions.EXACT_SEARCHES_PREF.
+    _o("exact_searches", "handeln", "price",
+       ("Genauere Suchen (verbraucht das Trade-Limit schneller)", "More exact searches (uses up the trade limit faster)"),
+       "switch",
+       tip=("Zeigt die erste Seite keine Angebote in Exalted oder Divine, sucht der Preis-Check ein zweites Mal "
+            "nur nach diesen. Das findet günstige Angebote, die GGG weit hinten listet, kostet aber eine Suche mehr. "
+            "Ohne diese Option kostet jeder Preis-Check eine Suche.",
+            "When the first page shows no listings in Exalted or Divine, the price check searches a second time for "
+            "those only. That finds cheap listings GGG lists far back, but costs one more search. Without this "
+            "option every price check costs one search."),
+       words="genauer genauere suche suchen zweite exalted divine trade limit sperre gesperrt rate limit preis",
+       prefs=("item_check_exact_searches",)),
     _o("price_only", "handeln", "price", ("Nur Preis-Check (ohne HUD)", "Price check only (no HUD)"), "switch",
        tip=("Die Spielansicht bleibt verborgen, der Hotkey öffnet weiter den Preis-Check.",
             "The in-game view stays hidden; the hotkey still opens the price check."),
        words="ohne hud nur preis", prefs=("price_check_only",), old=("price", "Fenster")),
+    # Abena_White (Twitch, 20.12.2026): German client, English trade site. Automatic follows the game client's
+    # language (poe2_trade_site: the last copied item, else the game's config), not the Runbook's.
+    _o("trade_site", "handeln", "price", ("Handelsseite", "Trade site"), "segments",
+       tip=("Sprache der Handelsseite, die „Trade ↗“ öffnet. Automatisch nimmt die Sprache deines Spiels.",
+            "Language of the trade site “Trade ↗” opens. Automatic uses your game's language."),
+       words="handelsseite trade seite website pathofexile sprache deutsch englisch de www browser link handel",
+       prefs=("trade_site",)),
     # Streamen & Website -------------------------------------------------------------------------------------------
     _o("website", "streamen", "website",
        ("Lexikon und Builds von buildschmiede.de laden", "Load glossary and builds from buildschmiede.de"),
@@ -381,6 +410,16 @@ OPTIONS = (
             "Compact: pages open small, more via “Expand”. Expanded: at full height right away."),
        words="seiten höhe kompakt ausgeklappt", prefs=("vertical_page_height",),
        old=("hud", "Anordnung der Spielansicht"), when="vertical"),
+    # A player (20.12.2026): the price check stayed over YouTube and Twitch. Off by default since Fabi's test the
+    # same day (windows invisible but clickable after a click elsewhere). The Tk thread lays the windows since then
+    # (WindowsOverlay._keep_overlays); on by default again only after Fabi's own test.
+    _o("overlays_follow_game", "aussehen", "place",
+       ("Overlays nur über PoE2 und Runbook", "Overlays only over PoE2 and Runbook"), "switch",
+       tip=("Ist ein anderes Programm vorne, etwa der Browser, legt sich das Runbook nicht darüber. Aus: immer "
+            "obenauf wie bisher.", "When another program is in front, such as the browser, Runbook does not lie "
+            "over it. Off: always on top as before."),
+       words="overlay vordergrund oben obenauf immer browser youtube twitch video anderes programm verdeckt "
+             "topmost alt tab", prefs=("overlays_follow_game",), active="native"),
     _o("quick", "aussehen", "controls", ("Schnelleinstellungen anzeigen", "Show quick settings"), "switch",
        tip=("Zeigt im HUD eine kleine Leiste mit dem Zahnrad und den Knöpfen darunter.",
             "Shows a small bar in the HUD with the gear and the buttons below."),
@@ -465,7 +504,23 @@ OPTIONS = (
     _o("game_settings", "start", "game", ("Empfohlene Spieleinstellungen", "Recommended game settings"), "button",
        words="spiel einstellungen empfohlen grafik", old=("campaign", "Seitenkopf")),
     # Keys ---------------------------------------------------------------------------------------------------------
+    # Fabi (20.12.2026): a key such as H could not be typed elsewhere. On by default; off, the keys act everywhere.
+    _o("hotkeys_follow_game", "tasten", "keys",
+       ("Tasten nur in PoE2 und Runbook", "Keys only in PoE2 and Runbook"), "switch",
+       tip=("Ist ein anderes Programm vorne, bekommt es die Tasten unverändert, etwa zum Tippen. Aus: Die Tasten "
+            "wirken überall.", "When another program is in front, it gets the keys unchanged, for typing say. Off: "
+            "the keys act everywhere."),
+       words="taste hotkey global überall andere programme browser tippen schreiben buchstabe blockiert geschluckt "
+             "kürzel", prefs=("hotkeys_follow_game",), active="native"),
     *_key_options(),
+    # Under the Runbook key, which reads the book: the names in the book's column (Fabi, 20.12.2026: off by default,
+    # "falls man öfter Probleme halt bei sich hat"). It holds from the next book on.
+    _o("runeshape_names", "handeln", "runbook_key", ("Runenbuch: Namen anzeigen (breiter)",
+                                                     "Runeshape book: show names (wider)"), "switch",
+       tip=("Schreibt neben jeden Preis den Namen der Buchzeile. Hilft, wenn die Preise neben den Zeilen verrutschen. "
+            "Gilt ab dem nächsten Öffnen.", "Writes each book row's name beside its price. Helps when the prices slip "
+            "beside the rows. Applies from the next time it opens."),
+       words="runenbuch runeshape namen zeilen verrutscht breiter spalte preise buch", prefs=("runeshape_names",)),
     _o("game_keys", "tasten", "keys", ("PoE-2-Tastenbelegung", "PoE 2 key bindings"), "button",
        words="spiel tasten belegung poe2 tastatur", old=("hotkeys", "Seitenkopf")),
 )

@@ -18,6 +18,7 @@ from plattform import desktop_dir, place_window
 import poe2_problem_report as reports
 from poe2_build_import_interface_controls import PlanLooks, RoundCard
 from poe2_overlay_base import DANGER
+from poe2_overlay_controls import BrandTitle, brand_sand, brand_title, title_close
 from poe2_overlay_layout import TEXT_BOOST
 from poe2_overlay_theme_art import mix_color
 from poe2_round_art import check_box
@@ -157,7 +158,7 @@ class ProblemReportDialog:
 
         window = self.window = tk.Toplevel(self.parent, bg=colors.shell, padx=self.px(16), pady=self.px(14))
         window.withdraw()
-        window.title(f"{text('title', self.language)} · Buildschmiede Runbook")
+        window.title(brand_title(text("title", self.language)))
         window.resizable(False, False)
         try:
             if self.parent.winfo_viewable():
@@ -171,6 +172,7 @@ class ProblemReportDialog:
         self.looks = PlanLooks.of(window, colors, self.family, self.px(100) / 100, heading_family=self.heading_family,
                                   native=getattr(app, "native", None))
         self.style = ttk.Style(window)
+        self._build_head()
         self.content = tk.Frame(window, bg=colors.shell)
         self.content.pack(fill="both", expand=True)
         self._build_form()
@@ -247,12 +249,26 @@ class ProblemReportDialog:
 
     # The form ---------------------------------------------------------------------------------------------------
 
+    def _build_head(self):
+        """The brand line in place of the heading (Fabi, 20.12.2026): icon, "Buildschmiede Runbook", sand dot, name.
+        It stays over every view: on Windows it is the window's title bar, with its X (title_close)."""
+        colors, px = self.colors, self.px
+        head = self.head = tk.Frame(self.window, bg=colors.shell)
+        head.pack(fill="x")
+        self.brand = BrandTitle(head, self.t("title"), px=px, text=colors.text, sand=brand_sand(self.app.theme),
+                                points=15, font=lambda points, weight="normal": self.font(
+                                    points, weight, self.heading_family if weight == "bold" else None))
+        self.brand.pack(side="left")
+        self.close_mark = title_close(self.window, head, self.brand, looks=self.looks, points=10, pady=5)
+        room = px(460)  # as wide as the text under it at most
+        if self.close_mark is not None:
+            self.close_mark.pack(side="right", anchor="n")
+            room -= self.close_mark.winfo_reqwidth() + px(12)
+        self.brand.fit(room)
+
     def _build_form(self):
         colors, px = self.colors, self.px
         self._clear()
-        head = tk.Label(self.content, text=self.t("title"), bg=colors.shell, fg=colors.accent, anchor="w",
-                        font=self.font(17, "bold", self.heading_family))
-        head.pack(fill="x")
         intro = tk.Label(self.content, text=self.t("intro"), bg=colors.shell, fg=colors.muted, anchor="w",
                          justify="left", font=self.font(12), wraplength=px(460))
         intro.pack(fill="x", pady=(px(2), px(10)))
@@ -437,7 +453,7 @@ class ProblemReportDialog:
             self.preview_window.destroy()
         window = self.preview_window = tk.Toplevel(self.window, bg=colors.shell, padx=px(14), pady=px(12))
         window.withdraw()
-        window.title(f"{self.t('preview_title')} · Buildschmiede Runbook")
+        window.title(brand_title(self.t("preview_title")))
         window.transient(self.window)
         window.attributes("-topmost", bool(self.window.attributes("-topmost")))
         window.bind("<Escape>", lambda _event: window.destroy())

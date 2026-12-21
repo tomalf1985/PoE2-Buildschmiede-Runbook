@@ -56,7 +56,7 @@ TEXT = {
     "fits_none": ("Kein ★ für ein Atlas-Ziel", "Kein ★ für ein Atlas-Ziel", "No ★ for an Atlas goal"),
     "valuable": ("Wertvoll", "Wertvoll", "Valuable"),
     "normal": ("Normal", "Normal", "Normal"),
-    "from": ("ab ≈ {value} Ex", "ab ≈ {value} Ex", "from ≈ {value} ex"),
+    "from": ("ab ≈ {value}", "ab ≈ {value}", "from ≈ {value}"),
     # The price check's chip of a copied tablet (tablet_chip).
     "chip_good": ("Gute Tafel", "Gutes Tablet", "Good Tablet"),
     "chip_great": ("Sehr gute Tafel", "Sehr gutes Tablet", "Great Tablet"),
@@ -340,6 +340,40 @@ def base_value(base, data=None):
     entry = (data or load_tablets()).get("market", {}).get("base", {}).get(base, {})
     value = entry.get("median")
     return value if isinstance(value, (int, float)) else None
+
+
+def chaos_rate(data=None):
+    """Exalted Orbs per Chaos Orb when the market values were read (market → "chaos"), None while unknown."""
+    rate = (data or load_tablets()).get("market", {}).get("chaos")
+    return rate if isinstance(rate, (int, float)) and rate > 0 else None
+
+
+def amount(value):
+    """A price's number as the strip writes it: whole from 10 on, one decimal below."""
+    return f"{value:.0f}" if value >= 10 else f"{value:.1f}".rstrip("0").rstrip(".")
+
+
+def price_parts(value, data=None):
+    """(number, unit) of a tablet price given in Exalted Orbs, as players price (poe2_market.readable_unit): from
+    one Chaos Orb on in Chaos Orbs, below that in Exalted Orbs (Fabi, 21.12.2026: "die Ex bitte in Chaos umrechnen
+    Exalt ist zu inflationär inzwischen"; 19.12.2026: never "0,36 Chaos"). Without the rate in Exalted Orbs."""
+    rate = chaos_rate(data)
+    if rate and value >= rate:
+        return amount(value / rate), "Chaos"
+    return amount(value), "Ex"
+
+
+def price_label(value, data=None):
+    """"5.5 Chaos" or "5 Ex" (price_parts)."""
+    return " ".join(price_parts(value, data))
+
+
+def price_span(low, high, data=None):
+    """"17–35 Chaos", "5 Ex–2 Chaos", or one price where both read the same."""
+    (first, unit), (last, top) = price_parts(low, data), price_parts(high, data)
+    if (first, unit) == (last, top):
+        return f"{first} {unit}"
+    return f"{first}–{last} {top}" if unit == top else f"{first} {unit}–{last} {top}"
 
 
 SOUGHT = 2.0  # a modifier is sought after when its tablets cost at least this many times the plain base

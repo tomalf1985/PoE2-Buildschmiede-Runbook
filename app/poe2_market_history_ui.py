@@ -10,11 +10,11 @@ from poe2_build_art import build_icon
 from poe2_language import display_label
 from poe2_market import MARKET_TYPES, format_price, market_art, market_unit_art
 from poe2_market_history import (
-    HISTORY_RANGES, HOUR, ROW_HOURS, format_change, format_history_price, history_series, series_stats,
+    HISTORY_RANGES, HOUR, ROW_HOURS, format_change, history_series, series_stats,
     trend_direction,
 )
 from poe2_overlay_base import DANGER, MUTED, SUCCESS
-from poe2_overlay_controls import RoundBar
+from poe2_overlay_controls import BrandTitle, RoundBar, brand_sand, brand_title, title_close
 from poe2_overlay_theme_art import mix_color
 from poe2_round_art import pill_image
 
@@ -63,9 +63,9 @@ def draw_line(canvas, series, start, end, box, color, ground, *, width=1, dot=2,
     return points
 
 
-def render_row_trend(guide, row, item, series, ground, language, open_detail, *, size=(58, 22), side="right"):
+def render_row_trend(guide, row, item, series, ground, language, open_detail, *, unit, size=(58, 22), side="right"):
     """The 48-hour graph left of a row's price, or of `size` at `side` elsewhere (the price check's market price).
-    Returns (canvas, hover hint)."""
+    `unit` is the currency of `series`. Returns (canvas, hover hint)."""
     px = guide.layout.px
     width, height = px(size[0]), px(size[1])
     chart = tk.Canvas(row, width=width, height=height, bd=0, highlightthickness=0, bg=ground)
@@ -85,7 +85,7 @@ def render_row_trend(guide, row, item, series, ground, language, open_detail, *,
     chart.bind("<ButtonRelease-1>", lambda _event: open_detail())
     label = "Price history 48h" if english else "Preisverlauf 48h"
     action = "click for details" if english else "Klicken für Details"
-    return chart, f"{label}: {format_change(stats)} · {action}"
+    return chart, f"{label}: {format_change(stats, unit, language)} · {action}"
 
 
 class MarketHistoryWindow:
@@ -119,6 +119,17 @@ class MarketHistoryWindow:
         window.protocol("WM_DELETE_WINDOW", self.close)
         window.bind("<Destroy>", self._destroyed, add="+")
 
+        # The brand on top (Fabi, 20.12.2026): icon, "Buildschmiede Runbook", sand dot, "Preisverlauf".
+        top = tk.Frame(window, bg=theme.panel)
+        top.pack(fill="x", pady=(0, px(10)))
+        self.brand = BrandTitle(top, self.text("Preisverlauf", "Price history"), px=px, text=theme.text,
+                                sand=brand_sand(theme), font=guide.ui_font, points=12, icon=32)
+        self.brand.pack(side="left")
+        # Windows: the brand line is the title bar, its X at the right end in the look of the range pills.
+        self.close_mark = title_close(window, top, self.brand, family=self.brand.family, px=px, points=9, pady=5,
+                                      tone=(self.ground, theme.text, mix_color(self.ground, theme.text, .08)))
+        if self.close_mark is not None:
+            self.close_mark.pack(side="right", anchor="n")
         head = tk.Frame(window, bg=theme.panel)
         head.pack(fill="x")
         self.artwork = tk.Label(head, bg=theme.panel, bd=0)
@@ -203,7 +214,7 @@ class MarketHistoryWindow:
         english = self.english
         language = self.guide.display_language
         label = item.label(language)
-        self.window.title(f"{self.text('Preisverlauf', 'Price history')} · {label}")
+        self.window.title(brand_title(self.text("Preisverlauf", "Price history"), label))
         self.title.configure(text=label)
         self.artwork.image = build_icon(self.artwork, market_art(item), self.guide._icon_pixels(32))
         self.artwork.configure(image=self.artwork.image or "")
@@ -313,12 +324,16 @@ class MarketHistoryWindow:
         high = max(value for _, value in series)
         pad = (high - low) * .08 or abs(high) * .05 or 1
         low, high = max(0, low - pad), high + pad
+        said = None
         for step in range(4):
             value = high - (high - low) * step / 3
             y = top + (bottom - top) * step / 3
             chart.create_line(left, y, right, y, fill=grid, dash=(2, 3) if step not in (0, 3) else ())
-            chart.create_text(right + px(6), y, text=format_history_price(value), fill=muted, anchor="w",
-                              font=self.guide.ui_font(8), tags="axis")
+            # As the price list writes prices (Fabi, 20.12.2026): a line that reads like the one above stays bare.
+            if (text := self._price(value)) != said:
+                chart.create_text(right + px(6), y, text=text, fill=muted, anchor="w", font=self.guide.ui_font(8),
+                                  tags="axis")
+            said = text
         for share, anchor in ((0, "w"), (.5, "center"), (1, "e")):
             chart.create_text(left + (right - left) * share, bottom + px(13), text=self._times(start + (end - start) * share),
                               fill=muted, anchor=anchor, font=self.guide.ui_font(8), tags="axis")
@@ -327,6 +342,11 @@ class MarketHistoryWindow:
         self.points = draw_line(chart, series, start, end, box, color, self.ground,
                                 width=max(1.5, px(2)), dot=max(2, px(3)), low=low, high=high)
         self.line_color = color
+
+    def _price(self, value):
+        """A price of the history in its currency, as the price list writes it: whole Exalted and Chaos Orbs, one
+        decimal in any other, "<1" and "<0,1" below (Fabi, 20.12.2026: "0,569" had too many decimals)."""
+        return format_price(value, "en" if self.english else "de", self.unit)
 
     def _hover(self, event):
         chart, theme, px = self.chart, self.theme, self.px
@@ -342,7 +362,7 @@ class MarketHistoryWindow:
         chart.create_oval(x - radius, y - radius, x + radius, y + radius, outline=self.line_color,
                           fill=self.ground, width=max(1, px(2)), tags="hover")
         stamp = datetime.fromtimestamp(moment).strftime("%b %d %H:%M" if self.english else "%d.%m. %H:%M")
-        caption = chart.create_text(0, 0, text=f"{stamp}  ·  {format_history_price(value)}",
+        caption = chart.create_text(0, 0, text=f"{stamp}  ·  {self._price(value)}",
                                     fill=theme.text, anchor="nw", font=self.guide.ui_font(9, "bold"),
                                     tags=("hover", "hover_value"))
         x0, y0, x1, y1 = chart.bbox(caption)
@@ -364,11 +384,12 @@ class MarketHistoryWindow:
         values = {key: "—" for key in names}
         color = self.theme.text
         if stats is not None:
+            price = self._price
             values.update(
-                start=format_history_price(stats.first), last=format_history_price(stats.last),
-                change=format_change(stats),
-                low=f"{format_history_price(stats.low[1])} · {datetime.fromtimestamp(stats.low[0]).strftime(stamp)}",
-                high=f"{format_history_price(stats.high[1])} · {datetime.fromtimestamp(stats.high[0]).strftime(stamp)}",
+                start=price(stats.first), last=price(stats.last),
+                change=format_change(stats, self.unit, "en" if english else "de"),
+                low=f"{price(stats.low[1])} · {datetime.fromtimestamp(stats.low[0]).strftime(stamp)}",
+                high=f"{price(stats.high[1])} · {datetime.fromtimestamp(stats.high[0]).strftime(stamp)}",
             )
             color = trend_color(self.guide, trend_direction(stats))
         for key, (name, value) in self.facts.items():

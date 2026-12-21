@@ -20,7 +20,7 @@ from poe2_build_import_interface_rail import BuildImportPhaseRailMixin, tree_nod
 from poe2_build_import_interface_workspace import (OVERVIEW, PAGE_ROW, BuildImportWorkspaceMixin, chrome_family,
                                                    fitted_width, plan_palette, schmiedeplan_theme)
 from poe2_hud_icons import hud_icon
-from poe2_overlay_version import APP_NAME
+from poe2_overlay_controls import brand_title
 from poe2_tree_versions import planner_tree
 from poe2_website_content import BUILD_PLANNER_URL
 from plattform import frame_origin, place_window
@@ -60,7 +60,7 @@ class BuildImportInterfaceWindow(BuildImportWorkspaceMixin, BuildImportPhaseRail
         self.build = new_plan()
         self.checkpoint = deepcopy(self.build)
         self.window = tk.Toplevel(app.root)
-        self.window.title(f"{self.text('Blueprint-Planer', 'Blueprint planner')} · {APP_NAME}")
+        self.window.title(brand_title(self.text("Blueprint-Planer", "Blueprint planner")))
         work = None
         if getattr(app, "native", None):
             layout = app.current.layout

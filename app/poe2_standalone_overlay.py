@@ -45,8 +45,8 @@ from poe2_market import MarketStore
 from poe2_notes import ImageViewer, NoteContent, NoteImages, NotesStore
 from poe2_overlay_controls import (
     BackgroundMirror, ClickTargets, FlowRow, GuideAreaTitle, GuideNotesText, InputRegion, RoundBar, RoundedSurface,
-    ScrollArrows, WHEEL_EVENTS, arc_rect_points, children_in_view, defer_tk_finalizers, patch_badge, set_command,
-    split_patch,
+    ScrollArrows, WHEEL_EVENTS, arc_rect_points, bind_split, children_in_view, defer_tk_finalizers, patch_badge,
+    set_command, split_patch,
 )
 from poe2_overlay_layout import HUD_MIN_SIZE, HUD_SIZE, ICON_BOOST, OverlayLayout
 from poe2_overlay_lookup import (
@@ -72,13 +72,14 @@ from poe2_r18_features import (ITEM_COLORS, TERM_CATALOG, item_and_route_names, 
 from poe2_language import LANGUAGES, CATALOG, ui_text, boss_text, display_label, guide_edit, guide_edit_roles
 from poe2_r18_panel import show_checklist
 from poe2_hotkeys import (HIDEOUT_ACTION, HUD_HOTKEYS, ITEM_CHECK_ACTION, ITEM_CHECK_OLD_DEFAULT, ITEM_COPY_ACTION,
-                          ITEM_COPY_WAIT, BUBBLE_ACTION, PRICE_CLOSE_ACTION, RUNESHAPE_ACTION, SEARCH_FOCUS_ACTION,
-                          hotkey_binding, is_pad_binding, HotkeyRegistrationError, saved_hotkeys,
-                          shared_runbook_key, timer_bindings)
+                          ITEM_COPY_RETRY_WAIT, ITEM_COPY_WAIT, BUBBLE_ACTION, PRICE_CLOSE_ACTION, RUNESHAPE_ACTION,
+                          SEARCH_FOCUS_ACTION, copied_text, hotkey_binding, is_pad_binding, HotkeyRegistrationError,
+                          saved_hotkeys, shared_runbook_key, timer_bindings)
 from poe2_hotkeys import ITEM_FILTER_ACTION, ITEM_FILTER_COPY_ACTION
 from poe2_website_content import WebsiteContent, merge_builds
 from poe2_term_tooltip import TermTooltips
 from poe2_term_links import link_index, link_spans
+from poe2_trade_site import note_copied_item
 from plattform import (IS_WINDOWS, create_native_overlay, frame_offset, frame_origin, place_window,
                        register_bundled_fonts, send_command, set_app_id, window_origin)
 from poe2_files import replace_file
@@ -114,6 +115,21 @@ from poe2_overlay_base import (
 
 # The endgame tab's reddish fill, the one exception to the blue of chosen tabs (Fabi, 18.12.2026).
 ENDGAME_TAB_RED = "#744346"
+
+
+STARTED = time.time()  # when the Runbook's code was loaded, see code_changed_since_start
+
+
+def code_changed_since_start(folder=None, started=None):
+    """True when a module of the Runbook (app/, app/plattform/) is newer than the running process: an import
+    error then comes from new files beside old modules in memory, not from a fault in them."""
+    folder = Path(folder or Path(__file__).resolve().parent)
+    started = STARTED if started is None else started
+    try:
+        return any(path.stat().st_mtime > started for pattern in ("*.py", "plattform/*.py")
+                   for path in folder.glob(pattern))
+    except OSError:
+        return False
 
 
 class GuideWindow(CampaignViewMixin, HideoutViewMixin, LookupViewMixin, MarketViewMixin, WellEndgameMixin):
@@ -258,9 +274,12 @@ class GuideWindow(CampaignViewMixin, HideoutViewMixin, LookupViewMixin, MarketVi
         if app.native and welcome_sample is None and not self.desktop_mode:
             self._create_click_targets()
         self.background_shape = BackgroundMirror(self) if app.mirrored_background and not self.desktop_mode else None
-        self.window.bind("<Configure>", self._configured, add="+")
-        self.window.bind("<Map>", self._mapped, add="+")
-        self.window.bind("<Unmap>", self._schedule_targets, add="+")
+        # Configure, Map and Unmap of every widget inside the window move the click areas; only the window's own
+        # events need the event itself (bind_split, night run 21.12.2026).
+        bind_split(self.window, "<Configure>", self._configured, lambda: self._schedule_targets())
+        bind_split(self.window, "<Map>", self._mapped, lambda: self._schedule_targets())
+        unmapped = self._schedule_targets
+        bind_split(self.window, "<Unmap>", unmapped, lambda: unmapped())
         self.window.bind("<ButtonRelease-1>", self._finish_gesture, add="+")
         for event in WHEEL_EVENTS:
             self.window.bind(event, self.scroll_guide, add="+")
@@ -1422,7 +1441,7 @@ class GuideWindow(CampaignViewMixin, HideoutViewMixin, LookupViewMixin, MarketVi
     def _style_endgame(self):
         effects = self.welcome_sample.accents if self.welcome_sample else self.app.card_accents
         colors = {"progression": ATLAS_WAYSTONE_TONE, "quests": QUEST, "crafting": "#eaaf79", "affixes": OPTIONAL,
-                  "tablets": ATLAS_TABLET_TONE, "tree": ATLAS_TREE_TONE, "device": self.theme.accent,
+                  "tablets": ATLAS_TABLET_TONE, "tree": ATLAS_TREE_TONE, "farm": self.theme.accent,
                   "advanced": OPTIONAL, "boss": DANGER}
         self.endgame.palette["bg"] = self.hud_bg
         self.endgame.apply_theme(self.theme, surface=self.card_surface,
@@ -2216,6 +2235,11 @@ class GuideWindow(CampaignViewMixin, HideoutViewMixin, LookupViewMixin, MarketVi
                     self.app.settings.sync_hud_dimensions()
         elif self.desktop_mode and self.window.winfo_ismapped() and not self.notes_open:
             self._update_metrics(self.app.state, self.app.state.get("levelCheck", {}))
+        if (self.welcome_sample is None and not self.desktop_mode and not self.restoring_window
+                and not self.layout.gesture and self.window.winfo_ismapped()):
+            # Tk may have put the HUD back to its natural size; see OverlayLayout._repair_narrow. The welcome's
+            # preview HUD is placed by the welcome itself.
+            self.layout.repair_narrow()
 
     def _header_inset(self):
         decorated = self.theme.treatment.motif in {"precision", "temple", "terminal", "ledger"}
@@ -4949,11 +4973,22 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         self._follow_location()
         if self.native:
             self.native.configure_hotkeys(self._active_bindings(bindings))
+            self.apply_focus_rules()
             self.native.start_hotkeys(self.hotkeys)
         self.hotkey_job = self.root.after(35, self.poll_hotkeys)
         self.update_job = self.root.after(500, self.update)
         self.panel_job = self.root.after(PANEL_POLL_MS, self.poll_game_panels)
         self.stream_job = self.root.after(hud_stream.IDLE_MS, self._stream_hud)
+
+    def apply_focus_rules(self):
+        """The options "Overlays nur über PoE2 und Runbook" (off unless switched on: Fabi, 20.12.2026, the windows
+        stayed invisible but clickable after a click elsewhere) and "Tasten nur in PoE2 und Runbook" (on unless
+        switched off): with another program in front the Runbook's windows no longer lie above it and its keys reach
+        it unchanged (plattform.FocusGate)."""
+        apply = getattr(self.native, "set_focus_rules", None)
+        if apply is not None:
+            apply(self.root, overlays=self.prefs.get("overlays_follow_game") is True,
+                  keys=self.prefs.get("hotkeys_follow_game", True) is not False)
 
     @property
     def website_enabled(self):
@@ -5969,8 +6004,15 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
 
     def callback_error(self, kind, value, trace):
         logging.error("Fehler im Runbook", exc_info=(kind, value, trace))
-        if self.current:
-            self.current.flash("Fehler im Runbook · Details in Optionen.")
+        if not self.current:
+            return
+        if issubclass(kind, ImportError) and code_changed_since_start():
+            # Fabi's Runbook runs from the working copy: a window opened after new files came loads them against the
+            # modules still in memory (20.12.2026, the Atlas planner: "lässt sich nicht öffnen"). A restart heals it.
+            self.current.flash("Runbook updated · please restart it." if self.language == "en"
+                               else "Runbook wurde aktualisiert · bitte einmal neu starten.")
+            return
+        self.current.flash("Fehler im Runbook · Details in Optionen.")
 
     @property
     def api_base(self):
@@ -6096,8 +6138,14 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         if not enabled or status.get("status") in ("detected", "last_log_entry"):
             self.in_quiet_hub = enabled and hub in ("clearfell", "town", "hideout", "ziggurat")
         location = status.get("atlasLocation") or {}
+        was_in_map = self.in_endgame_map
         self.in_endgame_map = (status.get("status") in ("detected", "last_log_entry")
                                and not hub and location.get("kind") == "map")
+        if self.in_endgame_map != was_in_map:
+            # The Farm folds in a map and starts the ticks of a map again (EndgamePanel.farm_map_changed).
+            panel = getattr(self.current, "endgame", None)
+            if panel is not None and hasattr(panel, "farm_map_changed"):
+                panel.farm_map_changed(self.in_endgame_map)
         entry = location.get("entry") if self.in_endgame_map else None
         if entry != self.endgame_map_entry:
             self.ignored_collapse_triggers -= {"endgame_map"}
@@ -7069,10 +7117,10 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         if not self.closed:
             self.hotkey_job = self.root.after(35, self.poll_hotkeys)
 
-    def check_hovered_item(self, on_item=None, *, fresh_only=False):
-        """Let the game copy the item under the mouse and open it in "Item prüfen" (or hand it to on_item).
-        fresh_only: without a copy counter (X11) an unchanged clipboard counts as nothing copied, not as the same item
-        copied again."""
+    def check_hovered_item(self, on_item=None):
+        """Let the game copy the item under the mouse and open it in "Item prüfen" (or hand it to on_item, without an
+        item when the game copied none). Without a copy counter (X11) an unchanged clipboard counts as nothing
+        copied: the same item copied twice in a row looks just like a copy the game missed."""
         if self.item_copy_job is not None:
             # Pressed again while waiting: the new press starts over, its copy must not wait in vain.
             self.root.after_cancel(self.item_copy_job)
@@ -7083,7 +7131,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         sequence = self.native.clipboard_sequence()
         previous = self._clipboard_text()
         self.native.allow_item_copy()
-        self._await_copied_item(sequence, previous, time.monotonic() + 1, on_item, fresh_only)
+        self._await_copied_item(sequence, previous, time.monotonic() + 1, on_item)
 
     def _clipboard_text(self):
         try:
@@ -7091,27 +7139,27 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         except tk.TclError:
             return ""
 
-    def _await_copied_item(self, sequence, previous, deadline, on_item=None, fresh_only=False):
+    def _await_copied_item(self, sequence, previous, deadline, on_item=None):
         self.item_copy_job = None
-        copied = self._clipboard_text()
+        copied = copied_text(sequence, self.native.clipboard_sequence, self._clipboard_text, previous)
+        if copied is not None:
+            # The game wrote it in its own language: Trade links open on that language's site (poe2_trade_site).
+            note_copied_item(self, copied)
+            (on_item or self.current._open_market_item_check)(copied)
+            return
         now = time.monotonic()
         # Past the first second the wait goes on while the keys are still held or the copy is tried again.
         busy = getattr(self.native, "item_copy_busy", None)
-        waiting = now < deadline or (now < deadline + ITEM_COPY_WAIT and callable(busy) and busy() is True)
-        if sequence is not None:
-            fresh = self.native.clipboard_sequence() != sequence
+        if now < deadline or (now < deadline + ITEM_COPY_WAIT + ITEM_COPY_RETRY_WAIT
+                              and callable(busy) and busy() is True):
+            self.item_copy_job = self.root.after(40, lambda: self._await_copied_item(sequence, previous, deadline,
+                                                                                     on_item))
+        elif on_item is not None:
+            on_item()
         else:
-            # Without a counter the same item copied twice only shows once the wait is over.
-            fresh = copied != previous or not (waiting or fresh_only)
-        opened = on_item or self.current._open_market_item_check
-        if fresh and copied.strip():
-            opened(copied)
-        elif waiting:
-            self.item_copy_job = self.root.after(
-                40, lambda: self._await_copied_item(sequence, previous, deadline, on_item, fresh_only))
-        else:
-            # Nothing under the mouse: "Item prüfen" opens as before, ready for a pasted item.
-            opened()
+            # Nothing copied: "Item prüfen" waits empty and says so. The item still in the clipboard or in an open
+            # price window is the one before and does not show as this one (HotteMaxx, 20.12.2026).
+            self.current._open_market_item_check(missed=True)
 
     def item_filter_key(self, copied):
         """Itemfilter (poe2_item_filter_ui): in game the item under the mouse comes along and its pop-up opens,
@@ -7145,15 +7193,15 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         """The Runbook key in game: "Item prüfen" and "Runenbuch-Preise lesen" on one key. The item under the mouse
         is copied while the book, the Well of Souls or the stash tab is read; an item wins
         (poe2_runeshape_ui.RuneshapeReader.runbook_key). With the Runbook in front the key opens "Item prüfen".
-        Without a copy counter (X11) only a changed clipboard is an item: over the book the item copied last must not
-        open again in place of the overview."""
-        self._runeshape_reader().runbook_key(lambda on_item: self.check_hovered_item(on_item, fresh_only=True))
+        Only a new copy is an item: over the book the item copied last must not open again in place of the
+        overview."""
+        self._runeshape_reader().runbook_key(self.check_hovered_item)
 
     def track_price_window(self, window):
         """A price window opened: while one is open, Escape closes the newest, also with the game in front, and B
         does on a controller."""
         self.price_windows.append(window)
-        window.bind("<Destroy>", lambda event: self._price_window_gone(event, window), add="+")
+        bind_split(window, "<Destroy>", lambda event: self._price_window_gone(event, window))
         if self.native and hasattr(self.native, "set_price_close"):
             self.native.set_price_close(True)
 
@@ -7755,6 +7803,8 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         self.prefs.pop("campaign_context_tips", None)
         for key in ("hide_when_panels_open", "collapse_panels", "collapse_controller_menu"):
             self.prefs.pop(key, None)
+        for key in ("overlays_follow_game", "hotkeys_follow_game"):  # defaults again, see apply_focus_rules
+            self.prefs.pop(key, None)
         self.save_preferences(hotkeys=self.keys, language="hybrid", hidden_sections=[], checklist_enabled=True,
                               theme=DEFAULT_THEME, beginner_theme=DEFAULT_THEME, font_style=DEFAULT_FONT_STYLE,
                               red_green_aid=False,
@@ -7779,6 +7829,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
             self.current.set_click_mode(self.click_through)
         if self.native:
             self.native.configure_hotkeys(self._active_bindings(timer_bindings(self.keys)))
+            self.apply_focus_rules()
         guide, layout = self.current, self.current.layout
         layout.reset_top_bar_geometry()
         layout.reset_second_monitor_geometry()

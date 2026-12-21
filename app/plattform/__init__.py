@@ -16,6 +16,10 @@ input to the buttons through ``set_input_region``.
 object: KWin under Wayland frames X11 windows without reparenting them. A window with a title bar takes a
 position it writes back from ``window_origin`` and is placed through ``place_window``.
 
+``drops_title_bar``, ``hide_title_bar``, ``forget_title_bar``, ``move_with_mouse``, ``title_double_click`` and
+``in_window_procedure`` need no backend object either:
+the brand line of a pop-up in place of the system's title bar (Windows: ``plattform/windows_caption.py``).
+
 Further platform specific spots outside this package:
 - ``server._steam_paths`` / ``server.find_client_log``: Steam and Proton locations of Client.txt.
 - ``server.GuideServer``: socket reuse differs between Windows and other systems.
@@ -73,6 +77,12 @@ class NativeOverlay(Protocol):
     def set_wheel_target(self, owner, rect, exclude=None, *, hover_window=None) -> None: ...
     def start_hotkeys(self, queue) -> None: ...
     def configure_hotkeys(self, bindings, *, strict=False) -> None: ...
+    # The options "Overlays nur über PoE2 und Runbook" and "Tasten nur in PoE2 und Runbook": with PoE2 or a Runbook
+    # window in front everything works as before; with another program in front the Runbook's windows stop lying
+    # above it (overlays) and the hotkeys reach that program unchanged (keys). window: the Tk root, from the Tk thread;
+    # Windows lays the windows in that thread (WindowsOverlay._keep_overlays).
+    def set_focus_rules(self, window, *, overlays: bool, keys: bool) -> None: ...
+    focus_rules: tuple[bool, bool]  # (overlays, keys) as the backend applies them, (False, False) before the call
     controller_hotkeys: bool  # controller combinations (poe2_hotkeys.PAD_KEY) work as hotkeys; Windows: XInput
     def controller_buttons(self) -> int | None: ...  # held controller buttons for the options, None: no controller
     game_chat_hotkey: bool  # keys can be sent to the focused game (/hideout, item copy)
@@ -179,6 +189,71 @@ def is_poe2_window(title):
     title = title.strip().casefold()
     return title == "path of exile 2" or title.startswith(
         ("path of exile 2 - ", "path of exile 2 – ", "path of exile 2 [", "path of exile 2 ("))
+
+
+class FocusGate:
+    """Whether the Runbook is "in front": PoE2 or one of the Runbook's own windows has the keyboard.
+
+    Behind the options "Overlays nur über PoE2 und Runbook" and "Tasten nur in PoE2 und Runbook" (a player and Fabi,
+    20.12.2026: the price check lay over the browser, and a hotkey H took every H typed elsewhere). The backends' hotkey
+    threads hand it the window in front once a round. classify(window) names it "game", "runbook" or "other" (None: no
+    answer). No window in front (0 or None, as during a switch) keeps the last answer; with empty_rounds it counts as
+    another program once it lasts that many rounds (X11: with a Wayland program in front, some desktops leave
+    _NET_ACTIVE_WINDOW empty; KWin names a window of its own).
+    Until the first answer the Runbook counts as in front, as before the options.
+    """
+
+    RECHECK_ROUNDS = 25  # a window that counted as another program is looked at again (title set late)
+
+    def __init__(self, classify, *, empty_rounds=None):
+        self.classify = classify
+        self.empty_rounds = empty_rounds
+        self.front = None
+        self.kind = "runbook"
+        self.rounds = 0
+
+    @property
+    def active(self):
+        return self.kind != "other"
+
+    @property
+    def game(self):
+        return self.kind == "game"
+
+    def update(self, front):
+        """Note the window in front once a round. True when "in front" changed."""
+        front = front or 0
+        if front != self.front:
+            self.front, self.rounds = front, 0
+        else:
+            self.rounds += 1
+            if front and not (self.kind == "other" and self.rounds >= self.RECHECK_ROUNDS):
+                return False
+            if not front and self.rounds != self.empty_rounds:
+                return False
+        if front:
+            kind = self.classify(front)
+            self.rounds = 0
+        else:
+            kind = "other" if self.rounds == self.empty_rounds else None
+        if kind is None:
+            return False
+        was, self.kind = self.active, kind
+        return was != self.active
+
+
+# Every mapped toplevel with Tk's -topmost, lowest first (wm stackorder). Tk keeps -topmost as the Runbook set it, also
+# while a backend has the window out of the topmost band; Windows only knows the window's state right now.
+TOPMOST_TOPLEVELS = ("set found {}\n"
+                     "foreach window [wm stackorder .] {\n"
+                     "    if {[wm attributes $window -topmost]} {lappend found [winfo id $window]}\n"
+                     "}\n"
+                     "set found")
+
+
+def topmost_toplevels(root):
+    """The native ids (winfo id) of the Runbook's windows that belong above others, lowest first. Tk thread only."""
+    return [int(ident, 0) for ident in root.tk.splitlist(root.tk.eval(TOPMOST_TOPLEVELS))]
 
 
 def is_poe_executable(name):
@@ -348,6 +423,60 @@ def place_window(window, x, y, width=None, height=None) -> None:
     window.geometry(f"+{x}+{y}" if width is None else f"{width}x{height}+{x}+{y}")
     if frame_origin(window) is not None:
         window.update_idletasks()
+
+
+def drops_title_bar() -> bool:
+    """True where a Runbook pop-up's brand line takes the place of the system's title bar, X and moving included
+    (poe2_overlay_controls.title_close): Windows, see plattform.windows_caption.
+
+    Elsewhere the title bar stays. X11 window managers know no frame without a title bar: KWin and others take a
+    window's borders to resize it away together with its decoration (_MOTIF_WM_HINTS), so a pop-up could only be
+    resized through shortcuts any more.
+    """
+    return IS_WINDOWS
+
+
+def hide_title_bar(window) -> bool:
+    """Takes the system's title bar off a mapped toplevel; frame, borders, taskbar entry and title stay. The frame
+    keeps its place and gets shorter by the caption, the content moves up into its place and keeps its size. True
+    once it is off (also when it went before), False where it stays: see drops_title_bar."""
+    if not IS_WINDOWS:
+        return False
+    from plattform.windows_caption import hide_title_bar as hide
+    return hide(window)
+
+
+def forget_title_bar(window) -> None:
+    """The toplevel of hide_title_bar closes: its frame window gets its own window procedure back."""
+    if IS_WINDOWS:
+        from plattform.windows_caption import forget_title_bar as forget
+        forget(window)
+
+
+def move_with_mouse(window) -> bool:
+    """A press on a window's own title line (its brand line) moves it as a press on the title bar would: the system
+    takes the held mouse button, with Aero Snap and moving between monitors. False where it cannot."""
+    if not IS_WINDOWS:
+        return False
+    from plattform.windows_caption import move_window
+    return move_window(window)
+
+
+def title_double_click(window) -> bool:
+    """A double click on a window's own title line as on the title bar: maximize and back where the window allows
+    it. False where it cannot."""
+    if not IS_WINDOWS:
+        return False
+    from plattform.windows_caption import double_click_window
+    return double_click_window(window)
+
+
+def in_window_procedure() -> bool:
+    """True while Python runs inside the window procedure that hide_title_bar gave a frame window: Windows calls it
+    in the middle of Tcl, where no Python may call Tcl (poe2_overlay_controls.guard_tk_finalizers). False where no
+    title bar went."""
+    caption = sys.modules.get("plattform.windows_caption") if IS_WINDOWS else None
+    return caption is not None and caption.in_window_procedure()
 
 
 def create_native_overlay() -> NativeOverlay | None:

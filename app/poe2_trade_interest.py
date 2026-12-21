@@ -58,8 +58,9 @@ CLASSES = {
 }
 # Relics are bought for every rolled line, waystones and Barya for none: a waystone sells by tier and its properties
 # (Waystone Drop Chance), which the item check offers as filters of their own, a Barya by its kind. Tablets see
-# preselected().
-ALL_LINES = frozenset({"relic"})
+# preselected(). Jewels check every line as well (Fabi, 21.12.2026: players rely on the price, and a jewel sells by
+# all its lines together); a search without listings offers to leave out the weakest (VerdictView._draw_notice).
+ALL_LINES = frozenset({"relic", "jewel"})
 NO_LINES = frozenset({"waystone", "barya"})
 _DEFENCES = {"life": 3, "energy_shield": 3, "defence": 3, "resistance": 3, "attributes": 2, "mana": 1, "regen": 1,
              "rarity": 1, "ailment": 1, "thorns": 1}
@@ -208,26 +209,36 @@ def tier_quality(tier):
     return UNRANKED_QUALITY
 
 
+def every_line(category):
+    """True for an item class whose check searches every rolled line (ALL_LINES)."""
+    return CLASSES.get(category, "") in ALL_LINES
+
+
 def preselected(category, rows):
     """Filter ids to check first. rows: (filter id, English text, Trade group, section, tier) of the item.
 
     Base implicits, enchantments and runes stay unchecked: every item of the base or any socket can have them.
     The best modifier of each main theme goes first, so a second energy shield line does not crowd out life.
     At least one modifier is checked when the item has any explicit one worth something.
-    A tablet checks its uses left (implicit) and its lines from the atlas pool (TABLET_POOL_PATTERNS), with none of
-    them every rolled line; relics check every line, waystones none (ALL_LINES, NO_LINES).
+    A tablet checks its uses left (implicit), its TOP lines (key_modifier) and its lines from the atlas pool
+    (TABLET_POOL_PATTERNS), with none of them every rolled line; relics and jewels check every line (with a
+    corrupted implicit), waystones none (ALL_LINES, NO_LINES).
     """
     kind = CLASSES.get(category, "")
     rows = tuple(rows)
     if kind in NO_LINES:
         return frozenset()
     if kind in ALL_LINES:
-        return frozenset(ident for ident, _, group, _, _ in rows if group in EXPLICIT_GROUPS or group == "sanctum")
+        return frozenset(ident for ident, _, group, _, tier in rows
+                         if group in EXPLICIT_GROUPS or group == "sanctum" or group == "implicit" and tier == "corrupted")
     if kind == "tablet":
         rolled = {ident: english for ident, english, group, _, _ in rows if group in EXPLICIT_GROUPS}
         pooled = {ident for ident, english in rolled.items() if any(pattern.search(english or "")
                                                                       for pattern in _tablet_pool_patterns())}
-        return frozenset((pooled or set(rolled)) | {ident for ident, _, group, _, _ in rows if group == "implicit"})
+        # A line marked TOP is always checked, also outside the atlas pool (a player found TOP lines unchecked,
+        # 21.12.2026).
+        top = {ident for ident in rolled if ident in _sought_tablet_ids()}
+        return frozenset((top | pooled or set(rolled)) | {ident for ident, _, group, _, _ in rows if group == "implicit"})
     scored = []
     for ident, english, group, section, tier in rows:
         if not (group in EXPLICIT_GROUPS or group == "implicit" and tier == "corrupted"):

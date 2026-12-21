@@ -216,12 +216,17 @@ AUGMENT_SLOTS = {
     "martial weapon wand or staff": "Martial Weapon, Wand or Staff", "one hand mace": "One Hand Mace",
     "quarterstaff": "Quarterstaff", "sceptre": "Sceptre", "shield": "Shield", "spear": "Spear",
     "staff": "Staff", "talisman": "Talisman", "two hand mace": "Two Hand Mace", "wand": "Wand",
+    "dagger": "Dagger", "one hand sword": "One Hand Sword", "two hand sword": "Two Hand Sword",
+    # Any sword, a trap (the client's SoulCoreStats, Ancient Rune of Blades and of Mechanism; PoE2DB de "Schwert",
+    # "Falle").
+    "sword": "Sword", "trap": "Trap",
     # The game names no weapon class here, only "Weapon" (Jiquani's soul cores).
     "any weapon": "Weapon",
 }
 AUGMENT_SLOTS_DE = {
     "Martial Weapon": "Kampfwaffe", "Armour": "Rüstung", "Caster Weapon": "Zauberwaffe",
     "Martial Weapon, Wand or Staff": "Kampfwaffe, Zauberstab oder Stab", "Quarterstaff": "Kampfstab", "Weapon": "Waffe",
+    "Sword": "Schwert", "Trap": "Falle",
 }
 REFERENCE_CURRENCY = (
     "Dieser Gegenstand ist in den Referenzdaten erfasst. Seine Verfügbarkeit im aktuellen Spiel ist offen.",

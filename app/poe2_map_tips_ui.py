@@ -323,8 +323,9 @@ def tip_heading(tip, language):
     english = language == "en"
     if tip["supply"] == "items":
         return "Tip: special drops" if english else "Tipp: besondere Drops"
-    if tip["supply"] in SUPPLY_LABELS:
-        named = label(SUPPLY_LABELS[tip["supply"]], language)
+    if tip.get("topic") or tip["supply"] in SUPPLY_LABELS:
+        # A tip's own topic where the supply's name would mislead (Castaway: "Gold knapp?").
+        named = tip["topic"][language] if tip.get("topic") else label(SUPPLY_LABELS[tip["supply"]], language)
         return f"Tip: {named} running low?" if english else f"Tipp: {named} knapp?"
     named = label(REPORT_LABELS[tip["supply"]], language)
     return f"Tip: {named}" if english else f"Tipp: {named}"

@@ -23,16 +23,17 @@ from urllib.parse import quote, urlencode
 
 from poe2_affix_catalog import AffixFilters, profile_keys
 from poe2_affinities import affinity_of_line, is_affinity_stat
-from poe2_build_items import (NUMBERS, RANGE, RARITY_HEADER, RUNE_LINE, SECTIONS, SOCKET_LINE,
+from poe2_build_items import (BASE_DECORATIONS, NUMBERS, RANGE, RARITY_HEADER, RUNE_LINE, SECTIONS, SOCKET_LINE,
                               _gear_data, _items, _parsed_source, _socketed_lines, canonical_base, game_base, imported_runes,
                               item_card)
 from poe2_item_craft import english_imported_stats
 from poe2_lexicon import catalogue, german_stat_translations
 from poe2_overlay_version import BUILD_LABEL
 from poe2_trade_interest import key_modifier, preselected
+from poe2_trade_site import TRADE_HOST
 
 
-TRADE_HOST = "www.pathofexile.com"
+# Links are built on www; the browser opens them on the site in the client's language (poe2_trade_site).
 TRADE_SITE = f"https://{TRADE_HOST}/trade2/search/poe2"
 TRADE_LEAGUE_PATH = "/api/trade2/data/leagues"
 TRADE_SEARCH_PATH = "/api/trade2/search/poe2"
@@ -67,6 +68,10 @@ MAX_OFFER_IDS = 100
 RANKED_EXTRA = "exalted_divine"
 RANKED_CURRENCIES = ("Exalted Orb", "Divine Orb")
 RANKED_WHOLE = 2 * OFFER_PAGE_SIZE
+# The second search runs only with "Genauere Suchen" in the options (EXACT_SEARCHES_PREF). Players hit GGG's trade
+# lock: a third of all checks spent two searches (Fabi, 21.12.2026). Without it a check reads its second page
+# instead, one fetch.
+EXACT_SEARCHES_PREF = "item_check_exact_searches"
 # Search IDs are base64 text since 1.0 (H4sI…), listing IDs 64 hex digits.
 TRADE_SEARCH_ID = re.compile(r"[A-Za-z0-9+/=_-]{1,2048}")
 TRADE_LISTED = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z")
@@ -117,6 +122,10 @@ NUMERIC = re.compile(r"[+-]?\d+(?:\.\d+)?")
 LOCAL_NUMBER = re.compile(r"[+-]?\d+(?:[.,]\d+)?")
 DECIMAL_COMMA = re.compile(r"\d,\d")
 ADVANCED_ROLL = re.compile(r"(?<=\d)" + RANGE.pattern)
+# A modifier raised by catalyst quality may carry the game's "(augmented)", as a property does: the value it shows is
+# the raised one, the one GGG's listings show as well (night runs of 19./20.12.2026: "Quality (Fire Modifiers)" rings
+# with their implicit above its range); the mark itself is no part of the stat (Fabi, 20.12.2026: catalysts).
+AUGMENTED_MARK = re.compile(r"\s*\(augmented\)\s*$", re.I)
 TRADE_CATEGORY = {
     "Amulet": "accessory.amulet", "Belt": "accessory.belt", "Ring": "accessory.ring",
     "Body Armour": "armour.chest", "Helmet": "armour.helmet", "Gloves": "armour.gloves",
@@ -143,6 +152,13 @@ BASE_LEVEL_CLASSES = ("armour.", "weapon.", "accessory.")
 # Classes whose base sets what a normal or magic item can become: gear, jewels, flasks and charms. A relic sells by
 # its Sanctum stats whatever its shape.
 BASE_FIRST_CLASSES = (*BASE_LEVEL_CLASSES, "jewel", "flask.")
+# Magic and rare armour and weapons search every base of their archetype first (Fabi, 20.12.2026: Dom's gloves with +2
+# to melee skills and Energy Shield found few listings among their own base; "wenn die Werte gut sind, ist es ja egal,
+# was die Base am Ende ist"): armour by its attribute type (all Intelligence gloves), a weapon by its class (all
+# quarterstaves). The value that tells the bases apart stays in the search: the defence total, the weapon's DPS. Normal
+# items have no values and sell by their base (Fabi, 17.12.2026); jewellery, jewels and flasks keep their base, too: it
+# gives their implicit or effect. Caster weapons have no DPS and grant their base's skill: they keep theirs as well.
+ARCHETYPE_CLASSES = ("armour.", "weapon.")
 MARKET_CLASS_NAMES = {
     "accessory.amulet": ("Amulette", "amulets"), "accessory.belt": ("Gürtel", "belts"),
     "accessory.ring": ("Ringe", "rings"), "armour.chest": ("Körperrüstungen", "body armours"),
@@ -647,7 +663,8 @@ GEM_LEVEL = re.compile(r"^(?:Level|Stufe): (\d+)\s*$", re.M)
 
 def market_price_lookup(item, raw):
     """What the market prices may know a copied item by: (English name, gem level or None, stack size). None for
-    equipment, waystones, tablets and uniques, which the Trade search prices by their own lines."""
+    equipment, waystones, tablets and uniques, which the Trade search prices by their own lines; a unique's market
+    price goes by market_unique_key."""
     if item is None or item.category or item.unique:
         return None
     raw = raw or ""
@@ -871,21 +888,28 @@ def minimum_roll(value, percentage):
     return int(minimum) if precision == 1 else float(minimum)
 
 
-def trade_url(item, league, selected, percentage=80, *, exact_base=True):
-    """Build the percent-encoded search URL used by the official website."""
+def trade_url(item, league, selected, percentage=80, *, exact_base=None):
+    """Build the percent-encoded search URL used by the official website. `exact_base` None searches the bases the
+    price check starts on (market_trade_bases), True the item's own base, False every base of its archetype."""
     league = trade_league_name(league)
     if not league:
         raise ValueError("invalid_league")
     if not 0 <= percentage <= 100:
         raise ValueError("invalid_percentage")
     query = {"status": {"option": "securable"}, "stats": [{"type": "and", "filters": []}], "filters": {}}
-    if exact_base or not item.category or item.unique:
-        query["type"] = market_trade_type(item.base)
+    if exact_base is None:
+        choice = market_trade_bases(item, "en")[0][0]
+    else:
+        # Without an archetype (endgame items), the whole class.
+        choice = _market_base_name(item.base) if exact_base else market_archetype(item) or ""
+    if not item.category or item.unique or choice and not choice.startswith(ATTRIBUTE_BASES):
+        query["type"] = market_trade_type(_market_base_name(choice or item.base))
     else:
         query["filters"]["type_filters"] = {"filters": {"category": {"option": item.category}}}
     if item.unique:
-        query["name"] = item.unique
-    equipment = {}
+        query["name"] = market_trade_name(item.unique)
+    # Every base of one attribute type: at least 1 of its defences, none of the others.
+    equipment = market_attribute_defences(choice)
     for row in item.filters:
         if row.id not in selected:
             continue
@@ -914,10 +938,23 @@ def _market_base_name(name):
     return name
 
 
+def market_own_base(item):
+    """The key of the item's own base among the choices of market_trade_bases."""
+    return _market_base_name(item.base)
+
+
 def market_trade_type(base):
     """The name GGG's Trade knows a base by. The catalogue keys some bases by their 0.5 name and keeps the 1.0 name
     in name10 (Regalia Longsword → Twilight Longsword); Trade only finds listings under the 1.0 name."""
     return _gear_data()["bases"].get(base, {}).get("name10") or base
+
+
+def market_trade_name(unique):
+    """The name GGG's Trade knows a unique by. The catalogue keys a unique renamed in 1.0 by its 0.5 name and keeps
+    the 1.0 name in name10 (Infernoclasp -> Molten Tenet, Horns of Bynden -> Horns of Brynden); Trade only finds
+    listings under the 1.0 name (20.12.2026)."""
+    return ((_items().get(unique) or {}).get("name10") or (_gear_data()["uniques"].get(unique) or {}).get("name10")
+            or unique)
 
 
 # Armour bases by attribute: their defences follow it, Armour Strength, Evasion Dexterity, Energy Shield Intelligence.
@@ -962,9 +999,43 @@ def _attribute_choices(bases, everything, language):
     return tuple(choices)
 
 
+@lru_cache(maxsize=64)
+def _class_defence_kinds(category):
+    """The kinds of defence of an armour class's released bases, ("ev",) or ("ar", "es"); bases of all three aside."""
+    return frozenset(kind for base, record in _gear_data()["bases"].items()
+                     if record.get("release") != "unreleased" and _trade_category(base) == category
+                     and 0 < len(kind := _base_defences(base)) < 3)
+
+
+def market_archetype(item):
+    """The base choice of market_trade_bases that holds every base of the item's archetype: "attributes:int" for
+    Energy Shield gloves, "attributes:str+int" for Armour/Energy Shield ones, "" (the whole class) for weapons,
+    jewellery, jewels, flasks, quivers, foci and bases of all three defences. None for uniques and endgame items."""
+    if item.unique or item.rarity in ("unique", "relic") or not item.category.startswith(BASE_FIRST_CLASSES):
+        return None
+    kind = _base_defences(_market_base_name(item.base))
+    kinds = _class_defence_kinds(item.category) if item.category.startswith("armour.") else frozenset()
+    if len(kinds) < 2 or kind not in kinds:
+        return ""
+    return ATTRIBUTE_BASES + "+".join(attribute for attribute, defence, *_ in BASE_ATTRIBUTES if defence in kind)
+
+
+def market_archetype_first(item):
+    """True where the search starts on every base of the archetype (ARCHETYPE_CLASSES): magic and rare armour with a
+    defence total, magic and rare weapons with DPS. Elsewhere the defaults stay: a normal item, magic jewellery, a
+    jewel or a flask on its own base, rare jewellery and caster weapons on their class."""
+    if (item.rarity not in ("magic", "rare") or not item.category.startswith(ARCHETYPE_CLASSES)
+            or market_archetype(item) is None):
+        return False
+    if item.category.startswith("weapon."):
+        return market_dps_choice(item) is not None
+    return bool(market_defence_filters(item))
+
+
 @lru_cache(maxsize=128)
 def market_trade_bases(item, language):
-    """Return selectable Trade bases and their display labels for the item's class."""
+    """Return selectable Trade bases and their display labels for the item's class; the first is the one the search
+    starts on."""
     names = _gear_data()["deNames"] if language == "de" else {}
     def label(base):
         return names.get(base) or (_items().get(base, {}).get("de") if language == "de" else "") or market_trade_type(base)
@@ -984,14 +1055,39 @@ def market_trade_bases(item, language):
     everything = ("", f"Alle {german}" if language != "en" else f"All {english}")
     # "Only Dexterity helmets": every base of one attribute type, whichever base exactly.
     types = _attribute_choices(bases, everything[1], language)
+    own = next(option for option in labels if option[0] == _market_base_name(item.base))
+    archetype = market_archetype(item)
+    wide = next((option for option in (everything, *types) if option[0] == archetype), everything)
+    rest = (option for option in (everything, *types, *labels) if option is not wide and option is not own)
+    if market_archetype_first(item):
+        # Every Intelligence glove, every quarterstaff; the own base is one click away (Fabi, 20.12.2026).
+        return (wide, own, *rest)
     if item.category in OWN_BASE_FIRST or item.rarity in ("unique", "relic") or (
             item.rarity in BASE_RARITIES and item.category.startswith(BASE_FIRST_CLASSES)):
         # A Delirium Tablet sells unlike a Ritual Tablet and a waystone by its tier: the search starts on the base.
         # So does a unique whose name is unknown (unidentified): its base tells which uniques it can be. And so do
-        # normal and magic items, whose base is most of what they sell for.
-        own = next(option for option in labels if option[0] == _market_base_name(item.base))
-        return (own, everything, *types, *(option for option in labels if option is not own))
+        # normal items, whose base is what they sell for, and magic jewellery, jewels and flasks, whose base gives
+        # their implicit or effect. The archetype comes next.
+        return (own, wide, *rest)
     return (everything, *types, *labels)
+
+
+def market_base_pair(item, language):
+    """The two base choices a price check flips between, in the order the search offers them: every base of the
+    item's archetype and its own base, each (key, label) of market_trade_bases. None where there is no such pair
+    (uniques, endgame items) or where the class leads and the base waits in the further filters (rare jewellery,
+    jewels, caster weapons)."""
+    archetype = market_archetype(item)
+    if archetype is None:
+        return None
+    choices = market_trade_bases(item, language)
+    own = market_own_base(item)
+    if not market_archetype_first(item) and choices[0][0] != own:
+        return None
+    pair = tuple(option for option in choices[:2] if option[0] in (archetype, own))
+    if len(pair) != 2 or pair[0][0] == pair[1][0]:
+        return None
+    return pair
 
 
 @lru_cache(maxsize=1)
@@ -1012,7 +1108,7 @@ LISTED_STATS = {"# to spirit": "stat_3981240776", "# zu wille": "stat_3981240776
 
 
 def _market_roll_text(line):
-    return ADVANCED_ROLL.sub("", line.replace("−", "-"))
+    return ADVANCED_ROLL.sub("", AUGMENTED_MARK.sub("", line.replace("−", "-")))
 
 
 # GGG lists many endgame lines in their form for one: "Map contains an additional Rare Chest" for a tablet's "Map
@@ -1391,6 +1487,81 @@ def _affix_tier(base, line, side="", name=""):
     return tiers.pop() if len(tiers) == 1 else None
 
 
+@dataclass(frozen=True)
+class TierStep:
+    """One tier of a modifier on a base, as the crafting helper knows it: the tier (1 is best), the item level it
+    needs and its roll range."""
+    tier: int
+    level: int
+    low: Decimal
+    high: Decimal
+
+
+@lru_cache(maxsize=64)
+def _tier_families(base):
+    """{English or German stat template: [(side, family, (TierStep, ...)), ...]} of the base's ordinary affix pool:
+    each family whose lines name the stat with one number, with that number's range in every tier."""
+    profiles = catalogue().get("profiles", {})
+    index = defaultdict(list)
+    for key in profile_keys(AffixFilters(base=base), profiles):
+        for _, section, families in profiles[key][4]:
+            side = next((side for side in ("Prefix", "Suffix") if section.endswith(side)), "")
+            if not side or not section.startswith("Base "):
+                continue
+            for family, variants in families:
+                for position, line in enumerate(variants[0][4] if variants else ()):
+                    steps = []
+                    for variant in variants:
+                        bounds = _roll_bounds(variant[4][position]) if position < len(variant[4]) else ()
+                        if len(bounds) != 1:
+                            break
+                        steps.append(TierStep(variant[0], variant[1], *bounds[0]))
+                    else:
+                        german = variants[0][5][position] if position < len(variants[0][5]) else line
+                        for template in {_stat_template(line), _stat_template(german)}:
+                            index[template].append((side, family, tuple(sorted(steps, key=lambda step: step.tier))))
+    return index
+
+
+def market_tier_ladder(item, row):
+    """The tiers a modifier row of one number can have on the item's base, best first: (TierStep, ...). Empty where
+    the affix database cannot tell: uniques, totals, several numbers, or a stat no single family of the ordinary
+    pool fits (Dom, 21.12.2026: the price check shows beginners which values a modifier can reach at all)."""
+    group = row.id.partition(".")[0]
+    if (item.unique or not item.base or row.sources or "|" in row.id or "\n" in row.text
+            or group not in ("explicit", "fractured")):
+        return ()
+    value = market_trade_bounds(row, 0)[0]
+    if value is None:
+        return ()
+    value = Decimal(str(value))
+    side, tier = market_affix_details(item).get(row.id, ("", None))
+    roll = ROLL.search(row.text.replace("−", "-"))
+    printed = tuple(sorted((Decimal(roll["low"]), Decimal(roll["high"])))) if roll and roll["low"] else None
+    fitting = {}
+    for family_side, family, steps in _tier_families(item.base).get(_affix_template(row.text), ()):
+        if side in ("Prefix", "Suffix") and family_side != side:
+            continue
+        if any(step.low <= value <= step.high for step in steps):
+            fitting[family] = steps
+    # The range the item prints names its family best, then the tier the game gives; the data may be a patch behind
+    # the game, so a roll that fits one family alone still counts.
+    for keep in (lambda step: printed == (step.low, step.high),
+                 lambda step: type(tier) is int and step.tier == tier and step.low <= value <= step.high):
+        named = {family: steps for family, steps in fitting.items() if any(map(keep, steps))}
+        if named:
+            fitting = named
+            break
+    return next(iter(fitting.values())) if len(fitting) == 1 else ()
+
+
+def market_tier_of(ladder, value, tier=None):
+    """The step of `ladder` the roll `value` falls in, the game's `tier` first where tiers overlap; None outside."""
+    value = Decimal(str(value))
+    steps = [step for step in ladder if step.low <= value <= step.high]
+    return next((step for step in steps if step.tier == tier), steps[0] if steps else None)
+
+
 EXPLICIT_GROUPS = ("explicit", "desecrated", "crafted", "fractured", "mutated")
 
 
@@ -1612,6 +1783,42 @@ def market_sockets(item):
     return tuple(filled + [""] * max(0, item.sockets - len(filled)))
 
 
+# Rune sockets an Artificer's Orb gives at most: two on body armour and two-handed weapons, one on other weapons and
+# armour (poe2wiki "Item socket"). An Exceptional base has one more (Fabi's Tasalian Focus with two, 20.12.2026; his
+# Trarthan Cannon and Warmonger Bow with three), a corruption may add one as well. The night runs' 570 uncorrupted
+# listings of 19./20.12. kept to it: gloves and boots never more than one, daggers and spears two at most, bows and
+# quarterstaves three at most.
+SOCKET_LIMITS = {**dict.fromkeys(("armour.chest", "weapon.bow", "weapon.crossbow", "weapon.staff", "weapon.talisman",
+                                  "weapon.twoaxe", "weapon.twomace", "weapon.twosword", "weapon.warstaff"), 2),
+                 **dict.fromkeys(("armour.boots", "armour.buckler", "armour.focus", "armour.gloves", "armour.helmet",
+                                  "armour.shield", "weapon.claw", "weapon.dagger", "weapon.flail", "weapon.oneaxe",
+                                  "weapon.onemace", "weapon.onesword", "weapon.sceptre", "weapon.spear",
+                                  "weapon.wand"), 1)}
+# Runeforged (Verisium) bases: what sockets they may have is not known here, so their sockets say nothing.
+RUNEFORGED = re.compile(r"^(?:Runeforged|Runengeschmiedet(?:e|er|es|en|em)?)\s", re.I)
+
+
+def market_exceptional(item, raw=""):
+    """Why the item is an Exceptional base, () for any other: "name" where the copy says so (a normal item:
+    "Exceptional <base>", ClientStrings ExceptionalItem; a magic or rare one carries no such word), "sockets" for a
+    rune socket beyond what its class can have. Weapons and armour only, no uniques. A corrupted item may owe a socket
+    to its corruption: only one beyond that counts. Quality says nothing: an Exceptional base drops with more than
+    20 % (poe2db "Exceptional Item"), but 1.0's quality currencies exceed the maximum by up to 10 % as well."""
+    if item is None or item.unique or not (item.category or "").startswith(("armour.", "weapon.")):
+        return ()
+    head = [line.strip() for line in (raw or "").split("--------", 1)[0].splitlines()
+            if not line.startswith(("Item Class:", "Gegenstandsklasse:", "Rarity:", "Seltenheit:"))]
+    reasons = []
+    if any(BASE_DECORATIONS[0].match(line) for line in head):
+        reasons.append("name")
+    limit = SOCKET_LIMITS.get(item.category)
+    corrupted = 2 if "twice_corrupted" in item.states else 1 if "corrupted" in item.states else 0
+    if (limit is not None and (item.sockets or 0) > limit + corrupted
+            and not any(RUNEFORGED.match(line) for line in (*head, item.base or ""))):
+        reasons.append("sockets")
+    return tuple(reasons)
+
+
 @lru_cache(maxsize=128)
 def market_default_filters(item):
     """The item's trade filters with the modifiers a buyer most likely compares checked, the others not."""
@@ -1621,6 +1828,8 @@ def market_default_filters(item):
     details = market_affix_details(item)
     chosen = preselected(item.category, ((row.id, trade_stat_name(row.id) or row.text, row.id.partition(".")[0],
                                           *details.get(row.id, ("other", None))) for row in rows))
+    # Three or more different resistances: each line in place of total elemental resistance; a very high one alone.
+    chosen = {*chosen, *market_separate_resistances(item), *market_alone_resistances(item)}
     return tuple(replace(row, selected=row.id in chosen) for row in rows)
 
 
@@ -1811,12 +2020,116 @@ def market_map_filters(item):
 
 
 def market_preselected_totals(item):
-    """Ids of the DPS and pseudo filters checked from the start. A unique keeps its search by name."""
+    """Ids of the DPS and pseudo filters checked from the start. A unique keeps its search by name. Total elemental
+    resistance not where the item's resistances are searched each by its line (market_separate_resistances)."""
     if item.unique or item.market_modifiers is None:
         return frozenset()
     chosen = market_dps_choice(item)
+    alone = market_alone_resistances(item)
+    without = market_without_elemental_total(item)
     return frozenset(row.id for row in (*market_total_filters(item), *market_map_filters(item))
-                     if row.id == chosen or row.id in PRESELECTED_TOTALS and row.id not in WEAPON_DPS_KEYS)
+                     if row.id == chosen or row.id in alone or row.id in PRESELECTED_TOTALS
+                     and row.id not in WEAPON_DPS_KEYS and not (without and row.id == ELEMENTAL_TOTAL))
+
+
+# The resistances a line can give, by the GGG stat text of its Trade filter (PSEUDO_PARTS).
+RESISTANCES = ("fire", "cold", "lightning", "chaos")
+# From this many different resistances an item searches each resistance line on its own, never their sum (Fabi,
+# 20.12.2026: a Lazuli Ring with 14 % lightning, 22 % fire and 35 % cold came to 1 Exalted by "+71% total Elemental
+# Resistance", to 4-10 Exalted by its three lines; "Die Summe von 100 % ist nicht automatisch so wertvoll wie 3 × 33 %
+# mit 3 verschiedenen Resistances").
+SEPARATE_RESISTANCES = 3
+
+
+@lru_cache(maxsize=128)
+def market_resistance_rows(item):
+    """{filter id: resistances} of the item's lines that give resistance, implicit, rune and explicit alike, by the
+    stat its Trade filter names: "+16% to Fire and Chaos Resistances" gives fire and chaos. Bonded rune lines name
+    another stat and stay out, as they do of GGG's totals."""
+    rows = {}
+    for row in market_trade_filters(item):
+        if "|" in row.id or row.group == "pseudo":
+            continue
+        parts = PSEUDO_PARTS.get(_stat_template(trade_stat_name(row.id) or ""), ())
+        if found := tuple(part for part in parts if part in RESISTANCES):
+            rows[row.id] = found
+    return rows
+
+
+def market_separate_resistances(item):
+    """Filter ids of the item's resistance lines where they give SEPARATE_RESISTANCES or more different resistances,
+    chaos counted: checked each with its own span instead of the total. () for fewer and for uniques. A line for all
+    elements spreads its value evenly by itself and does not count towards the three ("triple resistance" is three
+    lines of different resistances); where the others make three, it is searched on its own as well."""
+    if item is None or item.unique or item.market_modifiers is None:
+        return ()
+    rows = market_resistance_rows(item)
+    if len({part for parts in rows.values() if len(parts) < 3 for part in parts}) < SEPARATE_RESISTANCES:
+        return ()
+    return tuple(rows)
+
+
+# One resistance this high, its sources summed as GGG's pseudo total of it sums them (implicit, explicit, hybrid, rune
+# lines, as the copy shows them after catalyst quality), is checked on its own as well (Fabi, 20.12.2026: since 1.0 a
+# flux no longer turns a resistance into one the item already has, a single very high one is rare and the elemental
+# total undervalues it): from 66 % the check suggests it, above 72 % it urges it, above 75 % it searches it on its own.
+# His examples: a 41 % T1 with a 25 % implicit (66), the best T1 of 45 % with a 30 % implicit (75), a 28 % implicit,
+# 42 % and a desecrated 16 % to Fire and Chaos (86).
+HIGH_RESISTANCE = (66, 72, 75)
+ELEMENTAL_TOTAL = "pseudo.pseudo_total_elemental_resistance"
+
+
+@dataclass(frozen=True)
+class HighResistance:
+    """A resistance of the item high enough to be checked on its own: which, its total, "suggest", "urge" or "alone"
+    and the filter that searches it, its pseudo total (pseudo_total_<part>_resistance) or its one line."""
+    part: str
+    value: Decimal
+    level: str
+    ident: str
+
+
+@lru_cache(maxsize=128)
+def market_high_resistances(item):
+    """The item's resistances of HIGH_RESISTANCE[0] and more, the highest first; () for uniques."""
+    if item is None or item.unique or item.market_modifiers is None:
+        return ()
+    totals = {}
+    for _, printed in item.market_modifiers:
+        if found := _pseudo_line(printed):
+            parts, value = found
+            for part in set(parts) & set(RESISTANCES):
+                totals[part] = totals.get(part, Decimal(0)) + value
+    pseudo = {total.row.id for total in market_pseudo_totals(item)}
+    lines = market_resistance_rows(item)
+    suggest, urge, alone = HIGH_RESISTANCE
+    found = []
+    for part in RESISTANCES:
+        value = totals.get(part, Decimal(0))
+        if value < suggest:
+            continue
+        ident = f"pseudo.pseudo_total_{part}_resistance"
+        if ident not in pseudo:
+            # GGG's total of one resistance shows from two lines on; one line giving it all is its own search value.
+            own = [line for line, parts in lines.items() if part in parts]
+            if len(own) != 1:
+                continue
+            ident = own[0]
+        level = "alone" if value > alone else "urge" if value > urge else "suggest"
+        found.append(HighResistance(part, value, level, ident))
+    return tuple(sorted(found, key=lambda high: -high.value))
+
+
+def market_alone_resistances(item):
+    """Filter ids of the resistances above HIGH_RESISTANCE[2]: checked from the start, each on its own."""
+    return tuple(high.ident for high in market_high_resistances(item) if high.level == "alone")
+
+
+def market_without_elemental_total(item):
+    """True where total elemental resistance starts unchecked: three different resistances are searched each by its
+    line, an element above HIGH_RESISTANCE[2] by its own total; the elemental total stays to pick."""
+    return bool(market_separate_resistances(item)) or any(
+        high.level == "alone" and high.part != "chaos" for high in market_high_resistances(item))
 
 
 def market_dps_shares(item):
@@ -1983,7 +2296,7 @@ def market_search_payload(item, selected, tolerance=10, *, base=None, status="an
     if exact and not exact.startswith(ATTRIBUTE_BASES):
         query["type"] = market_trade_type(_market_base_name(exact))
     if item.unique:
-        query["name"] = item.unique
+        query["name"] = market_trade_name(item.unique)
     filters = {}
     type_filters = {}
     if item.category and not item.unique:
@@ -2657,13 +2970,14 @@ def _trade_search(league, payload, reason=""):
     return TradeOfferCursor(league, search_id, ids, 0), complete
 
 
-def fetch_trade_offers(league, payload, cursor=None, rates=None, reason=""):
+def fetch_trade_offers(league, payload, cursor=None, rates=None, reason="", exact=False):
     """Search GGG's official Trade API from this computer and read one page of up to ten listings.
 
     Without a cursor this runs the search; the page's next_cursor reads the next ten of its listing IDs.
     `rates` gives the value of each currency by name, such as {"Exalted Orb": 0.0157, "Divine Orb": 1}. With them
     and no currency chosen in the query, listings of every currency come ordered by that value. `reason` names
-    what the requests are for in the log, such as "Prüfung geöffnet".
+    what the requests are for in the log, such as "Prüfung geöffnet". `exact` allows a second search for Exalted
+    and Divine listings ("Genauere Suchen" in the options); without it a check costs one search.
     """
     league = _market_league(league)
     if isinstance(cursor, RankedOfferCursor):
@@ -2671,7 +2985,7 @@ def fetch_trade_offers(league, payload, cursor=None, rates=None, reason=""):
             raise TradeOfferError("query")
         return _ranked_page(cursor, reason)
     if cursor is None and (ranked := _ranked_rates(rates)) and _rankable(payload):
-        return _ranked_offers(league, payload, ranked, reason)
+        return _ranked_offers(league, payload, ranked, reason, exact)
     if cursor is None:
         cursor, _ = _trade_search(league, payload, reason)
     elif (not isinstance(cursor, TradeOfferCursor) or cursor.league != league
@@ -2723,23 +3037,24 @@ def _rankable(payload):
     return "price" not in filters
 
 
-def _ranked_offers(league, payload, rates, reason=""):
+def _ranked_offers(league, payload, rates, reason="", exact=False):
     """One search and its first page, ordered by our rates; more on "Mehr laden". A second search for Exalted and
     Divine listings only follows where GGG's order over all currencies put none of them on the first page: at the
     1.0 launch a hundred Alchemy and Chaos listings came before any Exalted one (13.12.2026). A first page that holds
     one holds that currency's cheapest listing, since GGG orders each currency by its price; the rest is ordered as
-    it is read (Fabi, 18.12.2026). A search of at most RANKED_WHOLE listings reads its second page instead."""
+    it is read (Fabi, 18.12.2026). A search of at most RANKED_WHOLE listings reads its second page instead, and so
+    does every search unless `exact` (EXACT_SEARCHES_PREF) allows the second search."""
     descending = payload["sort"]["price"] == "desc"
     first, complete = _trade_search(league, payload, reason)
     read, following = _read_page(first, reason)
     sources = [RankedSource(following, complete, tuple(read), eager=False)]
     # Past the page GGG may hold more listings: read IDs still waiting, or a search cut short.
     if (following is not None or not complete) and not any(offer.currency in RANKED_CURRENCIES for offer in read):
-        if complete and len(first.ids) <= RANKED_WHOLE:
-            # A small search: its second page costs one fetch instead of a second search.
+        if following is not None and (not exact or complete and len(first.ids) <= RANKED_WHOLE):
+            # A small search, or any without "Genauere Suchen": its second page costs one fetch, not a search.
             more, following = _read_page(following, reason)
             sources[0] = RankedSource(following, complete, (*read, *more), eager=False)
-        else:
+        elif exact:
             extra = deepcopy(payload)
             filters = extra["query"].setdefault("filters", {}).setdefault("trade_filters", {}).setdefault("filters",
                                                                                                          {})

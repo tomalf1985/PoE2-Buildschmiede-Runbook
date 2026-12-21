@@ -95,21 +95,19 @@ def well_in_endgame(status, last_level=0, endgame_mode=False):
 
 
 def price_parts(value, per_divine, language):
-    """(number, currency) of a price in Divine Orbs as the page writes it, in the unit the price check names it in
-    (poe2_market.readable_divines, Fabi 19.12.2026): Divine Orbs from one, below that Chaos Orbs from one, below
-    that Exalted Orbs. Exalted Orbs whole; Divine and Chaos Orbs from ten or near a whole one without a decimal,
-    else with one; German with a comma. `per_divine` {unit: how many of it one Divine Orb buys} (divine_rates) or a
-    number of Exalted Orbs. The currency stands as its picture behind the number, never as a word (Fabi,
-    19.12.2026)."""
-    from poe2_market import readable_divines
+    """(number, currency) of a price in Divine Orbs as the HUD writes it (Fabi, 20.12.2026: one rule for all the
+    Runbook's prices): in the unit poe2_price_summary.shown_price reads it in, Divine Orbs from one, below that Chaos
+    Orbs, below that Exalted Orbs, but 1,4 Chaos Orbs as 20 Exalted Orbs rather than "1"; its number by
+    poe2_market.format_price, Exalted and Chaos Orbs whole, Divine Orbs with one decimal, "<0,1", German separators.
+    `per_divine` {unit: how many of it one Divine Orb buys} (divine_rates) or a number of Exalted Orbs. The currency
+    stands as its picture behind the number, never as a word (Fabi, 19.12.2026)."""
+    from poe2_market import format_price
+    from poe2_price_summary import shown_price
 
     rates = per_divine if isinstance(per_divine, dict) else {EXALTED: per_divine or 0}
-    amount, unit = readable_divines(value, rates)
-    if unit == EXALTED or amount >= 10 or abs(amount - round(amount)) < .05:
-        number = f"{amount:.0f}"
-    else:
-        number = f"{amount:.1f}"
-    return (number if language == "en" else number.replace(".", ",")), unit
+    worth = {DIVINE: 1.0, **{unit: 1 / rate for unit, rate in rates.items() if rate and rate > 0}}
+    amount, unit = shown_price(value, DIVINE, worth)
+    return format_price(amount, language, unit), unit
 
 
 def market_values(snapshot):

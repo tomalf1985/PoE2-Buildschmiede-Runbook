@@ -220,8 +220,9 @@ def validate_tips(data):
     """The verified map tips: each names a supply, the maps it is about (none for a general rule), a short text in
     all three languages and its source. A tip with regions holds for every map of those Atlas regions (an Atlas
     passive of a biome): it shows on those maps' cards and among the rules, not in the lists of maps for a supply.
-    Optional: a short tag for the map card, the area level from which the rule holds and the group of an Atlas
-    mastery's choices (one of them at a time)."""
+    Optional: a short tag for the map card, the topic of its heading where the supply's name would mislead (Castaway
+    turns every drop into Gold: "Gold knapp?", not "Currency knapp?", Fabi 20.12.2026; older Runbooks ignore it), the
+    area level from which the rule holds and the group of an Atlas mastery's choices (one of them at a time)."""
     if not isinstance(data, dict) or data.get("schema") != SCHEMA or not isinstance(data.get("tips"), list):
         raise ContentError("Ungültige Map-Tipps.")
     known = data.get("maps")
@@ -260,6 +261,7 @@ def validate_tips(data):
         tips.append({"id": ident, "supply": supply, "maps": tuple(maps), "regions": tuple(regions),
                      "text": _localized(tip.get("text"), ident),
                      "tag": _localized(tip["tag"], f"{ident}.tag", 60) if "tag" in tip else None,
+                     "topic": _localized(tip["topic"], f"{ident}.topic", 30) if "topic" in tip else None,
                      "level": level, "group": group or "",
                      "items": tuple(_localized(item, f"{ident}.items") for item in items),
                      "source": {"kind": source["kind"], "url": source["url"],
@@ -377,7 +379,8 @@ def _shown(tip):
     """A verified tip as the views show it."""
     return {"supply": tip["supply"], "text": tip["text"], "badge": "verified", "source": tip["source"], "count": 0,
             "id": tip["id"], "items": tip["items"], "patch": tip["patch"], "tag": tip.get("tag"),
-            "level": tip.get("level"), "group": tip.get("group", ""), "regions": tip.get("regions", ())}
+            "level": tip.get("level"), "group": tip.get("group", ""), "regions": tip.get("regions", ()),
+            "topic": tip.get("topic")}
 
 
 def _community_tip(map_id, supply, count):
@@ -497,7 +500,9 @@ class MapTips:
         wanted = " ".join(str(query or "").casefold().split())
         rows, seen = [], set()
         for tip in self.verified["tips"]:
-            if tip["supply"] != supply or not tip["maps"] or tip["regions"]:
+            # A tip with a topic of its own is about that, not the supply: Castaway turns every drop into Gold, so it is
+            # no map for much currency (Fabi, 20.12.2026).
+            if tip["supply"] != supply or not tip["maps"] or tip["regions"] or tip.get("topic"):
                 continue
             if wanted and supply_for_query(wanted) is None and not any(
                     wanted in name.casefold() for item in tip["items"] for name in item.values()):
@@ -535,6 +540,9 @@ class MapTips:
         come up more often, tips about items the market no longer pays for not at all. None without any."""
         kinds = dict.fromkeys(kind for kind in (*SUPPLIES, *REPORTS) if kind not in NEUTRAL_REPORTS | LOW_REPORTS)
         pool = [(map_id, tip) for supply in kinds for map_id, tip in self.maps_for(supply)]
+        # Tips with a topic of their own stand in no supply's list, but still come up here ("Tipp: Gold knapp?").
+        pool += [(map_id, _shown(tip)) for tip in self.verified["tips"]
+                 if tip.get("topic") and not tip["regions"] for map_id in tip["maps"]]
         weighted = [(row, weight) for row in pool
                     if (weight := tip_weight(tip_worth(row[1], price_of) if price_of else None))]
         if not weighted:

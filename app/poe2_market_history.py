@@ -7,15 +7,14 @@ price list; the detail window asks for one item over two weeks.
 """
 
 from dataclasses import dataclass
-from decimal import Decimal, ROUND_HALF_UP
 from hashlib import sha256
 from http.client import HTTPException
-import math
 from threading import Lock, Thread
 from time import time
 from urllib.parse import urlencode
 
-from poe2_market import API_BASE, MARKET_TYPES, MARKET_UNITS, MarketPricePoint, _name, _number, _timestamp
+from poe2_market import (API_BASE, MARKET_TYPES, MARKET_UNITS, MarketPricePoint, _name, _number, _timestamp,
+                         format_price)
 from poe2_website_content import ContentError, fetch
 
 
@@ -142,35 +141,18 @@ def trend_direction(stats, tolerance=.5):
     return 1 if stats.percent > 0 else -1
 
 
-def format_history_price(value):
-    """Prices of the history with about three significant digits and German separators, like the price list."""
-    if value is None:
-        return "—"
-    magnitude = abs(value)
-    if magnitude >= 1000:
-        digits = 0
-    elif magnitude >= 100:
-        digits = 1
-    elif magnitude >= 1 or magnitude == 0:
-        digits = 2
-    else:
-        digits = min(10, 2 - math.floor(math.log10(magnitude)))
-    rounded = Decimal(str(value)).quantize(Decimal(1).scaleb(-digits), rounding=ROUND_HALF_UP)
-    text = f"{rounded:,f}"
-    if "." in text:
-        text = text.rstrip("0").rstrip(".")
-    return text.translate(str.maketrans(",.", ".,"))
-
-
-def format_change(stats):
+def format_change(stats, unit, language="de"):
+    """The change of a history in `unit` as the price list writes prices (poe2_market.format_price, Fabi 20.12.2026:
+    no more "0,569"): "+48 (+13,6 %)". A change below the currency's smallest step says only its percentage:
+    "−9,9 %" rather than "−<1 (−9,9 %)"."""
     if stats is None:
         return ""
     sign = "+" if stats.change > 0 else "−" if stats.change < 0 else "±"
-    amount = f"{sign}{format_history_price(abs(stats.change))}"
+    amount = format_price(abs(stats.change), language, unit)
     if stats.percent is None:
-        return amount
-    percent = f"{abs(stats.percent):.1f}".replace(".", ",")
-    return f"{amount} ({sign}{percent} %)"
+        return f"{sign}{amount}"
+    percent = f"{sign}{abs(stats.percent):.1f} %".replace(".", ",")
+    return percent if amount.startswith("<") else f"{sign}{amount} ({percent})"
 
 
 class MarketHistoryStore:

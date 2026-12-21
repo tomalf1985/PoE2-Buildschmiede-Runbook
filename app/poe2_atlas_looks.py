@@ -40,12 +40,25 @@ TREE_COLORS = {"atlas": ICON_LIGHT, "breach": "#e1a0e4", "delirium": "#b9aff6", 
 ATLAS_GOAL_COLORS = {"currency": "#edc482", "runes": "#8bd4dd", "bases": "#efb287", "levelling": "#abd889",
                      "waystones": "#ebecef", "tablets": "#c5b49b", "essences": "#83caee"}
 EXPLORE_COLOR = "#c9c3b6"
+# Mechanics of a farm setup beside the trees, for the planner (layout B) and the HUD's Farm tab (card C), Fabi's choice
+# of 20.12.2026: a chip in the mechanic's colour. Irradiated amber is a proposal still to check in game; the masters
+# keep the colours of their quests (poe2_endgame_atlas_ui.MASTER_QUEST_ICONS).
+MECHANIC_COLORS = {**TREE_COLORS, "irradiated": "#eab04f", "doryani": "#e5877f", "hilda": "#8bb8ef",
+                   "jado": "#e5c779",
+                   # Rogue Exiles warm, the city maps a cool stone grey (planner layout B, 20.12.2026).
+                   "exile": "#e39b7b", "city": "#aebfd2"}
 STATUS_COLORS = {"ok": "#8fc27a", "change": "#e3a84c", "open": "#e27a69", "free": "#6d6a63"}
 DISC = "#1b1d21"
 COLOR_KEY = "#010101"  # TRANSPARENT of the HUD, the Windows colour key
 HALO = "#0e0f11"  # below a shape that lies on the colour key
 # Verdict levels of a rating: weak, fair, good, specialised.
 LEVEL_COLORS = ("#e27a69", "#d9a441", "#8fb8de", "#8fc27a")
+
+
+def mechanic_chip(key, surface):
+    """(fill, text colour) of a mechanic's chip: 17 % of its colour on the card's surface, the text in the colour."""
+    color = MECHANIC_COLORS.get(key, EXPLORE_COLOR)
+    return mix_color(surface, color, .17), color
 
 
 def goal_color(key):
@@ -68,12 +81,41 @@ def _font_object(widget, font):
     return fonts[key]
 
 
+_MEASURE_LIMIT = 8000  # widths kept per Tk root, at most about 2 MB; then the cache starts over
+
+
+def _measures(widget, font):
+    """Widths and line heights measured with a font tuple, kept per Tk root like the fonts: under X11 each Tk measure
+    takes about 1 ms, and a strategy in the Atlas planner measured over 200 texts (night run 21.12.2026). A Font
+    object can change its size, so only described fonts are kept."""
+    if hasattr(font, "measure"):
+        return None
+    cache = widget._root().__dict__.setdefault("_atlas_measures", {})
+    if len(cache) > _MEASURE_LIMIT:
+        cache.clear()
+    return cache
+
+
 def measure(widget, font, text):
-    return _font_object(widget, font).measure(text)
+    cache = _measures(widget, font)
+    if cache is None or not isinstance(text, str):
+        return _font_object(widget, font).measure(text)
+    key = (str(font), text)
+    width = cache.get(key)
+    if width is None:
+        width = cache[key] = _font_object(widget, font).measure(text)
+    return width
 
 
 def linespace(widget, font):
-    return _font_object(widget, font).metrics("linespace")
+    cache = _measures(widget, font)
+    if cache is None:
+        return _font_object(widget, font).metrics("linespace")
+    key = (str(font), None)
+    height = cache.get(key)
+    if height is None:
+        height = cache[key] = _font_object(widget, font).metrics("linespace")
+    return height
 
 
 def wrap_lines(widget, font, text, width):

@@ -13,8 +13,8 @@ The rules (Fabi, 17.12.2026; draft in Doku/ENTWURF_VERDICT_2026-12-17.html):
 4. Then the strongest other modifiers the item class is bought for (interest weight 3), SEARCH_LIMIT values in all.
    Base implicits stay out: every item of the base has them.
 5. The estimate: quick sale at the cheapest serious listing, patient sale at the fourth cheapest within the cheaper
-   half. A listing below OUTLIER of the next one is a lure and stays out. Sure from SURE listings, fair from FAIR,
-   else uncertain; a range wider than WIDE is at best fair.
+   half. A listing below OUTLIER of the next one is a lure and stays out. Sure from SURE listings within TIGHT, fair
+   from FAIR within WIDE (SURE listings wider are fair), else uncertain.
 6. A free affix: a modifier the item class is bought for (weight 3) that the item does not have yet, from the
    ordinary pool its item level reaches (poe2_crafting_engine.family_list), at the median tier of the item's own
    modifiers, rolled to the middle of its range. The modifiers that raise a searched total come first.
@@ -37,6 +37,14 @@ The rules (Fabi, 17.12.2026; draft in Doku/ENTWURF_VERDICT_2026-12-17.html):
     Chaos with them. Prefix and suffix together (double rarity) are searched as the sum GGG indexes, the implicit
     beside it (GGG's Trade has no pseudo total of rarity), and the Verdict says so. Left out, rarity is a warning and
     the Verdict at best fair: rarity_reason.
+11. Three or more different resistances, chaos and those of implicit and rune lines counted, a line for two
+    resistances for both, are searched each by its line with its own span; total elemental resistance stays unchecked
+    (Fabi, 20.12.2026: a Lazuli Ring with 14 % lightning, 22 % fire and 35 % cold came to 1 Exalted by its "+71% total
+    Elemental Resistance", to 4-10 Exalted by its three lines). Fewer keep the total: market_separate_resistances.
+    One resistance of more than 75 %, all its lines summed, is searched by its own total, the elemental total
+    unchecked; from 66 % the Verdict suggests it, above 72 % it urges it (market_high_resistances): a single very high
+    resistance is rare, the total undervalues it. Both rules may hold at once: every resistance on its own, the high
+    one by its total.
 """
 
 from dataclasses import dataclass, field, replace
@@ -55,13 +63,15 @@ from poe2_build_interchange import _pob_item
 from poe2_build_items import RANGE, RARITY_HEADER
 from poe2_affinities import affinity_rank, is_affinity_stat
 from poe2_item_actions import (ADVANCED_HEADER, AFFIX_LIMITS, CORRUPTION_STATES, DEFENCE_FILTERS, DEFENCE_LINES,
-                               PRESELECTED_TOTALS, TRADE_STATS, _gear_data, _header_traits, _market_modifier,
+                               ELEMENTAL_TOTAL, PRESELECTED_TOTALS, TRADE_STATS, _gear_data, _header_traits, _market_modifier,
                                _market_roll_text, _market_stat_patterns, _stat_template, market_affix_details,
                                market_affix_slots, market_defence_covers, market_defence_filters, market_dps_choice,
                                market_dps_covers, market_dps_shares, market_key_rows, market_pseudo_totals,
-                               market_summed_parts, market_summed_slots, market_trade_bounds, market_trade_filters,
-                               market_weapon_filters, trade_item, trade_stat_name)
-from poe2_price_summary import price_text, summarize_prices, unit_label
+                               market_alone_resistances, market_high_resistances, market_separate_resistances,
+                               market_summed_parts, market_summed_slots, market_without_elemental_total,
+                               market_trade_bounds, market_trade_filters, market_weapon_filters, trade_item,
+                               trade_stat_name)
+from poe2_price_summary import listed_text, price_text, sale_prices, summarize_prices, unit_label
 from poe2_trade_interest import CHECK_SCORE, EXPLICIT_GROUPS, interest, rarity_row, tier_quality
 from poe2_well_of_souls import _german_lines, _occupied, veiled_side, veiled_sides
 
@@ -70,13 +80,20 @@ SEARCH_LIMIT = 5
 # Item classes whose value the rules know: equipment. Jewels, flasks, waystones, tablets and relics keep the item
 # check's own choice.
 SMART_CLASSES = ("armour.", "weapon.", "accessory.")
-SURE, FAIR = 8, 3
+# How sure a price is (rule 5), stricter since 21.12.2026 (Fabi: many players rely on the price, in doubt rather
+# "Mittel" or "Unsicher"): "sure" needs 8 listings whose patient price stays within 1.5 times the quick one, "fair"
+# 4 within 3 times; 8 listings spread wider are fair, fewer spread wider unsure.
+SURE, FAIR = 8, 4
+TIGHT, WIDE = 1.5, 3.0
 OUTLIER = .5
 OUTLIERS = 2
-WIDE = 2.5
+# Lures are told apart only among this many listings.
+LURE_COMPARE = 3
 # From this many listings at the cheapest price the verdict calls it a price wall.
 WALL = 4
-TOLERANCE_STEP = 20
+# The tolerances a search too narrow for enough listings widens to, one step a click: a check starts at ±5 %
+# (poe2_item_actions_ui.DEFAULT_TOLERANCE), then 10, then 20 (Fabi, 20.12.2026).
+TOLERANCE_STEPS = (10, 20)
 # How much a filter is worth keeping when the search has to loosen: totals that carry the price last.
 TOTAL_SCORES = {"dps": 12, "pdps": 12, "edps": 12, "ar": 12, "ev": 12, "es": 12, "pseudo.pseudo_total_life": 9,
                 "pseudo.pseudo_total_elemental_resistance": 8}
@@ -161,10 +178,16 @@ def smart_selection(item):
     for row in market_defence_filters(item):
         chosen.append(row.id)
         covered.update(market_defence_covers(item, row.id))
+    # Three or more different resistances are searched each by its line, never by their sum; a resistance above
+    # 75 % by its own total (rule 11).
+    separate, alone = market_separate_resistances(item), market_alone_resistances(item)
+    without = market_without_elemental_total(item)
     for total in market_pseudo_totals(item):
-        if total.row.id in PRESELECTED_TOTALS:
+        if (total.row.id in alone
+                or total.row.id in PRESELECTED_TOTALS and not (without and total.row.id == ELEMENTAL_TOTAL)):
             chosen.append(total.row.id)
             covered.update(total.covers)
+    chosen.extend(ident for ident in (*alone, *separate) if ident not in chosen and ident not in covered)
     keys = market_key_rows(item)
     chosen.extend(row.id for row in rows if row.id in keys and row.id not in covered)
     # Increased Rarity of Items found always, implicit and explicit (rule 10, Fabi 19.12.2026).
@@ -337,6 +360,9 @@ def price_reasons(item, selection, language):
             f"{rise}-mal so viel. {price_rules.rule_text(rule, language)}",
             f"{name} searched within ±{percent}% instead of the usual tolerance: here 10% more {name} cost about "
             f"{rise} times as much. {price_rules.rule_text(rule, language)}"), (ident,)))
+    for high in market_high_resistances(item):
+        if high.level == "alone" and high.ident in selection.checked:
+            reasons.append(Reason("resistance", resistance_sentence(high, language), (high.ident,)))
     if selection.combined:
         count = len(selection.combined)
         if (evidence := price_rules.flat_evidence(item.category, count - 1)) is not None:
@@ -346,6 +372,27 @@ def price_reasons(item, selection, language):
                 f"Compared with items that have the same {count} good flat attack modifiers. "
                 f"{evidence.text(language)}"), tuple(selection.combined)))
     return tuple(reasons)
+
+
+# The resistances by their game names: (German, English); hybrid writes German with the English name.
+RESISTANCE_NAMES = {"fire": ("Feuerwiderstand", "Fire Resistance"), "cold": ("Kältewiderstand", "Cold Resistance"),
+                    "lightning": ("Blitzwiderstand", "Lightning Resistance"),
+                    "chaos": ("Chaoswiderstand", "Chaos Resistance")}
+
+
+def resistance_name(part, language):
+    german, english = RESISTANCE_NAMES[part]
+    return german if language == "de" else english
+
+
+def resistance_sentence(high, language):
+    """Why a resistance above 75 % is searched on its own (rule 11)."""
+    name, value = resistance_name(high.part, language), _number_text(high.value, language)
+    if language == "en":
+        return (f"{name} {value}% searched on its own, not only in the total: a single resistance this high is rare "
+                "and worth more than the total shows.")
+    return (f"{name} {value} % für sich gesucht, nicht nur in der Summe: ein einzelner Widerstand so hoch ist selten "
+            "und mehr wert, als die Summe zeigt.")
 
 
 def rarity_reason(item, checked, language):
@@ -565,25 +612,37 @@ def _catalogue_roll(item, rows, patterns, kind, line):
     return None
 
 
+# The roll in front of its range in an advanced copy: "212(200-300)%", "+6.71(5-7.5)%".
+COPIED_ROLL = re.compile(r"([+-]?)\d+(?:\.\d+)?(?=\([+-]?\d)")
+
+
 def unique_rolls(item):
     """{filter id: Roll} of a unique's lines that roll within a range, its base's implicit included (Fabi,
     18.12.2026: Death Rush read 1 Exalted Orb by its name, 4-6 Exalted Orbs by its rolls). The catalogue gives the
     ranges; lines meet by their Trade stat, so a German copy finds them as well."""
-    record = _gear_data()["uniques"].get(item.unique or "") if item and item.unique else None
-    if not record:
+    if not item or not item.unique:
         return {}
-    implicits = list(_gear_data()["bases"].get(item.base, {}).get("implicit", ()))
-    explicits = list(record.get("stats", ()))
-    # The catalogue lists the base's implicit first among the unique's lines.
-    listed = [line for line in implicits if line in explicits]
-    for line in listed:
-        explicits.remove(line)
+    record = _gear_data()["uniques"].get(item.unique)
     rows = {row.id: row for row in market_trade_filters(item)}
     patterns = _market_stat_patterns()
-    # A base of several variants (Two-Stone Ring, Dualstring Bow): the first line is the implicit of this variant
-    # when the item has it as an implicit.
-    if implicits and not listed and explicits and _catalogue_roll(item, rows, patterns, "implicit", explicits[0]):
-        implicits = [explicits.pop(0)]
+    if record:
+        implicits = list(_gear_data()["bases"].get(item.base, {}).get("implicit", ()))
+        explicits = list(record.get("stats", ()))
+        # The catalogue lists the base's implicit first among the unique's lines.
+        listed = [line for line in implicits if line in explicits]
+        for line in listed:
+            explicits.remove(line)
+        # A base of several variants (Two-Stone Ring, Dualstring Bow): the first line is the implicit of this variant
+        # when the item has it as an implicit.
+        if implicits and not listed and explicits and _catalogue_roll(item, rows, patterns, "implicit", explicits[0]):
+            implicits = [explicits.pop(0)]
+    else:
+        # A unique the catalogue has no ranges of (new in 1.0, Belmund's Bane, Fabi 20.12.2026): an advanced copy
+        # names each line's range itself, "212(200-300)% increased Physical Damage" reads as "(200-300)% …".
+        copied = [(group, COPIED_ROLL.sub(r"\1", line)) for group, line in item.market_modifiers or ()
+                  if RANGE.search(line)]
+        implicits = [line for group, line in copied if group == "implicit"]
+        explicits = [line for group, line in copied if group == "explicit"]
     # {filter id: [(value, low, high) of each catalogue line of that stat]}
     found = {}
     for kind, lines in (("implicit", implicits), ("explicit", explicits)):
@@ -689,7 +748,7 @@ def assess(prices, rates=None):
     known = sorted((index for index, value in enumerate(every.values) if value is not None),
                    key=every.values.__getitem__)
     lures = []
-    while len(lures) < OUTLIERS and len(known) - len(lures) >= FAIR:
+    while len(lures) < OUTLIERS and len(known) - len(lures) >= LURE_COMPARE:
         first, second = known[len(lures)], known[len(lures) + 1]
         if every.values[first] >= OUTLIER * every.values[second]:
             break
@@ -697,57 +756,68 @@ def assess(prices, rates=None):
     summary = summarize_prices([price for index, price in enumerate(prices) if index not in lures], rates)
     low, high = summary.sell_range()
     count = len(summary.known)
-    level = "sure" if count >= SURE else "fair" if count >= FAIR else "unsure"
-    if level == "sure" and high > WIDE * low:
-        level = "fair"
+    if count >= SURE:
+        level = "sure" if high <= TIGHT * low else "fair"
+    else:
+        level = "fair" if count >= FAIR and high <= WIDE * low else "unsure"
     return Assessment(summary, low, high, summary.next_price(), count, tuple(prices[index] for index in lures), level)
 
 
-def verdict_sentences(assessment, language):
-    """The verdict in a few sentences: lures first, then where the listings start and how fast it sells."""
+def verdict_sentences(assessment, language, rates=None, *, ranged=False):
+    """The verdict in a few sentences: lures first, then where the listings start and how many stand there. Every
+    price in them as a player lists it, a whole number of a currency (poe2_price_summary.sale_prices, Fabi's variant
+    C, 20.12.2026). "Schnell weg" and "Mit Geduld" stand above the sentences and are not said again; a single price
+    is. `ranged`: a range stands above instead (option "Spanne"), the sentences say which end sells fast as before.
+    `rates` as for assess."""
     def text(german, english):
         return english if language == "en" else german
 
     summary = assessment.summary
-    unit = unit_label(summary.currency, language)
-    low, high = price_text(assessment.low, language), price_text(assessment.high, language)
+    quick, patient = sale_prices(assessment.low, assessment.high, summary.currency, rates)
+    low = listed_text(quick, language)
     parts = []
     if outliers := assessment.outliers:
         amount, currency = outliers[0]
-        lure = f"{price_text(amount, language)} {unit_label(currency, language)}"
+        lure = f"{price_text(amount, language, currency)} {unit_label(currency, language)}"
         parts.append(text(f"Ein Angebot steht für {lure}, wohl ein Lockpreis oder Fehler.",
                           f"One listing is at {lure}, likely a lure or a mistake.") if len(outliers) == 1 else
                      text(f"{len(outliers)} Angebote ab {lure} liegen weit darunter, wohl Lockpreise.",
                           f"{len(outliers)} listings from {lure} sit far below, likely lures."))
     count = assessment.count
     if assessment.level == "unsure":
-        parts.append(text(f"Das einzige ähnliche Angebot steht für {low} {unit}.",
-                          f"The only similar listing is at {low} {unit}.") if count == 1 else
-                     text(f"Nur {count} ähnliche Angebote, das günstigste für {low} {unit}.",
-                          f"Only {count} similar listings, the cheapest at {low} {unit}."))
+        parts.append(text(f"Das einzige ähnliche Angebot steht für {low}.",
+                          f"The only similar listing is at {low}.") if count == 1 else
+                     text(f"Nur {count} ähnliche Angebote, das günstigste für {low}.",
+                          f"Only {count} similar listings, the cheapest at {low}."))
         return " ".join(parts)
     alike = summary.alike
     if outliers:
-        first = text(f"Die übrigen {count} beginnen bei {low} {unit}", f"The other {count} start at {low} {unit}")
+        first = text(f"Die übrigen {count} beginnen bei {low}", f"The other {count} start at {low}")
     elif alike > 1:
-        first = text(f"{alike} ähnliche Items stehen für {low} {unit}", f"{alike} similar items are listed at {low} {unit}")
+        first = text(f"{alike} ähnliche Items stehen für {low}", f"{alike} similar items are listed at {low}")
     else:
-        first = text(f"Das günstigste ähnliche Item steht für {low} {unit}",
-                     f"The cheapest similar item is listed at {low} {unit}")
-    if assessment.following is not None:
-        following = price_text(assessment.following, language)
+        first = text(f"Das günstigste ähnliche Item steht für {low}", f"The cheapest similar item is listed at {low}")
+    # The next listings only where they list for more than the cheapest.
+    following = (sale_prices(assessment.low, assessment.following, summary.currency, rates)[1]
+                 if assessment.following is not None else None)
+    if following is not None:
+        following = listed_text(following, language)
         first += text(f", die nächsten ab {following}", f", the next ones from {following}")
     parts.append(first + ".")
+    # Beside a range the ends go with their currency where they differ in it: "für 10 Erhabene … für 2 Chaos".
+    mixed = patient is not None and patient[1] != quick[1]
+    fast = listed_text(quick, language) if mixed else quick[0]
+    slow = (listed_text(patient, language) if mixed else patient[0]) if patient is not None else None
     if alike >= WALL:
-        parts.append(text(f"Bei {low} stehen {alike} Angebote: Für einen schnellen Verkauf setzt du knapp darunter an.",
-                          f"{alike} listings sit at {low}: to sell fast, list just below."))
-        if assessment.high > assessment.low:
-            parts.append(text(f"Für {high} brauchst du Geduld.", f"At {high} it takes patience."))
-    elif assessment.high > assessment.low:
-        parts.append(text(f"Für {low} geht es schnell weg, für {high} brauchst du Geduld.",
-                          f"At {low} it sells fast, at {high} it takes patience."))
-    else:
-        parts.append(text(f"Für {low} geht es schnell weg.", f"At {low} it sells fast."))
+        parts.append(text(f"Bei {quick[0]} stehen {alike} Angebote: Für einen schnellen Verkauf setzt du knapp "
+                          f"darunter an.", f"{alike} listings sit at {quick[0]}: to sell fast, list just below."))
+        if ranged and slow is not None:
+            parts.append(text(f"Für {slow} brauchst du Geduld.", f"At {slow} it takes patience."))
+    elif patient is None:
+        parts.append(text(f"Für {quick[0]} geht es schnell weg.", f"At {quick[0]} it sells fast."))
+    elif ranged:
+        parts.append(text(f"Für {fast} geht es schnell weg, für {slow} brauchst du Geduld.",
+                          f"At {fast} it sells fast, at {slow} it takes patience."))
     return " ".join(parts)
 
 
@@ -770,9 +840,10 @@ def loosen_choices(rows, tolerance):
     try:
         current = float(str(tolerance).replace(",", "."))
     except ValueError:
-        current = 10
-    if current < TOLERANCE_STEP:
-        choices.append(Loosen("tolerance", value=str(TOLERANCE_STEP)))
+        current = TOLERANCE_STEPS[0]
+    # The next step above the narrowest span: ±5 % offers 10, ±10 offers 20; a learned ±3 % offers 10 as well.
+    if (wider := next((step for step in TOLERANCE_STEPS if step > current), None)) is not None:
+        choices.append(Loosen("tolerance", value=str(wider)))
     checked = [(score, index, ident) for index, (ident, on, _, score) in enumerate(rows) if on]
     if len(checked) > 1:
         choices.append(Loosen("drop", (min(checked)[2],)))

@@ -8,8 +8,10 @@ from poe2_build_items import item_card, rarity_color
 from poe2_item_actions import TradeOffer, TradeOfferPage, trade_item
 from poe2_item_actions_ui import TradeDialog
 from poe2_item_check_intro import SAMPLE_ITEM
+from poe2_overlay_controls import brand_title
 from poe2_price_summary import price_text
 from poe2_price_views import FULL_VIEW, VIEWS, SidebarView, ToastView
+from poe2_trade_site import TRADE_HOST
 from plattform import place_window
 
 # (name, maximum Mana, all Elemental Resistances, Lightning Resistance, price, currency, hours ago)
@@ -45,7 +47,7 @@ Item Level: 78
 +28% to Cold Resistance""", 1, "Divine Orb", 12),
 )
 # Listings link to the trade site, so the detailed view shows its "Trade" buttons; the example opens none.
-TRADE_SITE = "https://www.pathofexile.com/trade2"
+TRADE_SITE = f"https://{TRADE_HOST}/trade2"
 
 
 def example_offers(now=None):
@@ -67,7 +69,7 @@ def example_history(language):
     entries = []
     for raw, amount, currency, minutes in EXAMPLE_HISTORY:
         card = item_card(TradeDialog._copied_gear(raw), language)
-        price = f"{'from' if language == 'en' else 'ab'} {price_text(amount, language)}", currency
+        price = f"{'from' if language == 'en' else 'ab'} {price_text(amount, language, currency)}", currency
         entries.append((time.time() - 60 * minutes, card.title or card.base, rarity_color("rare"), price, raw,
                         card.base))
     return entries
@@ -188,6 +190,6 @@ def open_example(parent, theme, language, px, app, view, *, on_detailed=None):
     dialog = example_class(view, language)(parent, trade_item(gear), theme, language, px, _ExampleApp(app),
                                            item_card(gear, language), gear=gear, checked=True, raw=SAMPLE_ITEM)
     dialog.on_detailed = on_detailed
-    dialog.window.title("Example · Check item" if language == "en" else "Beispiel · Item prüfen")
+    dialog.window.title(brand_title(dialog.function, "Example" if language == "en" else "Beispiel"))
     dialog.search_button.invoke()
     return dialog

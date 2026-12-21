@@ -616,7 +616,7 @@ class LookupViewMixin:
         if tab == "endgame":
             reader = self.endgame
             fields = ("tab", "page", "details", "focus_title", "stage_index", "progression_topic",
-                      "progression_quest_open", "device_explore", "quest_index",
+                      "progression_quest_open", "device_explore", "farm_tablets_open", "quest_index",
                       "quest_chooser", "quest_step", "quest_from_menu", "quest_jump", "quest_category_state", "slot_index",
                       "build_index", "layer_index", "craft_view", "preset_index", "lower_tiers", "farming_open")
             atlas = self.endgame_page, tuple(self.endgame_history), {k: getattr(reader, k) for k in fields}
@@ -1084,7 +1084,8 @@ class LookupViewMixin:
         yield menu(("league-lexicon",), ("Liga-Mechaniken", "Liga-Mechaniken", "League mechanics"), "Lexikon Liga", "Lexicon league")
 
         for page, (labels, _) in ATLAS_TABS.items():
-            aliases = ("Kartengerät", "Tafelplätze", "Tablet slots", "Tafeln", "Tablets") if page == "device" else ()
+            aliases = ("Kartenapparat", "Map Device", "Kartengerät", "Tafelplätze", "Tablet slots", "Tafeln", "Tablets",
+                       "Farming", "Farming-Strategie", "Farming strategy") if page == "farm" else ()
             yield menu(("endgame", page), labels, *aliases, parent=("Atlas", "Atlas", "Atlas"))
 
     def _lookup_areas(self, state, index):

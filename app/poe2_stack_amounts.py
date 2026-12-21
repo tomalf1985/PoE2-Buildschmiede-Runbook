@@ -62,6 +62,17 @@ _WHOLE, _LARGE, _SMALL = _folded(WHOLE), _folded(LARGE), _folded(SMALL)
 _SINGLE, _ONE, _QUALITY = _folded(SINGLE), _folded(ONE_AT_A_TIME), _folded(QUALITY)
 
 
+def stacks(name, category):
+    """Whether the item of English `name` in market `category` comes in stacks (StackSize above 1, rules 1 to 5):
+    currency, runes, splinters and the like do, gems, tablets, keys and most endgame fragments do not. Only for an
+    item that stacks does "300 [item] = 1 [Divine]" say anything (Fabi, 20.12.2026: "300 Gems für eine Divine ist
+    halt absurd")."""
+    key = str(name or "").casefold()
+    if key in _WHOLE or key in _LARGE or key in _SMALL:
+        return True
+    return category in STACKING and key not in _SINGLE
+
+
 def stack_amounts(name, category):
     """The amounts to offer for the item of English `name` in market `category`: (1,) for one without a choice,
     else (1, …) with at most two more, smallest first."""

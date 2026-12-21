@@ -2,13 +2,19 @@
 
 With the book open, the hotkey reads the game picture (poe2_runeshape). Beside the book stands one column of prices
 (variant C of the draft, Fabi 20.12.2026): from the book's first row on, each of its rows gets a row of the column at
-its height, on the book's fixed grid of rows. The count as the book writes it stands before the price of one piece
-("3× 1,2"), all prices in one currency: currency its market price, a Kalguuran gem its price from GGG's Trade
-(poe2_runeshape.GemPrices, one search per gem and level, kept an hour; a click on a gem opens the price check with
-its listings), a row the Runbook cannot price a dash. Writing and pictures keep the size of a full book's column, only
-the rows follow the book's. The grid is kept per game window: a reading elsewhere (a picture taken while the book
-still slid open) is checked against a second picture before its prices show. The column moves by its title; where
-the player put it is kept as a shift from its place at the book's edge, a double click on the title takes it back.
+the height the row was read at, tall rows (the combination's pictures above them) and short ones alike. The count as
+the book writes it stands before the price of one piece ("3× 1,2"), with the option NAMES_PREF the name too ("3× Orb
+of Alchemy 1,2", a wider column), all prices in one currency:
+currency its market price, a Kalguuran gem its price from GGG's Trade (poe2_runeshape.GemPrices, one search per gem
+and level, kept an hour; a click on a gem opens the price check with its listings), a row the Runbook cannot price a
+dash. Writing and pictures keep the size of a full book's column, only the rows follow the book's. A press shows the
+column once (Fabi, 20.12.2026, 15:46: it jumped from one picture's place to the next): it reads the game's picture until
+two in a row put the rows at the same place, or one puts them where they last stood at this game window; until then only
+the note that the book is read shows. Where no two agree, the likeliest reading shows after the last picture. After the
+column shows, each of its rows is measured on screen against its row of the book; one off by more than a few pixels is
+placed again or named in the log. The column moves sideways by its title, never up or down (Fabi, 20.12.2026: a shift
+kept from a drag put every row a row above its row of the book); where the player put it is kept as a shift from its
+place at the book's edge, a double click on the title takes it back. Its title is the Buildschmiede mark alone.
 
 A picture without the book is followed by a few more for about a second (the book still opening, an older picture of
 the game); a reading that takes longer shows a note that it runs. Where no book is read (the game not in front, its
@@ -26,7 +32,6 @@ from __future__ import annotations
 import logging
 import queue
 import re
-from statistics import median
 from threading import Thread
 import time
 import tkinter as tk
@@ -36,14 +41,16 @@ from types import SimpleNamespace
 from poe2_build_art import build_icon
 from poe2_build_import_interface_controls import PlanLooks, Pill, RoundCard
 from poe2_build_import_interface_workspace import plan_palette
-from poe2_hotkeys import ITEM_CHECK_ACTION, ITEM_COPY_WAIT, RUNESHAPE_ACTION, display_hotkey, shared_runbook_key
+from poe2_hotkeys import (ITEM_CHECK_ACTION, ITEM_COPY_RETRY_WAIT, ITEM_COPY_WAIT, RUNESHAPE_ACTION, display_hotkey,
+                          shared_runbook_key)
 from poe2_market import market_exchange_rates, market_unit_art
 from poe2_overlay_base import SUCCESS, TRANSPARENT
 from poe2_overlay_theme_art import mix_color
-from poe2_price_summary import price_text
-from poe2_runeshape import (BOOK_CLOSED_SHARE, BookLine, BookReward, GemPrices, best_row, book_area, book_grid,
-                            book_overview, book_pitch, changed_share, column_lines, column_price, column_sizes,
-                            column_unit, gem_item_text, read_book, reward_quote, size_pitch)
+from poe2_price_summary import price_text, shown_quote
+from poe2_runeshape import (BOOK_CLOSED_SHARE, BOOK_MARKETS, ROW_DRIFT, BookLine, GemPrices, best_row, book_area,
+                            book_grid, book_overview, changed_share, column_layout, column_lines, column_place,
+                            column_price, column_unit, gem_item_text, plausible_reading, read_book, reading_offset,
+                            reward_quote, row_drift, settled_reading, shorten)
 
 
 # How often the window looks for the OCR's result, and for prices that still load (ms, times). The reading takes a few
@@ -66,12 +73,18 @@ RETRY_SECONDS = .8
 PROGRESS_MS = 600
 # The note stays at most this long (ms): the first reading after the start may take several seconds.
 PROGRESS_LASTS = 25000
-# The Runbook key's copy answers within a second, or ITEM_COPY_WAIT longer while the keys are held or the copy is tried
-# again. A copy that never answers (another key's copy took its place) counts as nothing copied after this long (ms).
-COPY_ANSWER_MS = round((1 + ITEM_COPY_WAIT) * 1000) + 500
+# The Runbook key's copy answers within a second, or ITEM_COPY_WAIT + ITEM_COPY_RETRY_WAIT longer while the keys are
+# held or the copy is tried again. A copy that never answers (another key's copy took its place) counts as nothing
+# copied after this long (ms).
+COPY_ANSWER_MS = round((1 + ITEM_COPY_WAIT + ITEM_COPY_RETRY_WAIT) * 1000) + 500
 # Why a press showed no prices, in the log (overlay_fehler.txt), so users can send it.
 MISSED = {"no_game": "Spiel nicht im Vordergrund", "blank": "Spielbild leer", "not_found": "kein Buch im Bild",
           "error": "Texterkennung fehlgeschlagen"}
+# A press reads at most SETTLE_PICTURES pictures from the first with the book on, for two in a row that agree
+# (poe2_runeshape.settled_reading); then the likeliest reading shows (plausible_reading).
+SETTLE_PICTURES = 4
+# How long after the column shows its rows are measured against the book's (ms): Tk has placed the window by then.
+CHECK_MS = 60
 # How often the book's picture in the game is compared with the one read (ms), and how many looks in a row must find
 # it changed before the prices close (Fabi, 18.12.2026: they should go with the book).
 WATCH_POLL = 600
@@ -84,9 +97,18 @@ BEST = SUCCESS
 OVERVIEW_WIDTH = 580
 PRICE_ICON = 26
 ITEM_ICON = 30
-# Where the player moved the book's column (Fabi, 20.12.2026): [right, down] in pixels from its place at the book's
-# edge, so it stands right again at the next book wherever that is.
+# Where the player moved the book's column (Fabi, 20.12.2026): [right, 0] in pixels from its place at the book's edge,
+# so it stands right again at the next book wherever that is. The second number stays 0: the column moves sideways
+# only. Kept before as [right, down], the down of an older profile is dropped once (RuneshapeReader.column_shift).
 SHIFT_PREF = "runeshape_column_shift"
+# Whether the column names each row as the book writes it (Fabi, 20.12.2026: an option for players whose rows slip,
+# "standardmäßig die alte Ansicht"): off, the narrow column of count and price; on, the wider one with the names.
+NAMES_PREF = "runeshape_names"
+# The column's title: the Runbook's mark as on the HUD and the other pop-ups, BRAND_LARGEST px (as theirs) or this
+# share of the title's line, whichever is smaller: the narrow column's head keeps its height.
+BRAND_ART = "topics/runbook-brand.png"
+BRAND_LARGEST = 30
+BRAND_SHARE = .75
 
 
 def _text(app, german, english):
@@ -117,10 +139,9 @@ class RuneshapeReader:
         self.progress_job = None
         self.again = False
         self.answered = False
-        # The book's grid of rows per game window (poe2_runeshape.BookGrid), once two pictures agreed on it; the
-        # second look in the background after the first book; the press a look belongs to.
+        # The book's rows per game window as last settled (two pictures agreed on them), so a press that finds them
+        # there again shows at once; the press a picture belongs to.
         self.places = {}
-        self.confirm_job = None
         self.generation = 0
         # The gems' Trade prices, shared by every press (made at the first book with gems).
         self.gems = None
@@ -206,7 +227,7 @@ class RuneshapeReader:
         starts afresh."""
         self.generation += 1
         root = self.app.root
-        for name in ("poll_job", "retry_job", "confirm_job"):
+        for name in ("poll_job", "retry_job"):
             job = getattr(self, name)
             if job is not None:
                 root.after_cancel(job)
@@ -241,9 +262,8 @@ class RuneshapeReader:
             self.again = True
             self._show_progress()
             return
-        # A second look of an earlier press no longer counts.
+        # A picture still read for an earlier press no longer counts.
         self.generation += 1
-        self._stop_confirm()
         self.book_held, self.book_pending = False, None
         self.shared, self.held_note, self.progress_held = shared, None, False
         if stash:
@@ -380,13 +400,13 @@ class RuneshapeReader:
             logging.exception("Runenbuch: Spielbild nicht aufgenommen.")
             return None
 
-    def _read(self, capture, done, *, second=False):
+    def _read(self, capture, done):
         """Reads the picture in a thread and calls done(lines, rewards) in Tk's: lines None where the text
-        recognition failed. The first reading of a press holds the key; a second look in the background does not."""
+        recognition failed. While it reads, a press of the key is one more of this press (`reading`)."""
         native = self.app.native
-        if not second:
-            self.reading = True
+        self.reading = True
         result = queue.Queue(maxsize=1)
+        markets = self._book_markets()
 
         def work():
             # The rows are matched here, not in Tk's thread: the first reading loads the Lexicon's names (about a
@@ -399,7 +419,8 @@ class RuneshapeReader:
                 result.put((None, ()))
                 return
             try:
-                rewards = read_book(BookLine(text, (x, y, width, height)) for text, x, y, width, height in lines or ())
+                rewards = read_book((BookLine(text, (x, y, width, height)) for text, x, y, width, height in lines or ()),
+                                    markets)
                 for reward in rewards:
                     reward.market_key()
             except Exception:
@@ -408,29 +429,38 @@ class RuneshapeReader:
             result.put((lines, rewards))
 
         Thread(target=work, name="runeshape-ocr", daemon=True).start()
-        self._poll_later(result, done, second, self.generation)
+        self._poll_later(result, done, self.generation)
 
-    def _poll_later(self, result, done, second, generation=None):
-        job = self.app.root.after(READ_POLL, lambda: self._poll(result, done, second, generation))
-        if second:
-            self.confirm_job = job
-        else:
-            self.poll_job = job
+    def _book_markets(self):
+        """{category: snapshot} of the markets the book's rows come from (poe2_runeshape.BOOK_MARKETS), as loaded
+        now: the reading knows their items by name too, those the Lexicon lacks included."""
+        market = getattr(self.app, "market", None)
+        if market is None:
+            return {}
+        online = getattr(self.app, "website_enabled", True) is True
+        found = {}
+        for category in BOOK_MARKETS:
+            try:
+                snapshot = market.get(category, online=online, current=True).snapshot
+            except (OSError, ValueError):
+                continue
+            if snapshot is not None:
+                found[category] = snapshot
+        return found
 
-    def _poll(self, result, done, second=False, generation=None):
+    def _poll_later(self, result, done, generation=None):
+        self.poll_job = self.app.root.after(READ_POLL, lambda: self._poll(result, done, generation))
+
+    def _poll(self, result, done, generation=None):
         if generation is not None and generation != self.generation:
             return  # the press was stopped meanwhile (cancel): its picture shows nothing
-        if second:
-            self.confirm_job = None
-        else:
-            self.poll_job = None
+        self.poll_job = None
         try:
             lines, rewards = result.get_nowait()
         except queue.Empty:
-            self._poll_later(result, done, second, generation)
+            self._poll_later(result, done, generation)
             return
-        if not second:
-            self.reading = False
+        self.reading = False
         if lines is not None:
             self.answered = True
         if not getattr(self.app, "closed", False):
@@ -447,61 +477,72 @@ class RuneshapeReader:
         if attempt is not None and attempt.pictures > 1:
             logging.info("Runenbuch: Buch im %d. Bild erkannt nach %d ms (davor %s).", attempt.pictures,
                          (time.monotonic() - attempt.started) * 1000, _pictures(attempt.reasons))
-        grid = book_grid(rewards)
-        known = self.places.get(self._place())
-        if grid is None or known is not None and known.matches(grid):
-            # Where the book stood before: its rows stand on that grid, no second look.
-            self._outcome(lambda: self._show_reading(rewards, known or grid))
-            return
-        if known is not None:
-            # Elsewhere than before, as in a picture taken while the book still slid open (Fabi, 19.12.2026: the
-            # prices a row too high): a second picture decides before anything shows.
-            right, down = known.offset(grid)
-            logging.info("Runenbuch: Zeilen %+.0f px rechts, %+.0f px tiefer als zuletzt, zweites Bild.", right, down)
-            self._second_look(rewards, grid, shown=False)
-            return
-        # The first book on this screen: the prices show at once, a second picture checks where the book stands.
-        self._outcome(lambda: self._show_reading(rewards, grid))
-        self._second_look(rewards, grid, shown=True)
+        self._settle([rewards], 1)
 
-    def _second_look(self, rewards, grid, *, shown):
-        """Reads the game picture a second time, a moment after the first, to see where the book stands."""
-        generation = self.generation
-        capture = self._capture()
-        if capture is None:
-            if not shown:
-                self._outcome(lambda: self._show_reading(rewards, grid))
-            return
-
-        def done(_lines, second):
-            if generation == self.generation:
-                self._second_reading(rewards, grid, second, shown)
-
-        self._read(capture, done, second=shown)
-
-    def _second_reading(self, first, first_grid, second, shown):
-        """The second picture wins: it was taken after the book settled. Where both agree the grid is kept for the
-        next press, which then needs no second look."""
-        grid = book_grid(second) if second else None
-        if shown and self.book_pending is None and (self.window is None or not self.window.winfo_exists()):
-            return  # closed meanwhile
-        if grid is None:
-            if not shown:
-                self._outcome(lambda: self._show_reading(first, first_grid))
+    def _settle(self, readings, pictures, found=True):
+        """Shows the column once per press, where the book's rows stand (Fabi, 20.12.2026, 15:46: "dazwischen ist es
+        noch hin und her gesprungen": every picture that put the rows elsewhere moved the column there). `readings`:
+        the press's readings with the book, oldest first; `pictures`: the pictures taken since the first of them;
+        `found`: whether the newest picture showed the book. The column shows once the newest reading agrees with the
+        one before or with the reading last settled at this game window (poe2_runeshape.settled_reading); until then
+        nothing new shows (the note that the book is read, if due), and the next picture is taken. After
+        SETTLE_PICTURES pictures the likeliest reading shows (plausible_reading); a book seen once and gone since shows
+        nothing but the note that it was not found."""
+        if self._stash_shown():
+            self._stop_progress()
             return
         place = self._place()
         known = self.places.get(place)
-        if not grid.matches(first_grid):
-            right, down = first_grid.offset(grid)
-            logging.info("Runenbuch: zweites Bild %+.0f px rechts, %+.0f px tiefer als das erste, Preise dort.",
-                         right, down)
-        elif not shown:
-            logging.info("Runenbuch: zweites Bild wie das erste, das Buch steht jetzt dort.")
-        if known is not None and known.matches(grid):
-            grid = known
-        self.places[place] = grid
-        if not shown or not grid.matches(first_grid):
-            self._outcome(lambda: self._show_reading(second, grid))
+        chosen = settled_reading(readings, known) if found else None
+        if chosen is not None:
+            if pictures > 2:
+                logging.info("Runenbuch: %d. Bild bestätigt die Zeilen, Preise dort.", pictures)
+            self.places[place] = readings[chosen]
+            self._show_once(readings[chosen])
+            return
+        if found and (len(readings) > 1 or known):
+            right, down = reading_offset(readings[-2] if len(readings) > 1 else known, readings[-1])
+            logging.info("Runenbuch: Zeilen im %d. Bild %+.0f px rechts, %+.0f px tiefer als %s, noch nicht gezeigt.",
+                         pictures, right, down, "im Bild davor" if len(readings) > 1 else "zuletzt")
+        if pictures < SETTLE_PICTURES and self._settle_look(readings, pictures):
+            return
+        index, why = plausible_reading(readings)
+        if len(readings) == 1 and not found:
+            # Closed after the first picture, or never there (a picture of the book still sliding open).
+            logging.info("Runenbuch: %d Bilder, das Buch nur im ersten; keine Preise.", pictures)
+            busy = self._key_busy()
+            self._outcome(lambda: self._note(lambda: self.show_hint("not_found", busy=busy)))
+            return
+        if len(readings) == 1:
+            logging.info("Runenbuch: %d Bilder, nur eines mit Buch; Preise dort.", pictures)
+        elif why == "twice":
+            logging.info("Runenbuch: %d Bilder, keine zwei hintereinander gleich; Preise dort, wo zwei Bilder die "
+                         "Zeilen sahen.", pictures)
+            self.places[place] = readings[index]
+        else:
+            logging.info("Runenbuch: %d Bilder, keine zwei gleich; Preise beim mittleren der %d Bilder mit Buch.",
+                         pictures, len(readings))
+        self._show_once(readings[index])
+
+    def _settle_look(self, readings, pictures):
+        """Reads the game's picture once more for `_settle`; False without a picture (the game no longer in front)."""
+        generation = self.generation
+        capture = self._capture()
+        if capture is None:
+            return False
+
+        def done(_lines, later):
+            if generation != self.generation:
+                return
+            # A picture without the book (a tooltip over all of it, the OCR's angle far off) counts, its reading not.
+            self._settle([*readings, later] if later else readings, pictures + 1, bool(later))
+
+        self._read(capture, done)
+        return True
+
+    def _show_once(self, rewards):
+        """The press's column, shown once at the rows of `rewards`."""
+        self._outcome(lambda: self._show_reading(rewards, book_grid(rewards)))
 
     def _place(self):
         """The game window's place and size: the book's grid holds for it."""
@@ -548,19 +589,37 @@ class RuneshapeReader:
         return self.gems
 
     def column_shift(self):
-        """(right, down) in pixels: where the player moved the book's column from its place at the book's edge."""
+        """(right, 0) in pixels: how far the player moved the book's column sideways from its place at the book's
+        edge. Up or down it never moves: its rows stand at the book's. A profile that kept a shift up or down (Fabi,
+        20.12.2026: [87, -94], every row 94 px above its row of the book) keeps its shift sideways and drops the rest,
+        once, with a line in the log."""
         prefs = getattr(self.app, "prefs", None)
         shift = prefs.get(SHIFT_PREF) if isinstance(prefs, dict) else None
-        if (isinstance(shift, (list, tuple)) and len(shift) == 2
+        if not (isinstance(shift, (list, tuple)) and len(shift) == 2
                 and all(isinstance(value, int) and not isinstance(value, bool) for value in shift)):
-            return tuple(shift)
-        return 0, 0
+            return 0, 0
+        right, down = shift
+        if down:
+            logging.info("Runenbuch: Versatz der Spalte %+d px nach unten verworfen (nur noch seitlich verschiebbar, "
+                         "die Zeilen stehen immer auf Höhe der Buchzeilen); %+d px nach rechts bleiben.", down, right)
+            self._save_shift(right)
+        return right, 0
+
+    def show_names(self):
+        """Whether the book's column names its rows (NAMES_PREF); read as a column opens, so a change in the options
+        holds from the next book on."""
+        prefs = getattr(self.app, "prefs", None)
+        return isinstance(prefs, dict) and prefs.get(NAMES_PREF) is True
 
     def keep_shift(self, shift):
-        """Keeps where the player moved the column, for this and every later book; (0, 0) back to the book's edge."""
-        shift = [int(shift[0]), int(shift[1])]
-        if shift == list(self.column_shift()):
-            return
+        """Keeps how far the player moved the column sideways, for this and every later book; (0, 0) back to the
+        book's edge. A shift up or down is no shift: the rows stand at the book's."""
+        right = int(shift[0])
+        if right != self.column_shift()[0]:
+            self._save_shift(right)
+
+    def _save_shift(self, right):
+        shift = [int(right), 0]
         save = getattr(self.app, "save_preferences", None)
         if callable(save):
             save(**{SHIFT_PREF: shift})
@@ -616,11 +675,6 @@ class RuneshapeReader:
             self.app.root.after_cancel(self.watch_job)
             self.watch_job = None
         self.watch = None
-
-    def _stop_confirm(self):
-        if self.confirm_job is not None:
-            self.app.root.after_cancel(self.confirm_job)
-            self.confirm_job = None
 
     def stop(self):
         # As cancel, which leaves no reading behind that would hold the next press (`reading` stayed True here).
@@ -703,14 +757,17 @@ class _PriceWindow:
         return snapshots, loading
 
     def price(self, parent, quote, *, prefix="", color=None, points=13, weight="bold", font=None, icon=None):
-        """'1,5 ⬤' with the unit's icon; '…' without a quote. font and icon (pixels) for the book's column."""
-        quote = quote.priced_in() if quote else None
+        """'1,5 ⬤' with the unit's icon; '…' without a quote. In the currency the HUD writes the price in
+        (poe2_price_summary.shown_quote). font and icon (pixels) for the book's column."""
+        quote = shown_quote(quote) if quote else None
         return self.amount(parent, (quote.value, quote.unit) if quote else None, prefix=prefix, color=color,
                            points=points, weight=weight, font=font, icon=icon)
 
     def amount(self, parent, priced, *, prefix="", color=None, points=13, weight="bold", font=None, icon=None):
-        """'1,5 ⬤': priced (value, currency) with the currency's icon; '…' without one."""
-        text = prefix + (price_text(priced[0], self.app.language) if priced else "…")
+        """'1,5 ⬤': priced (value, currency) with the currency's icon; '…' without one. Written as the HUD writes
+        prices (Fabi, 20.12.2026; poe2_market.format_price): Exalted and Chaos Orbs whole, others with one decimal,
+        "<1" and "<0,1" below."""
+        text = prefix + (price_text(priced[0], self.app.language, priced[1]) if priced else "…")
         label = self.label(parent, text, color=color, points=points, weight=weight, font=font)
         size = icon or self.px(PRICE_ICON)
         if priced and (art := build_icon(label, market_unit_art(priced[1]), size)):
@@ -777,105 +834,161 @@ class _PriceWindow:
         self.price_job = None
 
     def _destroyed(self, event):
-        if event.widget is self.window and self.price_job is not None:
-            self.window.after_cancel(self.price_job)
-            self.price_job = None
+        if event.widget is not self.window:
+            return
+        for name in ("price_job", "check_job"):
+            if getattr(self, name, None) is not None:
+                self.window.after_cancel(getattr(self, name))
+                setattr(self, name, None)
 
 
 class BookPrices(_PriceWindow):
     """Variant C of the draft (Fabi, 20.12.2026): one column at the book's edge, the title on top, a row at the height
     of each of the book's rows from the first on, fine lines between them, the most valuable row green. A row shows
-    the count as the book writes it and the price of one piece ("3× 1,2" beside "3x Orb of Alchemy"), all in the
-    column's currency (poe2_runeshape.column_unit), one picture of it down the column; a row the Runbook cannot price
-    a quiet dash. No item's picture and no "für 3": a row with pictures of two currencies confused.
+    count and name as the book writes them and the price of one piece ("3× Orb of Alchemy 1,2" beside "3x Orb of
+    Alchemy"), all in the column's currency (poe2_runeshape.column_unit), one picture of it down the column; a row the
+    Runbook cannot price a quiet dash after its name. No item's picture and no "für 3": a row with pictures of two
+    currencies confused. The names (Fabi, 20.12.2026: "Für den Fall, dass es verrutscht, dass man es trotzdem einfach
+    lesen kann, was ist") stay in the game client's language and are cut with "…" at the column's names width.
 
-    With the book's grid (poe2_runeshape.BookGrid) each row stands on its row's place in it, a row the OCR read a
-    little off included, one it missed between two read gets a dash. Writing and pictures take their sizes from the
-    book's writing (poe2_runeshape.size_pitch): on a smaller screen the column is smaller too, at two tall rows of the
-    book no larger than at a full book. The title moves the column (it stays on its monitor); a double click on it
-    takes the column back to the book's edge."""
+    The names are an option (NAMES_PREF, Fabi 20.12.2026: "standardmäßig die alte Ansicht"): without them the column
+    stays narrow, the count before the price of one piece ("3× 1,2"), Verisium's "je" in place of a count, a dash where
+    a price would start.
+
+    Each row stands where its row of the book was read: the book mixes short rows and tall ones with the combination's
+    pictures above them (Fabi, 20.12.2026: on one grid two rows fell on one place and a dash stood between two rows). A
+    row the OCR missed between two read gets a dash where the gap is two or more short rows (poe2_runeshape.missed_rows).
+    Writing and pictures take their sizes from the book's writing (poe2_runeshape.size_pitch): on a smaller screen the
+    column is smaller too, at tall rows of the book no larger than at a full book. The title moves the column sideways
+    (it stays on its monitor), never up or down: its rows stay at the book's; a double click on it takes the column
+    back to the book's edge. A moment after it shows, each row is measured on screen against its row of the book
+    (check_rows): a column off by more than ROW_DRIFT pixels is placed again, what stays off is named in the log."""
 
     def __init__(self, app, rewards, reader, grid=None):
         super().__init__(app, reader)
-        boxes = [reward.line.box for reward in rewards]
-        centres = [grid.slot(y + height / 2) if grid else y + height / 2 for _, y, _, height in boxes]
-        # Every row of the book gets its row, one the OCR missed between two read a dash too.
-        rows = sorted(zip(centres, rewards), key=lambda row: row[0])
-        if grid is not None and rows:
-            places = {round((centre - grid.origin) / grid.pitch) for centre in centres}
-            rows += [(grid.origin + place * grid.pitch, BookReward("other", ""))
-                     for place in range(min(places), max(places)) if place not in places]
-            rows.sort(key=lambda row: row[0])
-        self.centres = [centre for centre, _ in rows]
-        self.rewards = [reward for _, reward in rows]
-        # The rows stand at the book's distance; writing and pictures as large as at a full book's (size_pitch).
-        self.pitch = book_pitch(rewards, grid)
-        self.sizes = sizes = column_sizes(size_pitch(rewards, grid))
+        # Every row of the book gets its row where it was read, one the OCR missed between two read a dash. Writing and
+        # pictures as large as at a full book's (size_pitch); a row never reaches into the next. The window: the title
+        # above the first row, a narrow foot under the last; beside the book's edge, past its frame and scroll bar. At
+        # the top of the monitor the title stands under the last row: the rows stay at the book's.
+        left, top, width, _ = book_area(rewards)
+        layout = column_layout(rewards, grid, self.px(16), self._area((left + width - 1, top), full=True))
+        self.centres, self.rewards = layout.centres, layout.rewards
+        self.sizes = sizes = layout.sizes
+        self.top, self.height = layout.top, layout.height
+        self.layout = layout
+        self.name_font = tkfont.Font(root=self.window, font=self.pixels(sizes.name))
+        # With the names the count stands in their writing before them, without it in the price's before the price.
+        self.wide = reader.show_names()
+        self.count_size = sizes.name if self.wide else sizes.price
+        self.count_font = tkfont.Font(root=self.window, font=self.pixels(self.count_size))
         # Windows: the colour key leaves only the column over the game; elsewhere it stands on the panel's grey.
         self.ground = TRANSPARENT if getattr(app, "color_key", False) else self.colors.shell
         self.window.configure(bg=self.ground)
         self.body.configure(bg=self.ground)
         self.fill = self.colors.card
         self.line_color = mix_color(self.fill, self.colors.line, .5)
-        # The window: the title above the first row, a narrow foot under the last.
-        self.top = round(min(self.centres) - sizes.row / 2 - sizes.gap - sizes.head)
-        self.height = round(max(self.centres) + sizes.row / 2 + sizes.foot) - self.top
-        self.rows_height = self.height - sizes.head - sizes.foot
+        self.rows_height = layout.layer_height
         self.panel = RoundCard(self.body, self.looks, fill=self.fill, edge=self.fill, ground=self.ground,
                                radius=sizes.radius, padx=0, pady=0)
         self.panel.body.pack_forget()
         self.panel.pack(fill="both", expand=True)
         # The title in the column's head, no button beside it: a stray click there opened the overview in place of
-        # the prices (Fabi, 19.12.2026).
-        self.title = self.label(self.panel, self.text("Runenbuch", "Runeshape book"), bg=self.fill,
-                                font=self.pixels(sizes.title, "bold"))
-        self.title.place(x=sizes.inset + sizes.pad, y=round(sizes.head / 2), anchor="w")
+        # the prices (Fabi, 19.12.2026). The Buildschmiede mark and "Runenbuch" beside it (Fabi, 20.12.2026: "Runenbuch
+        # soll schon trotzdem noch drinstehen, und nicht nur das Icon"); one label, so dragging and the double click
+        # work on both. The column widens to the title where it needs to (fit).
+        name = self.text("Runenbuch", "Runeshape book")
+        mark = build_icon(self.window, BRAND_ART, min(self.px(BRAND_LARGEST), round(sizes.head * BRAND_SHARE)))
+        self.title = self.label(self.panel, f" {name}" if mark is not None else name, bg=self.fill,
+                                font=self.pixels(sizes.title, "bold"), image=mark or "", compound="left", padx=0,
+                                pady=0)
+        self.title.image = mark
+        self.title.place(x=sizes.inset + sizes.pad, y=layout.head, anchor="w")
         close = self.label(self.panel, "✕", color=self.colors.muted, bg=self.fill, font=self.pixels(sizes.close),
                            cursor="hand2")
         close.bind("<Button-1>", lambda _: self.window.destroy())
-        close.place(relx=1, x=-(sizes.inset + sizes.pad), y=round(sizes.head / 2), anchor="e")
+        close.place(relx=1, x=-(sizes.inset + sizes.pad), y=layout.head, anchor="e")
         self.close = close
         self.layer = None
         self.shown = None
         self.asked = False
         self.visible = False
         self.width = sizes.width
-        # Beside the book's edge: the rows end a little inside it, its frame and scroll bar follow. Moved by the
-        # player, the column keeps that distance from there (RuneshapeReader.column_shift).
-        row_height = max(self.px(16), round(median(box[3] for box in boxes)))
-        right = round(grid.right) if grid else max(box[0] + box[2] for box in boxes)
-        self.wanted = right + round(2.6 * row_height), self.top
+        # Moved by the player, the column keeps its distance from the book's edge (RuneshapeReader.column_shift),
+        # sideways only.
+        self.edge = layout.edge
+        self.wanted = layout.left, self.top
         self.shift = reader.column_shift()
         self.drag = None  # (pointer x, pointer y, window x, window y) while the title is dragged
+        self.cells = []  # the rows of the column as drawn, top to bottom, for check_rows
+        self.check_job = None
+        self.drift = None  # how far the rows stood off the book's at the last check (pixels), None before it
         for widget in (self.panel, self.title):
             widget.bind("<ButtonPress-1>", self._drag_start, add="+")
             widget.bind("<B1-Motion>", self._drag_move, add="+")
             widget.bind("<ButtonRelease-1>", self._drag_end, add="+")
             widget.bind("<Double-Button-1>", self._back_to_book, add="+")
-        self.title.configure(cursor="fleur")
+        self.title.configure(cursor="sb_h_double_arrow")
         self.draw()
         self.show(*self.place(), self.width, self.height)
         self.visible = True
+        self.check_later()
 
     def place(self):
-        """(x, y) of the window: beside the book, moved as far as the player moved it, whole on the work area of its
-        monitor."""
-        x, y = self.wanted[0] + self.shift[0], self.wanted[1] + self.shift[1]
-        area = self._area((x, y))
-        if area is None:
-            return x, y
-        left, top, right, bottom = area
-        return max(left, min(x, right - self.width)), max(top, min(y, bottom - self.height))
+        """(x, y) of the window: beside the book, moved sideways as far as the player moved it, whole on the work
+        area of the book's monitor; y the book's rows' (poe2_runeshape.column_place)."""
+        return column_place(self.wanted[0], self.top, self.width, self.shift[0],
+                            self._area((self.edge - 1, round(min(self.centres)))))
 
-    def _area(self, point):
-        """(left, top, right, bottom) of the work area of the monitor at `point`; None without the native layer."""
+    def _area(self, point, full=False):
+        """(left, top, right, bottom) of the work area of the monitor at `point`, the whole monitor with `full`; None
+        without the native layer."""
         native = getattr(self.app, "native", None)
         if native is None or not hasattr(native, "work_area"):
             return None
         try:
-            return native.work_area(point=point) or None
-        except (OSError, tk.TclError):
+            area = native.work_area(point=point, full_monitor=True) if full else native.work_area(point=point)
+        except (OSError, tk.TclError, TypeError):
             return None
+        return tuple(area) if isinstance(area, (tuple, list)) and len(area) == 4 else None
+
+    def check_later(self):
+        """Measures the rows against the book's once Tk has placed the window (check_rows)."""
+        if self.check_job is not None:
+            self.window.after_cancel(self.check_job)
+        self.check_job = self.window.after(CHECK_MS, self.check_rows)
+
+    def row_heights(self):
+        """The heights the column's rows stand at on screen now, top to bottom, as Tk placed them."""
+        self.window.update_idletasks()
+        return [cell.winfo_rooty() + cell.winfo_height() / 2 for cell in self.cells]
+
+    def check_rows(self, again=True):
+        """The self-check (Fabi, 20.12.2026: \"in der VM auch wirklich verifiziert\"): each row of the column on
+        screen against its row of the book. Off by more than ROW_DRIFT pixels, the window is put where it belongs once
+        more and checked again; what stays off goes to the log with where the window stands and where it should.
+        True where every row stands at its row of the book."""
+        self.check_job = None
+        if not self.window.winfo_exists() or not self.cells:
+            return None
+        drift = row_drift(self.centres, self.row_heights())
+        worst = max(drift, key=abs, default=0)
+        self.drift = worst
+        if abs(worst) <= ROW_DRIFT:
+            return True
+        wanted = self.place()
+        seen = self.window.winfo_rootx(), self.window.winfo_rooty()
+        if again and seen != wanted:
+            # The window does not stand where it was put (the system moved it): once more, then look again.
+            logging.info("Runenbuch: Spalte %+.0f px neben den Buchzeilen (Fenster bei %d,%d statt %d,%d), neu gesetzt.",
+                         worst, *seen, *wanted)
+            self.window.geometry(f"{self.width}x{self.height}+{wanted[0]}+{wanted[1]}")
+            self.check_job = self.window.after(CHECK_MS, lambda: self.check_rows(again=False))
+            return False
+        row = drift.index(worst)
+        logging.info("Runenbuch: Spalte steht %+.0f px neben den Buchzeilen (Zeile %d: Buch %.0f, Spalte %.0f; "
+                     "Fenster bei %d,%d, gewollt %d,%d).", worst, row + 1, self.centres[row],
+                     self.centres[row] + worst, *seen, *wanted)
+        return False
 
     def origin(self):
         """(x, y) of the window's top left corner, as last placed."""
@@ -888,25 +1001,25 @@ class BookPrices(_PriceWindow):
         self.drag = (event.x_root, event.y_root, *self.origin())
 
     def _drag_move(self, event):
-        """Moves the column with the mouse; it stays whole on the monitor under the mouse."""
+        """Moves the column sideways with the mouse, never up or down: its rows stay at the book's. It stays whole on
+        the work area of the monitor under the mouse."""
         if self.drag is None:
             return
-        start_x, start_y, x, y = self.drag
-        x, y = x + event.x_root - start_x, y + event.y_root - start_y
-        if area := self._area((event.x_root, event.y_root)):
-            left, top, right, bottom = area
-            x, y = max(left, min(x, right - self.width)), max(top, min(y, bottom - self.height))
+        start_x, _, x, y = self.drag
+        x = x + event.x_root - start_x
+        if area := self._area((event.x_root, y)):
+            x = max(area[0], min(x, area[2] - self.width))
         self.window.geometry(f"+{x}+{y}")
 
     def _drag_end(self, _event):
-        """Keeps where the column stands now as its shift from the book's edge, for every later book."""
+        """Keeps how far the column stands from the book's edge now, for every later book."""
         if self.drag is None:
             return
-        start = self.drag[2:]
+        start = self.drag[2]
         self.drag = None
-        x, y = self.origin()
-        if (x, y) != start:
-            self.shift = x - self.wanted[0], y - self.wanted[1]
+        x = self.origin()[0]
+        if x != start:
+            self.shift = x - self.wanted[0], 0
             self.reader.keep_shift(self.shift)
 
     def _back_to_book(self, _event=None):
@@ -916,6 +1029,7 @@ class BookPrices(_PriceWindow):
         self.reader.keep_shift(self.shift)
         x, y = self.place()
         self.window.geometry(f"+{x}+{y}")
+        self.check_later()
 
     def gem_states(self, snapshots):
         """{row: Trade price state} of the book's gems (poe2_runeshape.GemPrices); asks for them once per window, as
@@ -963,36 +1077,47 @@ class BookPrices(_PriceWindow):
             self.shown = shown
             sizes = self.sizes
             layer = tk.Frame(self.panel, bg=self.fill)
-            layer.place(x=sizes.inset, y=sizes.head, relwidth=1, width=-2 * sizes.inset, height=self.rows_height)
-            # Rows and lines in the layer's own heights: the window starts `top`, the layer `head` lower.
-            down = self.top + sizes.head
+            layer.place(x=sizes.inset, y=self.layout.layer, relwidth=1, width=-2 * sizes.inset,
+                        height=self.rows_height)
+            # Rows and lines in the layer's own heights: the window starts `top`, the layer `layout.layer` lower (the
+            # title's line, or nothing where the title stands below the rows).
+            down = self.top + self.layout.layer
             margin = sizes.line - sizes.inset
-            for line in column_lines(self.centres, self.pitch):
+            for line in column_lines(self.centres):
                 tk.Frame(layer, bg=self.line_color, height=1).place(x=margin, y=round(line - down), relwidth=1,
                                                                     width=-2 * margin)
-            bodies = []
-            # One currency for the column; the count as the book writes it before each price, in a column of its own.
+            bodies, cells = [], []
+            # One currency for the column; count and name as the book writes them before each price, the counts in a
+            # column of their own: the names start in one line, the prices end in one. Without the names the prices
+            # start in one line after the counts.
             unit = column_unit(self.rewards, quotes, gems)
             counts = {index: text for index, reward in enumerate(self.rewards) if (text := self.count_text(reward))}
-            measure = tkfont.Font(root=self.window, font=self.pixels(sizes.price))
-            count_width = max((measure.measure(text) for text in counts.values()), default=0)
+            count_width = max((self.count_font.measure(text) for text in counts.values()), default=0)
             for index, reward in enumerate(self.rewards):
                 cell, body = self.cell(layer, index == best)
                 if counts:
                     self.count_place(body, counts.get(index, ""), count_width)
                 if reward.kind == "other":
-                    # A row the Runbook cannot price: a quiet dash.
-                    self.label(body, "–", color=self.colors.muted, font=self.pixels(sizes.price)).pack(side="left")
+                    # A row the Runbook cannot price: a quiet dash where the prices' numbers end, or start.
+                    dash = self.label(body, "–", color=self.colors.muted, font=self.pixels(sizes.price))
+                    if self.wide:
+                        dash.pack(side="right", padx=(0, sizes.unit + 2 * max(2, round(sizes.unit / 13))))
+                    else:
+                        dash.pack(side="left")
                 elif reward.gem:
                     self.gem_row(body, reward, gems.get(index), index == best, unit)
                     self.clickable(cell, lambda reward=reward: self.check_gem(reward))
                 else:
                     self.currency_row(body, reward, quotes[index], index == best, loading, unit)
+                if self.wide:
+                    self.name_place(body, reward)
                 cell.place(x=0, y=round(self.centres[index] - down), relwidth=1, height=sizes.row, anchor="w")
                 bodies.append(body)
+                cells.append(cell)
             if self.layer is not None:
                 self.layer.destroy()
             self.layer = layer
+            self.cells = cells
             self.fit(bodies)
         online = getattr(self.app, "website_enabled", True) is True
         if loading and self.price_tries < PRICE_TRIES or waiting or gems and online and not self.asked:
@@ -1011,6 +1136,7 @@ class BookPrices(_PriceWindow):
             if self.visible:
                 x, y = self.place()
                 self.window.geometry(f"{width}x{self.height}+{x}+{y}")
+                self.check_later()
 
     def cell(self, layer, best):
         """A row of the column and the frame that holds its content, centred in it. The best row on a faint green
@@ -1029,24 +1155,38 @@ class BookPrices(_PriceWindow):
         return cell, body
 
     def count_text(self, reward):
-        """What stands before a row's price: its count as the book writes it ("3×", "1×"), "je" before Verisium's
-        price of one piece; "" for a row the book writes without a count."""
+        """What stands before a row's name: its count as the book writes it ("3×", "1×"); "" for a row the book writes
+        without a count. Without the names "je" before Verisium's price of one piece."""
         if reward.kind == "verisium":
-            return self.text("je", "each")
+            return "" if self.wide else self.text("je", "each")
         return f"{reward.count}×" if reward.counted else ""
 
     def count_place(self, body, text, width):
-        """The count before the price, right-aligned in a column of its own: the prices start in one line."""
+        """The count before the name (the price without the names), right-aligned in a column of its own: the names
+        (prices) start in one line."""
         sizes = self.sizes
-        holder = tk.Frame(body, bg=body.cget("bg"), width=width, height=sizes.price + 4)
+        holder = tk.Frame(body, bg=body.cget("bg"), width=width, height=self.count_font.metrics("linespace") + 2)
         holder.pack(side="left", padx=(0, sizes.space))
         holder.pack_propagate(False)
         if text:
-            self.label(holder, text, color=self.colors.muted, font=self.pixels(sizes.price)).pack(side="right")
+            self.label(holder, text, color=self.colors.muted, font=self.pixels(self.count_size)).pack(side="right")
+
+    def name_place(self, body, reward):
+        """The row's name as the book writes it (Fabi, 20.12.2026), after its count and before its price, which stand
+        packed already: a long name loses its first words to "…" at the column's names width ("…Rune of Blades",
+        poe2_runeshape.shorten), never the price."""
+        name = reward.book_name()
+        if not name:
+            return
+        sizes = self.sizes
+        text = shorten(name, sizes.names, self.name_font.measure)
+        self.label(body, text, color=mix_color(self.colors.text, self.colors.muted, .3),
+                   font=self.pixels(sizes.name), anchor="w").pack(side="left", padx=(0, sizes.space))
 
     def currency_row(self, body, reward, quote, best, loading, unit=None):
-        """One piece's price in the column's currency (Fabi, 20.12.2026: "3× 0,08" as the book writes "3x"); green
-        where the row is worth the most, Verisium muted (a pile's size varies, never the best row)."""
+        """One piece's price in the column's currency (Fabi, 20.12.2026: "3× 0,08" as the book writes "3x"), at the
+        row's right end (after the count without the names); green where the row is worth the most, Verisium muted
+        after "je" (a pile's size varies, never the best row)."""
         sizes, muted = self.sizes, self.colors.muted
         small = self.pixels(sizes.small)
         color = muted if reward.kind == "verisium" else BEST if best else None
@@ -1055,21 +1195,26 @@ class BookPrices(_PriceWindow):
                             icon=sizes.unit)
         if quote is None and not loading:
             price.configure(text=self.text("kein Marktpreis", "no market price"), fg=muted, font=small)
-        price.pack(side="left")
+        price.pack(side="right" if self.wide else "left")
+        if reward.kind == "verisium" and quote is not None and self.wide:
+            self.label(body, self.text("je", "each"), color=muted, font=self.pixels(sizes.name)).pack(
+                side="right", padx=(sizes.space, max(2, sizes.space // 2)))
 
     def gem_row(self, body, reward, state, best, unit=None):
-        """A gem's Trade price like the currency's (Fabi, 19.12.2026: in place of the blue Trade button); a click
-        opens the price check with its listings."""
+        """A gem's Trade price like the currency's (Fabi, 19.12.2026: in place of the blue Trade button), "Trade"
+        before it (after it, at the row's end, without the names); a click opens the price check with its listings."""
         sizes, muted = self.sizes, self.colors.muted
         small = self.pixels(sizes.small)
         kind = state[0] if state else "off"
+        side = "right" if self.wide else "left"
         if kind == "ok":
             self.amount(body, column_price(reward, state[2], unit), color=BEST if best else None,
-                        font=self.pixels(sizes.price, "bold"), icon=sizes.unit).pack(side="left")
-            self.label(body, "Trade", color=muted, font=small).pack(side="right", padx=(sizes.space, 0))
+                        font=self.pixels(sizes.price, "bold"), icon=sizes.unit).pack(side=side)
+            self.label(body, "Trade", color=muted, font=small).pack(
+                side="right", padx=(sizes.space, sizes.space if self.wide else 0))
             return
         text = {"wait": "Trade …", "none": self.text("kein Angebot", "no listings")}.get(kind, "Trade ›")
-        self.label(body, text, color=muted, font=small).pack(side="left")
+        self.label(body, text, color=muted, font=small).pack(side=side)
 
     def redraw(self):
         super().redraw()
