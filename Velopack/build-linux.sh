@@ -5,7 +5,7 @@
 # Usage: sh Velopack/build-linux.sh [options]
 #   --version X.Y.Z   default: VERSION in app/poe2_overlay_version.py
 #   --channel NAME    default: linux
-#   --repo URL        GitHub repository for --delta and --upload
+#   --repo URL        GitHub repository (default: the one of the git remote "origin")
 #   --updates SOURCE  where the installed app looks for updates (default: --repo); for tests a local folder
 #   --delta           fetch the latest GitHub release first so vpk can build a delta package
 #   --upload          upload to GitHub as a draft
@@ -30,7 +30,7 @@ main_exe="PoE2-Companion"
 
 version=""
 channel="linux"
-repo="https://github.com/tomalf1985/PoE2-Buildschmiede-Runbook"
+repo=""
 delta=0 upload=0 publish=0 pre=0 clean=0
 notes=""
 updates=""
@@ -61,6 +61,14 @@ printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
     fail "Keine gueltige SemVer-Version: $version"
 if [ $((upload + delta)) -gt 0 ] && [ -z "${GITHUB_TOKEN:-}" ]; then
     fail "Fuer --upload und --delta die Umgebungsvariable GITHUB_TOKEN setzen."
+fi
+if [ -z "$repo" ]; then
+    repo=$(git -C "$root" remote get-url origin 2>/dev/null |
+        sed -nE 's#^(https://|ssh://git@|git@)github\.com[/:]([^/[:space:]]+)/([^/[:space:]]+)/?$#https://github.com/\2/\3#p' |
+        sed 's/\.git$//') || repo=""
+fi
+if [ -z "$repo" ] && { [ $((upload + delta)) -gt 0 ] || [ -z "$updates" ]; }; then
+    fail "GitHub-Repository nicht erkannt: Der git-Remote \"origin\" fehlt oder zeigt nicht auf github.com. --repo angeben."
 fi
 
 # Velopack requires the SDK and vpk versions to match.

@@ -37,8 +37,8 @@ Wichtig
 - Die App sucht beim Start und danach stuendlich ueber Velopack nach Updates (app/plattform/
   companion_update_velopack.py). Ein neues Update zeigt das HUD als Update-Zeile; "Aktualisieren" laedt es
   (wenn moeglich als Delta), beendet das Runbook, installiert und startet es neu.
-- Woher die Updates kommen, schreibt das Build-Skript in packaging.json: Standard ist RepoUrl (GitHub
-  Releases). Mit -Pre sucht die App auch nach Vorabversionen. Fuer lokale Tests:
+- Woher die Updates kommen, schreibt das Build-Skript in packaging.json: Standard sind die GitHub-Releases
+  des Repos, auf das der git-Remote "origin" zeigt (anders mit -RepoUrl bzw. --repo). Mit -Pre sucht die App auch nach Vorabversionen. Fuer lokale Tests:
       .\Velopack\build-windows.ps1 -UpdateUrl .\Velopack\Releases
   Solche Test-Pakete nie hochladen: sie suchen Updates nur im lokalen Ordner.
 - Die Velopack-Version markiert sich mit packaging.json als "velopack". Der alte Inno-Setup-Updater und der

@@ -11,7 +11,8 @@ param(
     # Defaults to VERSION in app\poe2_overlay_version.py.
     [string]$Version,
     [string]$Channel = 'win',
-    [string]$RepoUrl = 'https://github.com/tomalf1985/PoE2-Buildschmiede-Runbook',
+    # Defaults to the GitHub repository of the git remote "origin".
+    [string]$RepoUrl,
     # Where the installed app looks for updates; defaults to RepoUrl. For tests a local folder such as .\Releases.
     [string]$UpdateUrl,
     # Fetches the latest GitHub release first so vpk can build a delta package.
@@ -78,6 +79,26 @@ function Find-BuildPython {
     throw 'Python 3.10+ mit Tkinter nicht gefunden. Installieren (python.org, mit Tcl/Tk) oder -Python <Pfad> angeben.'
 }
 
+function ConvertTo-GitHubUrl {
+    param([string]$Remote)
+    if ($Remote -match '^(?:https://|ssh://git@|git@)github\.com[/:]([^/\s]+)/([^/\s]+?)(?:\.git)?/?$') {
+        return "https://github.com/$($Matches[1])/$($Matches[2])"
+    }
+}
+
+function Get-OriginRepoUrl {
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $remote = & git -C $Root remote get-url origin 2>$null
+    } catch {
+        $remote = $null
+    } finally {
+        $ErrorActionPreference = $previous
+    }
+    if ($LASTEXITCODE -eq 0 -and $remote) { return ConvertTo-GitHubUrl "$remote".Trim() }
+}
+
 function Get-PinnedVersion {
     param([string]$Pattern, [string]$Text, [string]$What)
     if ($Text -notmatch $Pattern) { throw "Version von $What nicht gefunden." }
@@ -90,6 +111,10 @@ if (($Upload -or $Delta) -and -not $env:GITHUB_TOKEN) {
     throw 'Fuer -Upload und -Delta die Umgebungsvariable GITHUB_TOKEN setzen.'
 }
 if ($ReleaseNotes) { $ReleaseNotes = (Resolve-Path -LiteralPath $ReleaseNotes).Path }
+if (-not $RepoUrl) { $RepoUrl = Get-OriginRepoUrl }
+if (-not $RepoUrl -and ($Upload -or $Delta -or -not $UpdateUrl)) {
+    throw 'GitHub-Repository nicht erkannt: Der git-Remote "origin" fehlt oder zeigt nicht auf github.com. -RepoUrl angeben.'
+}
 
 # Velopack requires the SDK and vpk versions to match.
 $pyVelopack = Get-PinnedVersion '(?m)^velopack==(\S+)' (Get-Content -Raw (Join-Path $Here 'requirements-build.txt')) 'velopack'
