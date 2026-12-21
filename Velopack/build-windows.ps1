@@ -53,7 +53,11 @@ function Invoke-Checked {
     } finally {
         $ErrorActionPreference = $previous
     }
-    if ($LASTEXITCODE -ne 0) { throw "Fehlgeschlagen ($LASTEXITCODE): $File $($Arguments -join ' ')" }
+    if ($LASTEXITCODE -ne 0) {
+        $shown = $Arguments -join ' '
+        if ($env:GITHUB_TOKEN) { $shown = $shown.Replace($env:GITHUB_TOKEN, '***') }
+        throw "Fehlgeschlagen ($LASTEXITCODE): $File $shown"
+    }
 }
 
 function Get-RunbookVersion {
@@ -161,28 +165,28 @@ try {
 
     if ($Delta) {
         Write-Host '== Letztes Release fuer Delta-Updates holen'
-        $download = @('tool', 'run', 'vpk', '--', 'download', 'github', '--repoUrl', $RepoUrl, '--channel', $Channel,
+        $downloadArgs = @('tool', 'run', 'vpk', '--', 'download', 'github', '--repoUrl', $RepoUrl, '--channel', $Channel,
             '--outputDir', $Releases, '--token', $env:GITHUB_TOKEN)
-        if ($Pre) { $download += '--pre' }
-        Invoke-Checked 'dotnet' $download
+        if ($Pre) { $downloadArgs += '--pre' }
+        Invoke-Checked 'dotnet' $downloadArgs
     }
 
     Write-Host '== vpk pack'
-    $pack = @('tool', 'run', 'vpk', '--', 'pack', '--packId', $PackId, '--packVersion', $Version, '--packDir', $packDir,
+    $packArgs = @('tool', 'run', 'vpk', '--', 'pack', '--packId', $PackId, '--packVersion', $Version, '--packDir', $packDir,
         '--mainExe', $MainExe, '--packTitle', 'Buildschmiede Runbook', '--packAuthors', 'Buildschmiede',
         '--icon', (Join-Path $App 'runbook.ico'), '--channel', $Channel, '--outputDir', $Releases, '--runtime', $Runtime)
-    if ($ReleaseNotes) { $pack += @('--releaseNotes', $ReleaseNotes) }
-    if ($SignParams) { $pack += @('--signParams', $SignParams) }
-    Invoke-Checked 'dotnet' $pack
+    if ($ReleaseNotes) { $packArgs += @('--releaseNotes', $ReleaseNotes) }
+    if ($SignParams) { $packArgs += @('--signParams', $SignParams) }
+    Invoke-Checked 'dotnet' $packArgs
 
     if ($Upload) {
         Write-Host "== Hochladen nach $RepoUrl"
-        $upload = @('tool', 'run', 'vpk', '--', 'upload', 'github', '--repoUrl', $RepoUrl, '--channel', $Channel,
+        $uploadArgs = @('tool', 'run', 'vpk', '--', 'upload', 'github', '--repoUrl', $RepoUrl, '--channel', $Channel,
             '--outputDir', $Releases, '--token', $env:GITHUB_TOKEN, '--tag', "v$Version",
             '--releaseName', "Buildschmiede Runbook v.$Version", '--merge')
-        if ($Publish) { $upload += '--publish' }
-        if ($Pre) { $upload += '--pre' }
-        Invoke-Checked 'dotnet' $upload
+        if ($Publish) { $uploadArgs += '--publish' }
+        if ($Pre) { $uploadArgs += '--pre' }
+        Invoke-Checked 'dotnet' $uploadArgs
     }
 } finally {
     Pop-Location
