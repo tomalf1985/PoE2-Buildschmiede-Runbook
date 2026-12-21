@@ -11,14 +11,20 @@ APP_NAME = "Buildschmiede Runbook"
 LEGACY_APP_NAME = "PoE2 Ingame Guide"
 LEGACY_WINDOW_TITLES = {"Buildschmiede Companion (PoE2)",
                         f"{LEGACY_APP_NAME} – Kampagne", f"{LEGACY_APP_NAME} – Endgame & Atlas"}
-BUILD = 260
-VERSION = "2.2"
+BUILD = 261
+VERSION = "2.2.1"
 BUILD_LABEL = f"v.{VERSION}"
 # Shown only where people read the version (window title, options, news); feed, file names, AppImage, AUR,
 # User-Agent and /api/build keep BUILD_LABEL (Fabi, 19.12.2026: 2.0 as Beta "im Runbook"). "" for none.
 RELEASE_STAGE = "Beta"
 DISPLAY_LABEL = f"{BUILD_LABEL} ({RELEASE_STAGE})" if RELEASE_STAGE else BUILD_LABEL
 SERVER_NAME = "PoE2RaceControl/1.0"
+
+
+def news_release(version=VERSION):
+    """The release whose news a version shows: "2.2" for 2.2 and its hotfix 2.2.1. A hotfix brings no news of its
+    own, so whoever saw those of 2.2 is not shown them again after the update (21.12.2026)."""
+    return ".".join(str(version or "").split(".")[:2])
 
 
 def package_channel(directory=Path(__file__).resolve().parent):

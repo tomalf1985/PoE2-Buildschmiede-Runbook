@@ -31,8 +31,8 @@ from poe2_build_art import build_icon
 from poe2_build_items import item_card, rarity_color
 from poe2_hud_icons import hud_icon
 from poe2_item_actions import (ATTRIBUTE_BASES, BASE_RARITIES, listing_age, market_archetype, market_archetype_first,
-                               market_base_pair, market_exceptional, market_high_resistances, market_own_base, trade_item,
-                               trade_league_name, SOCKET_LIMITS)
+                               market_base_pair, market_exceptional, market_high_resistances, market_own_base,
+                               market_socket_limit, trade_item, trade_league_name)
 from poe2_item_actions_ui import DEFAULT_TOLERANCE, TradeDialog
 from poe2_market import MARKET_UNITS, market_art, market_exchange_rates, market_unit_art
 from poe2_market_history import DETAIL_HOURS, HOUR, ROW_HOURS, history_series, series_stats
@@ -1936,7 +1936,7 @@ class VerdictView(CompactView):
         about it, as it stands when the mouse comes."""
         item = self.listing
         if "sockets" in self.exceptional:
-            limit = SOCKET_LIMITS[item.category]
+            limit = market_socket_limit(item)
             parts = [self.text(f"{item.sockets} Sockel, wo die Basis sonst höchstens {limit} hat.",
                                f"{item.sockets} sockets where the base otherwise has at most {limit}.")]
         else:

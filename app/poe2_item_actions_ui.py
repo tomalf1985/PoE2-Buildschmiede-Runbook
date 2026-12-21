@@ -1407,9 +1407,28 @@ class TradeDialog(WhatIfMixin):
         """(lookup, key) of the item for the market prices: market_price_lookup and market_item_key, or None. A
         unique goes by its name, base and state (market_unique_key): poe.ninja's price without its rolls."""
         lookup = market_price_lookup(self.listing, self.raw)
-        if lookup is None and (unique := market_unique_key(self.listing)) is not None:
+        if lookup is None and not self._exceptional_unique() \
+                and (unique := market_unique_key(self.listing)) is not None:
             return (self.listing.unique, None, 1), unique
         return lookup, market_item_key(*lookup[:2]) if lookup else None
+
+    def _exceptional_unique(self):
+        """Whether the item is a unique with a socket more than its base can have (market_exceptional). poe.ninja
+        prices the usual copy: cephblub's Constricting Command with two sockets was worth about 100 Divine Orbs and
+        showed a few Chaos Orbs (21.12.2026). Such a unique goes to GGG's Trade, by its sockets."""
+        return self.listing is not None and bool(self.listing.unique) \
+            and bool({"name", "sockets"} & set(market_exceptional(self.listing, self.raw or "")))
+
+    def _exceptional_note(self):
+        """Why an Exceptional unique has no poe.ninja price and what the search compares, "" for any other item."""
+        if not self._exceptional_unique():
+            return ""
+        sockets = self.listing.sockets or 0
+        return self.text(f"Außergewöhnlich: Mit {sockets} Sockeln ist dieses Unique oft viel mehr wert als der Preis "
+                         f"von poe.ninja, der nur gewöhnliche Stücke kennt. Gesucht wird deshalb bei GGG, ab {sockets} "
+                         "Sockeln.",
+                         f"Exceptional: with {sockets} sockets this unique is often worth far more than poe.ninja's "
+                         f"price of the usual copy. It is searched at GGG instead, with at least {sockets} sockets.")
 
     def _exchange_item(self):
         """Whether the item trades only at the Currency Exchange (exchange_only): GGG's Trade lists none."""
@@ -1895,7 +1914,7 @@ class TradeDialog(WhatIfMixin):
         item by the sockets it has beyond its base's. Fabi (18.12.2026): an Exceptional Trarthan Cannon with three
         sockets came out at 1 Exalted without the filter, at 18-20 with "Sockel (3)" checked."""
         if self.listing.unique:
-            return False
+            return self._exceptional_unique()
         if self.listing.rarity in BASE_RARITIES and (self.listing.category or "").startswith(BASE_LEVEL_CLASSES):
             return True
         # "Exceptional <base>" (ClientStrings ExceptionalItem) in the name or base line, or a rare with a socket more
@@ -3555,7 +3574,8 @@ class TradeDialog(WhatIfMixin):
                     and getattr(self.app, "market", None) is not None)
         self.more.configure(state="disabled")
         self.search_button.configure(state="disabled")
-        self._status(self.text("Angebote werden gesucht …", "Searching listings …"))
+        self._status(" ".join(filter(None, (self._exceptional_note(),
+                                            self.text("Angebote werden gesucht …", "Searching listings …")))))
 
         exact = self._exact_searches()
 
@@ -3597,7 +3617,7 @@ class TradeDialog(WhatIfMixin):
                 self.more.pack(fill="x", pady=(self.px(5), 0))
             else:
                 self.more.pack_forget()
-            notes = []
+            notes = [note] if (note := self._exceptional_note()) else []
             if outside:
                 notes.append(self.text(f"{outside} Angebote liegen außerhalb der gewählten Stufen und sind ausgeblendet.",
                                        f"{outside} listings fall outside the chosen levels and are hidden."))

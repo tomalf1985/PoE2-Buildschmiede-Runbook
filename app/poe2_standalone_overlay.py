@@ -64,7 +64,7 @@ from poe2_lexicon import league_guides, lineage_sources, merge_published_lexicon
 from poe2_lexicon_ui import LEAGUE_VISUALS, LexiconBrowser
 from poe2_build_art import build_icon
 from poe2_overlay_version import (APP_NAME, BUILD, BUILD_LABEL, DISPLAY_LABEL, INSTALLED_BUILD, PACKAGE_CHANNEL,
-                                  VERSION)
+                                  VERSION, news_release)
 from poe2_companion_update import UpdateError, check_for_update, release_label, stage_setup, verified_setup
 from poe2_r18_features import PALETTE, hud_check_id, hub_kind
 from poe2_r18_features import (ITEM_COLORS, TERM_CATALOG, item_and_route_names, term_aliases, term_key,
@@ -7605,7 +7605,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
     def news_due(self):
         """The news of this version are still unseen by a player who used an earlier one."""
         known = self.prefs.get("welcome_setup_completed") is True or self.prefs.get("tutorial_seen_build") is not None
-        return known and self.prefs.get("news_seen_version") != VERSION
+        return known and news_release(self.prefs.get("news_seen_version")) != news_release()
 
     def _show_startup_news(self):
         self.open_news(on_done=self._finish_startup_after_news, startup=True)
@@ -7990,7 +7990,8 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
     def _finish_startup_after_tutorial(self):
         if self.closed:
             return
-        news = getattr(self, "news_on_start", False) and self.prefs.get("news_seen_version") != VERSION
+        news = getattr(self, "news_on_start", False) \
+            and news_release(self.prefs.get("news_seen_version")) != news_release()
         try:
             # A new profile has nothing new to see in this version: its news wait for the next one.
             self.save_preferences(tutorial_seen_build=BUILD, **({} if news else {"news_seen_version": VERSION}))

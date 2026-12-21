@@ -27,7 +27,8 @@ from poe2_round_art import CARD_RADIUS, disc_icon, fold_chevron, pill_button
 from plattform import place_window, window_origin
 
 # The pages of the news since the last update (Fabi, 18.12.2026: "Neuerungen seit dem letzten Update"): the points
-# below, then the price check with its views. Fabi writes the points of each new version here.
+# below, then the price check with its views. Fabi writes the points of each new version here; a hotfix such as
+# 2.2.1 keeps those of its release and shows none (poe2_overlay_version.news_release).
 NEWS_PAGES = ("highlights", "price")
 # The name the price check gives its standard view (the verdict view), the same in every language.
 STANDARD_VIEW_NAME = "Intelligent"

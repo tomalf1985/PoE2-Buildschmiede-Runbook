@@ -1794,24 +1794,46 @@ SOCKET_LIMITS = {**dict.fromkeys(("armour.chest", "weapon.bow", "weapon.crossbow
                                   "armour.shield", "weapon.claw", "weapon.dagger", "weapon.flail", "weapon.oneaxe",
                                   "weapon.onemace", "weapon.onesword", "weapon.sceptre", "weapon.spear",
                                   "weapon.wand"), 1)}
-# Runeforged (Verisium) bases: what sockets they may have is not known here, so their sockets say nothing.
-RUNEFORGED = re.compile(r"^(?:Runeforged|Runengeschmiedet(?:e|er|es|en|em)?)\s", re.I)
+# Runeforged (Verisium) and Runemastered bases (GGG's Trade lists uniques on them, 21.12.2026): what sockets they may
+# have is not known here, so their sockets say nothing.
+RUNEFORGED = re.compile(r"^(?:Runeforged|Runemastered|Runengeschmiedet(?:e|er|es|en|em)?|Runenveredelt(?:e|er|es|en|em)?)\s",
+                        re.I)
+# A unique's own sockets: "Has 3 Sockets" (Serle's Grit), "Has 4 Augment Sockets (Hidden)" (Greymake).
+UNIQUE_SOCKETS = re.compile(r"^Has (\d+) (?:\w+ )?Sockets?\b", re.I)
+
+
+def _unique_sockets(name):
+    """The sockets a unique has by its own modifiers, 0 for none."""
+    record = _items().get(name) or (_gear_data()["uniques"].get(name) or {})
+    counts = [int(found.group(1)) for line in record.get("stats") or () if isinstance(line, str)
+              if (found := UNIQUE_SOCKETS.match(line.strip()))]
+    return max(counts, default=0)
+
+
+def market_socket_limit(item):
+    """The rune sockets the item's class can have (SOCKET_LIMITS), a unique's own ones counted; None if unknown."""
+    limit = SOCKET_LIMITS.get(item.category)
+    if limit is not None and item.unique:
+        limit = max(limit, _unique_sockets(item.unique))
+    return limit
 
 
 def market_exceptional(item, raw=""):
     """Why the item is an Exceptional base, () for any other: "name" where the copy says so (a normal item:
     "Exceptional <base>", ClientStrings ExceptionalItem; a magic or rare one carries no such word), "sockets" for a
-    rune socket beyond what its class can have. Weapons and armour only, no uniques. A corrupted item may owe a socket
+    rune socket beyond what its class can have. Weapons and armour only. A unique counts too (cephblub, 21.12.2026:
+    a Constricting Command with two sockets, uncorrupted, sold for about 100 Divine Orbs; poe.ninja's price of the
+    usual copy was a few Chaos Orbs), unless its own modifiers give it the sockets. A corrupted item may owe a socket
     to its corruption: only one beyond that counts. Quality says nothing: an Exceptional base drops with more than
     20 % (poe2db "Exceptional Item"), but 1.0's quality currencies exceed the maximum by up to 10 % as well."""
-    if item is None or item.unique or not (item.category or "").startswith(("armour.", "weapon.")):
+    if item is None or not (item.category or "").startswith(("armour.", "weapon.")):
         return ()
     head = [line.strip() for line in (raw or "").split("--------", 1)[0].splitlines()
             if not line.startswith(("Item Class:", "Gegenstandsklasse:", "Rarity:", "Seltenheit:"))]
     reasons = []
     if any(BASE_DECORATIONS[0].match(line) for line in head):
         reasons.append("name")
-    limit = SOCKET_LIMITS.get(item.category)
+    limit = market_socket_limit(item)
     corrupted = 2 if "twice_corrupted" in item.states else 1 if "corrupted" in item.states else 0
     if (limit is not None and (item.sockets or 0) > limit + corrupted
             and not any(RUNEFORGED.match(line) for line in (*head, item.base or ""))):

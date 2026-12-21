@@ -16,17 +16,30 @@ texts. In this order:
    writes it, but many PoE2 configs have no [LANGUAGE] section at all;
 4. www.
 
-Only the host changes. The search ID GGG returns is the gzip-packed query itself (H4sI…): www and de return the same
-ID for the same search, and stat IDs and league IDs are the same on both (20.12.2026, one search on each through
-tools/trade_recherche.py). The Runbook's own searches and fetches keep going to www (TRADE_HOST).
+The search ID GGG returns is the gzip-packed query itself (H4sI…): www and de return the same ID for the same search,
+and stat IDs and league IDs are the same on both (20.12.2026, one search on each through tools/trade_recherche.py).
+The Runbook's own searches and fetches keep going to www (TRADE_HOST).
+
+Item names are not the same: the German site knows a base and a unique only by its German name. A link with "Viper
+Cap" ended in "Fehler beim Laden des Suchstatus. Die Suche ist nicht mehr gültig." and an empty search (Abena_White,
+21.12.2026: "komm jetzt auf deutsch aber dann ist jetzt kein item mehr drin"; checked in the browser the same day,
+"Fesselndes Kommando" / "Vipernkappe" found the search). A search by class alone, as for most rares, never noticed.
+A link to de therefore carries the German names (`german_payload`): base types from the client's BaseItemTypes
+(poe2_item_filter_bases.json.gz, 4354 of the 4381 types in GGG's list of 21.12.2026, the rest some gems), uniques from
+the catalogue's German names (813 of 846). A search ID becomes the query it packs, as `?q=`, with those names.
 """
 
 from __future__ import annotations
 
+import base64
+import binascii
+from functools import lru_cache
+import gzip
+import json
 import logging
 from pathlib import Path
 import re
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 TRADE_HOSTS = {"en": "www.pathofexile.com", "de": "de.pathofexile.com"}
 # The Trade API the Runbook asks (poe2_item_actions); its answers are the same on every language's host.
@@ -37,6 +50,10 @@ TRADE_SITE_CHOICES = {"auto": ("Automatisch", "Automatic"), "de": ("Deutsch", "G
 DEFAULT_TRADE_SITE = "auto"
 # The language of the last item text the game copied, "de" or "en".
 CLIENT_LANGUAGE_PREF = "trade_client_language"
+# The client's base types with their German names (poe2_item_filter.BASES_FILE).
+BASES_FILE = Path(__file__).with_name("poe2_item_filter_bases.json.gz")
+# A search ID GGG hands out: the gzip-packed query, base64 for URLs.
+PACKED_SEARCH = re.compile(r"H4sI[A-Za-z0-9_-]+")
 # The first line of every item text the game copies, in the client's language.
 ITEM_HEADER = re.compile(r"^\s*(Item Class|Rarity|Gegenstandsklasse|Seltenheit):", re.M)
 GERMAN_HEADERS = ("Gegenstandsklasse", "Seltenheit")
@@ -132,8 +149,79 @@ def trade_site_url(url, app=None, *, language=None):
     if parts.scheme != "https" or parts.netloc.lower() not in TRADE_HOSTS.values() \
             or not parts.path.startswith("/trade2"):
         return url
-    host = TRADE_HOSTS.get(language) or TRADE_HOSTS[trade_site_language(app)]
-    return urlunsplit(parts._replace(netloc=host))
+    target = language if language in TRADE_HOSTS else trade_site_language(app)
+    parts = parts._replace(netloc=TRADE_HOSTS[target])
+    if target == "de":
+        parts = _german_link(parts)
+    return urlunsplit(parts)
+
+
+@lru_cache(maxsize=1)
+def german_trade_names():
+    """({English base type: German}, {English unique name: German}) as GGG's German trade site names them."""
+    types = {}
+    try:
+        data = json.loads(gzip.decompress(BASES_FILE.read_bytes()))
+        column = data["fields"].index("de")
+        types = {name: row[column] for name, row in data["bases"].items()
+                 if isinstance(row, list) and isinstance(row[column], str) and row[column]}
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        logging.info("Handelsseite: deutsche Basisnamen nicht lesbar.", exc_info=True)
+    names = {}
+    try:
+        from poe2_build_items import _items
+
+        for key, record in _items().items():
+            german = record.get("de")
+            if record.get("kind") == "unique" and isinstance(german, str) and german:
+                # A unique renamed in 1.0 is keyed by its 0.5 name; Trade knows the 1.0 name (name10).
+                for english in {key, record.get("name10") or key}:
+                    names.setdefault(english, german)
+    except (OSError, ValueError, KeyError, TypeError, ImportError):
+        logging.info("Handelsseite: deutsche Unique-Namen nicht lesbar.", exc_info=True)
+    return types, names
+
+
+def german_payload(payload):
+    """`payload` ({"query": …} as for `?q=`) with the German names of its base type and unique; the same object
+    when nothing changes."""
+    query = payload.get("query") if isinstance(payload, dict) else None
+    if not isinstance(query, dict):
+        return payload
+    types, names = german_trade_names()
+    changes = {key: german for key, table in (("type", types), ("name", names))
+               if isinstance(value := query.get(key), str) and (german := table.get(value)) and german != value}
+    return {**payload, "query": {**query, **changes}} if changes else payload
+
+
+def _german_link(parts):
+    """A trade link (SplitResult) on de with German item names: `?q=` translated, a search ID unpacked into one."""
+    pairs = parse_qsl(parts.query, keep_blank_values=True)
+    for index, (key, value) in enumerate(pairs):
+        if key != "q":
+            continue
+        try:
+            payload = json.loads(value)
+        except ValueError:
+            return parts
+        german = german_payload(payload)
+        if german is payload:
+            return parts
+        pairs[index] = ("q", json.dumps(german, ensure_ascii=False, separators=(",", ":")))
+        return parts._replace(query=urlencode(pairs))
+    head, _, last = parts.path.rpartition("/")
+    if not PACKED_SEARCH.fullmatch(last) or head.count("/") < 4:
+        return parts
+    try:
+        query = json.loads(gzip.decompress(base64.urlsafe_b64decode(last + "=" * (-len(last) % 4))))
+    except (ValueError, binascii.Error, OSError, EOFError):
+        return parts
+    payload = {"query": query}
+    german = german_payload(payload)
+    if german is payload:
+        return parts
+    pairs.append(("q", json.dumps(german, ensure_ascii=False, separators=(",", ":"))))
+    return parts._replace(path=head, query=urlencode(pairs))
 
 
 def open_trade_site(url, app=None):
