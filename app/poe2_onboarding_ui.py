@@ -35,31 +35,19 @@ STANDARD_VIEW_NAME = "Intelligent"
 # (art, glyph if the art is missing, title, text), each text per language: de with the German client's names,
 # hybrid and en with the English ones (rulebook § 3).
 NEWS_POINTS = (
-    # v.2.2 (21.12.2026), from the release notes of 2.2.
-    (HUD_ICON_ART["market_currency"][0], "currency",
-     {"de": "Preis-Check aufgeräumt", "en": "Price check tidied up"},
-     {"de": "Zwei Preise zum Einstellen: „Schnell weg“ und „Mit Geduld“. Darunter drei Knöpfe für Angebote, Suche "
-            "sowie Mods & Filter. Die Mod-Art steht farbig, eine Leiste zeigt, wie hoch ein Mod gehen kann.",
-      "en": "Two prices to list at: “Sells fast” and “With patience”. Below, three buttons for listings, search and "
-            "mods & filters. Each modifier's stat in its colour, a bar shows how high a modifier can roll."}),
-    (HUD_ICON_ART["market_uncut"][0], "lookup",
-     {"de": "Weniger Trade-Sperren", "en": "Fewer trade lockouts"},
-     {"de": "Ein Check braucht nur noch eine Suche. Uniques zeigen zuerst den Preis von poe.ninja. Mehr Suchen gibt "
-            "es per Option „Genauere Suchen“.",
-      "en": "A check now needs a single search. Uniques show the poe.ninja price first. The option “More exact "
-            "searches” brings back the extra search."}),
-    (HUD_ICON_ART["atlas_tablets"][0], "checklist",
-     {"de": "Atlas-Planer und Farm", "en": "Atlas planner and Farm"},
-     {"de": "Wähle ein Ziel, der Planer zeigt Atlasbaum, Atlasmeister, Wegstein und Tafeln mit Preis. Der Reiter "
-            "„Farm“ im HUD führt dich Schritt für Schritt hin.",
-      "en": "Pick a goal: the planner shows the Atlas tree, Atlas master, waystone and tablets with prices. The "
-            "“Farm” tab in the HUD walks you there step by step."}),
-    (None, "modifier",
-     {"de": "Was wäre wenn", "en": "What if"},
-     {"de": "Im Preis-Check einen Mod entfernen oder hinzufügen und sehen, was das Item dann wert wäre, etwa bevor "
-            "du ein Omen einsetzt.",
-      "en": "Remove or add a modifier in the price check and see what the item would be worth, for example before "
-            "you use an Omen."}),
+    # v.2.3 (26.12.2026).
+    (None, "build",
+     {"de": "Alle Buildschmiede-Builds", "en": "All Buildschmiede builds"},
+     {"de": "Im Build-Guide listet die Kachel „Buildschmiede-Builds“ alle Builds von buildschmiede.de. Das Runbook "
+            "lädt sie beim Start und stündlich, „Jetzt aktualisieren“ holt sie sofort.",
+      "en": "In the build guide, the “Buildschmiede builds” tile lists every build on buildschmiede.de. The Runbook "
+            "downloads them at start and every hour; “Check now” fetches them at once."}),
+    (None, "import",
+     {"de": "Updates von selbst", "en": "Updates by themselves"},
+     {"de": "Mit dem neuen Setup installiert das Runbook ein Update beim Start von selbst, meist als kleiner "
+            "Download unter 1 MB.",
+      "en": "With the new setup, the Runbook installs an update by itself at start, usually as a small download "
+            "under 1 MB."}),
 )
 
 

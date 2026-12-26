@@ -110,6 +110,9 @@ function Get-PinnedVersion {
 }
 
 if (-not $Version) { $Version = Get-RunbookVersion }
+# The Runbook names a release "2.3"; its tag keeps that name, Velopack needs three parts.
+$Release = $Version
+if ($Version -match '^\d+\.\d+$') { $Version = "$Version.0" }
 if ($Version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "Keine gueltige SemVer-Version: $Version" }
 if (($Upload -or $Delta) -and -not $env:GITHUB_TOKEN) {
     throw 'Fuer -Upload und -Delta die Umgebungsvariable GITHUB_TOKEN setzen.'
@@ -182,8 +185,8 @@ try {
     if ($Upload) {
         Write-Host "== Hochladen nach $RepoUrl"
         $uploadArgs = @('tool', 'run', 'vpk', '--', 'upload', 'github', '--repoUrl', $RepoUrl, '--channel', $Channel,
-            '--outputDir', $Releases, '--token', $env:GITHUB_TOKEN, '--tag', "v$Version",
-            '--releaseName', "Buildschmiede Runbook v.$Version", '--merge')
+            '--outputDir', $Releases, '--token', $env:GITHUB_TOKEN, '--tag', "v$Release",
+            '--releaseName', "Buildschmiede Runbook v.$Release", '--merge')
         if ($Publish) { $uploadArgs += '--publish' }
         if ($Pre) { $uploadArgs += '--pre' }
         Invoke-Checked 'dotnet' $uploadArgs

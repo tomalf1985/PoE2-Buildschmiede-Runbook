@@ -57,6 +57,9 @@ done
 if [ -z "$version" ]; then
     version=$(sed -n 's/^VERSION *= *"\([^"]*\)".*/\1/p' "$app/poe2_overlay_version.py" | head -n 1)
 fi
+# The Runbook names a release "2.3"; its tag keeps that name, Velopack needs three parts.
+release=$version
+printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+$' && version="$version.0"
 printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' ||
     fail "Keine gueltige SemVer-Version: $version"
 if [ $((upload + delta)) -gt 0 ] && [ -z "${GITHUB_TOKEN:-}" ]; then
@@ -145,7 +148,7 @@ dotnet tool run vpk -- "$@"
 if [ "$upload" = 1 ]; then
     printf '== Hochladen nach %s\n' "$repo"
     set -- upload github --repoUrl "$repo" --channel "$channel" --outputDir "$releases" --token "$GITHUB_TOKEN" \
-        --tag "v$version" --releaseName "Buildschmiede Runbook v.$version" --merge
+        --tag "v$release" --releaseName "Buildschmiede Runbook v.$release" --merge
     [ "$publish" = 1 ] && set -- "$@" --publish
     [ "$pre" = 1 ] && set -- "$@" --pre
     dotnet tool run vpk -- "$@"
