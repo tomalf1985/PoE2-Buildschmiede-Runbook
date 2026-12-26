@@ -38,6 +38,9 @@ from poe2_overlay_lookup import make
 from poe2_r18_features import GUIDE, hud_check_id
 from poe2_website_content import BUILD_PLANNER_URL, LEGACY_BUILD_CLASSES, build_planner_url
 
+# The current season's league starter builds, ranked by Maxroll.
+MAXROLL_STARTER_BUILDS = "https://maxroll.gg/poe2/tierlists/league-starter-build-tier-list"
+
 
 GUIDE_IMAGES = Path(__file__).resolve().parent / "web" / "images"
 CLASS_ART_KEYS = {label.casefold(): key.casefold() for key, label in CLASS_DE.items()}
@@ -1034,6 +1037,9 @@ class CompanionPanel:
             if window.app.website_enabled:
                 tiles.append(("Buildschmiede builds" if english else "Buildschmiede-Builds", "external", None,
                               lambda: window.app.open_lookup("builds", subcategory="website")))
+            # Only a link: Maxroll's guides may not be copied into the Runbook (26.12.2026).
+            tiles.append(("Maxroll starter builds" if english else "Maxroll-Starter-Builds", "external", None,
+                          lambda: webbrowser.open(MAXROLL_STARTER_BUILDS)))
             if window.experience_level != "first_steps":
                 tiles.append(("Web planner" if english else "Web-Planer", "external", None,
                               self.open_planner_website))
