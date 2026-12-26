@@ -1057,6 +1057,8 @@ class LookupViewMixin:
         label = choose_build if self.experience_level == "first_steps" else builds
         yield menu(("lookup", "builds"), label, "Builds durchsuchen", "Browse builds", *choose_build)
         yield menu(("lookup", "builds", "all"), ("Alle Builds", "Alle Builds", "All builds"))
+        yield menu(("lookup", "builds", "website"), ("Buildschmiede-Builds", "Buildschmiede-Builds",
+                                                     "Buildschmiede builds"), "Website-Builds", "Website builds")
         german_classes = dict(build_classes("de"))
         for key, name in build_classes("en"):
             yield menu(("lookup", "builds", key), (german_classes[key], name, name), parent=builds)
@@ -1231,7 +1233,10 @@ class LookupViewMixin:
                 self.pack_message(parent, overview["hinweis_" + language])
         if self.lookup_category == "builds":
             selection = self.lookup_subcategory
-            if selection:
+            if selection == "website":
+                self.pack_message(parent, "Buildschmiede builds" if english else "Buildschmiede-Builds", tone="gold")
+                self.companion.render_website_builds(parent)
+            elif selection:
                 title = dict(build_classes(language)).get(selection, "All builds" if english else "Alle Builds")
                 self.pack_message(parent, title, tone="gold")
                 self.companion.render_build_browser(parent, class_name=None if selection == "all" else selection)
@@ -1624,7 +1629,9 @@ class LookupViewMixin:
 
     def _build_tiles(self, language):
         tiles = [("All builds" if language == "en" else "Alle Builds", "detailed", GUIDE_BLUE,
-                  lambda: self._set_lookup("builds", subcategory="all"))]
+                  lambda: self._set_lookup("builds", subcategory="all")),
+                 ("Buildschmiede builds" if language == "en" else "Buildschmiede-Builds", "external", GUIDE_BLUE,
+                  lambda: self._set_lookup("builds", subcategory="website"))]
         tiles.extend((name, "build", None,
                       lambda key=key: self._set_lookup("builds", subcategory=key), key)
                      for key, name in build_classes(language))

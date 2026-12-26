@@ -4952,6 +4952,7 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         self.build_import_interface = None
         self._lexicon_snapshot = (None, None)
         self.term_tips = TermTooltips(self)
+        self.website_refresh = None
         self.package_stamps = {}
         self.package_plans = bundled_plans(stamps=self.package_stamps)
         # Official guides: the website's last downloaded copy replaces the package's, a withdrawn one is gone.
@@ -6522,17 +6523,31 @@ class StandaloneOverlay(OnboardingMixin, SettingsDialogMixin):
         guide._scroll_widget().yview_moveto(0)
         guide._lookup_controls()
 
-    def _await_website(self, worker):
+    def _await_website(self, worker, on_done=None):
         """Wait in the Tk loop for the background download, then take over the guides it brought."""
         if self.closed:
             return
         if worker.is_alive():
-            self.root.after(500, self._await_website, worker)
+            self.root.after(500, self._await_website, worker, on_done)
             return
         self.apply_website_guides()
         # "Geprüft 18:31" under the guide's title follows each check, also when nothing changed.
         if self.current:
             self.current.companion.update_build_stamp()
+        if on_done:
+            on_done()
+
+    def website_builds_loading(self):
+        return self.website_refresh is not None and self.website_refresh.is_alive()
+
+    def refresh_website_builds(self):
+        """Ask the website for its builds now, as the hourly check does, and show the result on the open page."""
+        if not self.website_enabled or self.website_builds_loading():
+            return
+        self.website_refresh = self.website.refresh_guides_in_background()
+        if self.current:
+            self.current.refresh_guide()
+        self._await_website(self.website_refresh, on_done=lambda: self.current and self.current.refresh_guide())
 
     def _check_website_guides(self):
         """Hourly: ask the website for newer guides while the Runbook runs."""

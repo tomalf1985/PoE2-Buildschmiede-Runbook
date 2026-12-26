@@ -979,6 +979,42 @@ class CompanionPanel:
             label = "No builds saved." if en else "Keine Builds gespeichert."
             self._row(parent, label, tone="muted")
 
+    def render_website_builds(self, parent):
+        """Every build buildschmiede.de publishes, as the Runbook downloads them, with a button to check now."""
+        window, app = self.overlay, self.overlay.app
+        en = app.language == "en"
+        if not app.website_enabled:
+            self._row(parent, "Website content is switched off in the options." if en else
+                      "Website-Inhalte sind in den Optionen ausgeschaltet.", tone="muted")
+            return
+        index, checked = app.website.guide_index, app.website.guides_checked
+        busy = app.website_builds_loading()
+        guides = (index or {}).get("guides", ())
+        if busy:
+            status = "Loading builds from buildschmiede.de …" if en else "Lade Builds von buildschmiede.de …"
+        elif index is None:
+            status = "No list from buildschmiede.de yet." if en else "Noch keine Liste von buildschmiede.de geladen."
+        else:
+            status = (f"{len(guides)} builds on buildschmiede.de" if en
+                      else f"{len(guides)} Builds auf buildschmiede.de")
+            if checked:
+                stamp = datetime.fromtimestamp(checked).strftime("%H:%M")
+                status += f" · checked {stamp}" if en else f" · geprüft {stamp}"
+        self._row(parent, status, tone="muted")
+        self._row(parent, "New and updated builds download by themselves at start and every hour." if en else
+                  "Neue und geänderte Builds lädt das Runbook beim Start und stündlich von selbst.", tone="muted")
+        button = window.small_button(parent, "Check now" if en else "Jetzt aktualisieren", app.refresh_website_builds)
+        if busy:
+            button.configure(state="disabled")
+        button.pack(anchor="w", pady=(window.layout.px(4), window.layout.px(8)))
+        loaded = {build["id"]: build for build in self.available_builds()}
+        self._build_choices(parent, [loaded[entry["id"]] for entry in guides if entry["id"] in loaded])
+        for entry in guides:
+            if entry["id"] not in loaded:
+                waiting = "loading" if en else "wird geladen"
+                missing = "not downloaded" if en else "nicht geladen"
+                self._row(parent, f"{entry['name']} · {waiting if busy else missing}", tone="muted")
+
     def _render_build(self, parent, level, *, campaign_section=""):
         window = self.overlay
         language = window.app.language
@@ -995,6 +1031,9 @@ class CompanionPanel:
             choose = "Choose build" if english else "Build auswählen"
             # The same ways in as the Builds menu, so nobody has to switch menus to start a build.
             tiles = [(choose, "build", None, lambda: window.app.open_lookup("builds", subcategory="all"))]
+            if window.app.website_enabled:
+                tiles.append(("Buildschmiede builds" if english else "Buildschmiede-Builds", "external", None,
+                              lambda: window.app.open_lookup("builds", subcategory="website")))
             if window.experience_level != "first_steps":
                 tiles.append(("Web planner" if english else "Web-Planer", "external", None,
                               self.open_planner_website))
