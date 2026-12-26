@@ -46,7 +46,7 @@ SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 TERM_ID = re.compile(r"[a-z0-9]+(?:[._-][a-z0-9]+)*")
 WEBSITE_HOSTS = ("buildschmiede.de",)
 LIMITS = {"entries": 5000, "aliases": 30, "title": 120, "summary": 400, "builds": 200, "stages": 20, "lines": 30, "line": 600,
-          "guides": 50}
+          "guides": 200}
 
 
 class ContentError(ValueError):
